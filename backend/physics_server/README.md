@@ -9,6 +9,9 @@ the repository root.
 pip install -r backend/physics_server/requirements.txt
 ```
 
+On Windows, the requirements file already enables the Panda3D archive index,
+which is needed for `pooltool-billiards` to install correctly.
+
 ## Run
 
 ```bash

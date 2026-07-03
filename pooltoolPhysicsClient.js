@@ -16,14 +16,19 @@ export class PooltoolPhysicsClient {
   }
 
   async simulateShot(request, { signal } = {}) {
-    const response = await fetch(`${this.baseUrl}/simulate-shot`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(request),
-      signal
-    });
+    let response;
+    try {
+      response = await fetch(`${this.baseUrl}/simulate-shot`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(request),
+        signal
+      });
+    } catch (error) {
+      throw new Error(`Unable to reach the pooltool backend at ${this.baseUrl}. Start the local server first.`);
+    }
 
     const payload = await response.json().catch(() => null);
 

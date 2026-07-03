@@ -797,7 +797,7 @@ async function strikeCueBall() {
     }
 
     console.error("pooltool shot failed:", error);
-    statusText.textContent = "Pooltool simulation failed.";
+    statusText.textContent = error instanceof Error ? error.message : "Pooltool simulation failed.";
     state.shotInFlight = false;
     state.cueStrikeActive = false;
     state.cueStrikeHit = false;
