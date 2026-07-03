@@ -6,6 +6,7 @@ This repo now supports a local-first flow:
 2. It starts the local FastAPI + pooltool backend.
 3. It opens the browser to the game automatically.
 4. The frontend and backend stay on the same local origin.
+5. If the default port is already in use, the launcher picks another free local port and opens that one instead.
 
 ## Local Run
 

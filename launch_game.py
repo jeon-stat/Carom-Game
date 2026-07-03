@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import socket
 import sys
 import time
 import webbrowser
@@ -39,20 +40,40 @@ def wait_for_health(url: str, timeout_seconds: float = 30.0) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Launch the local Carom Game with pooltool backend.")
     parser.add_argument("--host", default=DEFAULT_HOST, help="Backend host to bind to.")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Backend port to bind to.")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=DEFAULT_PORT,
+        help="Preferred backend port to bind to. If busy, a free port is chosen automatically.",
+    )
     parser.add_argument("--no-browser", action="store_true", help="Do not open the browser automatically.")
     return parser.parse_args(argv)
 
 
+def find_free_port(preferred_port: int) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((DEFAULT_HOST, preferred_port))
+        except OSError:
+            probe.bind((DEFAULT_HOST, 0))
+            return int(probe.getsockname()[1])
+        return preferred_port
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    base_url = f"http://{args.host}:{args.port}"
+    bind_port = find_free_port(args.port)
+    base_url = f"http://{args.host}:{bind_port}"
     health_url = f"{base_url}/health"
+
+    if bind_port != args.port:
+        print(f"Port {args.port} is busy. Using {bind_port} instead.")
 
     config = uvicorn.Config(
         "backend.physics_server.main:app",
         host=args.host,
-        port=args.port,
+        port=bind_port,
         log_level="info",
         reload=False,
         factory=False,
