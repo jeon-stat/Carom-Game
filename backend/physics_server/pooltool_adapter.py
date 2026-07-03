@@ -69,8 +69,8 @@ def _vec3_from_unity(data: dict[str, Any] | None, default_z: float = 0.0) -> np.
     data = data or {}
     return np.array(
         [
-            float(data.get("x", 0.0)),
             float(data.get("z", 0.0)),
+            float(data.get("x", 0.0)),
             float(data.get("y", default_z)),
         ],
         dtype=np.float64,
@@ -79,9 +79,37 @@ def _vec3_from_unity(data: dict[str, Any] | None, default_z: float = 0.0) -> np.
 
 def _vec3_to_unity(vector: np.ndarray) -> dict[str, float]:
     return {
-        "x": float(vector[0]),
+        "x": float(vector[1]),
         "y": float(vector[2]),
-        "z": float(vector[1]),
+        "z": float(vector[0]),
+    }
+
+
+def _position_from_unity(data: dict[str, Any] | None, request: dict[str, Any], default_y: float = 0.0) -> np.ndarray:
+    table_data = request.get("table", {}) or {}
+    half_width = float(table_data.get("width", 1.12)) * 0.5
+    half_length = float(table_data.get("length", 2.36)) * 0.5
+    # Unity uses X for the long axis and Z for the short axis; pooltool uses X for
+    # width and Y for length, so the planar axes are swapped here.
+    position = _vec3_from_unity(data, default_z=default_y)
+    return np.array(
+        [
+            position[0] + half_width,
+            position[1] + half_length,
+            position[2],
+        ],
+        dtype=np.float64,
+    )
+
+
+def _position_to_unity(position: np.ndarray, request: dict[str, Any]) -> dict[str, float]:
+    table_data = request.get("table", {}) or {}
+    half_width = float(table_data.get("width", 1.12)) * 0.5
+    half_length = float(table_data.get("length", 2.36)) * 0.5
+    return {
+        "x": float(position[1] - half_length),
+        "y": float(position[2]),
+        "z": float(position[0] - half_width),
     }
 
 
@@ -127,7 +155,7 @@ def _build_balls(pt, request: dict[str, Any]) -> dict[str, Any]:
     balls: dict[str, Any] = {}
     for ball_data in ball_requests:
         ball_id = str(ball_data.get("ballId", ball_data.get("id", "ball")))
-        position = _vec3_from_unity(ball_data.get("position"), default_z=radius)
+        position = _position_from_unity(ball_data.get("position"), request, default_y=radius)
         velocity = _vec3_from_unity(ball_data.get("velocity"))
         angular_velocity = _vec3_from_unity(ball_data.get("angularVelocity"))
         ball_radius = float(ball_data.get("radius", radius))
@@ -156,11 +184,12 @@ def _build_balls(pt, request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _compute_phi(direction: dict[str, Any]) -> float:
-    x = float(direction.get("x", 0.0))
-    z = float(direction.get("z", 0.0))
-    if abs(x) < 1e-12 and abs(z) < 1e-12:
+    vector = _vec3_from_unity(direction)
+    x = float(vector[0])
+    y = float(vector[1])
+    if abs(x) < 1e-12 and abs(y) < 1e-12:
         x = 1.0
-    return float(math.degrees(math.atan2(z, x)) % 360.0)
+    return float(math.degrees(math.atan2(y, x)) % 360.0)
 
 
 def build_system_from_request(pt, request: dict[str, Any]):
@@ -200,7 +229,7 @@ def _trajectory_from_ball(ball) -> dict[str, Any]:
         samples.append(
             {
                 "t": float(timestamps[index]),
-                "position": _vec3_to_unity(positions[index]),
+                "position": _position_to_unity(positions[index], request),
                 "velocity": _vec3_to_unity(velocities[index]),
                 "angularVelocity": _vec3_to_unity(angular_velocities[index]),
                 "motionState": _ball_state_label(states[index]),
@@ -322,11 +351,15 @@ def simulate_request(request: dict[str, Any]) -> dict[str, Any]:
         if sample is None:
             continue
         position = sample["position"]
+        unity_position = _position_to_unity(
+            np.array([position["x"], position["y"], position["z"]], dtype=np.float64),
+            request,
+        )
         final_balls.append(
             {
                 "id": trajectory["ballId"],
-                "x": float(position["x"]),
-                "z": float(position["z"]),
+                "x": float(unity_position["x"]),
+                "z": float(unity_position["z"]),
             }
         )
 
