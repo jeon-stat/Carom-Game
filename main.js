@@ -1,5 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js";
-import { BallState, BilliardBallPhysics, BilliardPhysicsManager } from "./physics.js";
+import { buildShotRequest } from "./shotRequestBuilder.js";
+import { PooltoolPhysicsClient } from "./pooltoolPhysicsClient.js";
+import { TrajectoryPlayer } from "./trajectoryPlayer.js";
 
 const canvas = document.getElementById("scene");
 const statusText = document.getElementById("statusText");
@@ -149,7 +151,6 @@ const cueMarker = new THREE.Mesh(
 cueMarker.visible = true;
 scene.add(cueMarker);
 
-const cueTipLocalOffset = 0.0;
 const cueHeadGap = 0.16;
 const cuePullbackDistance = 0.48;
 const cueStrikeDuration = 0.16;
@@ -165,58 +166,23 @@ const cueDistanceMax = 3.6;
 const eyeDistanceMin = 1.85;
 const eyeDistanceMax = 6.25;
 const eyeDistanceStep = 0.24;
-
 const ballRadius = 0.03275;
+const ballMass = 0.17;
+
+const ballLookup = new Map();
 const balls = [];
-const physicsManager = new BilliardPhysicsManager({
-  ballRadius,
-  ballMass: 0.17,
-  gravity: 9.81,
-  slidingFriction: 0.2,
-  rollingFriction: 0.015,
-  spinningFriction: 0.05,
-  spinDecay: 0.04,
-  ballRestitution: 0.95,
-  ballBallFrictionFloor: 0.015,
-  ballBallFrictionA: 0.003,
-  ballBallFrictionB: 0.03,
-  ballBallFrictionC: 1.25,
-  cushionRestitution: 0.8,
-  cushionFriction: 0.2,
-  stopVelocityThreshold: 0.01,
-  stopAngularThreshold: 0.04,
-  slipToRollThreshold: 0.004,
-  pureSpinStopThreshold: 0.02,
-  substepCount: 14,
-  fixedStep: 1 / 120,
-  tableMinX: -table.playWidth / 2 + ballRadius,
-  tableMaxX: table.playWidth / 2 - ballRadius,
-  tableMinZ: -table.playHeight / 2 + ballRadius,
-  tableMaxZ: table.playHeight / 2 - ballRadius,
-  tableY: ballRadius,
-  pocketRadius: 0,
-  pocketCaptureSpeed: 0.08,
-  pocketPositions: [],
-  cueImpulseScale: 1,
-  cueSpinScale: 0.55,
-  cueElevationLiftScale: 0.18,
-  debugMode: false
+const pooltoolClient = new PooltoolPhysicsClient();
+let activeShotRequest = null;
+let activeShotController = null;
+let activeShotToken = 0;
+let requestAnimationFrameId = 0;
+const trajectoryPlayer = new TrajectoryPlayer(ballLookup, {
+  onComplete: handleTrajectoryComplete
 });
-window.physicsManager = physicsManager;
+
+window.pooltoolClient = pooltoolClient;
+window.trajectoryPlayer = trajectoryPlayer;
 window.billiardsBalls = balls;
-window.physicsDebugContacts = physicsManager.debugContacts;
-window.getPhysicsDebugText = () => physicsManager.getDebugText();
-
-const ballDefs = [
-  { name: "cue", color: 0xf6f2de, stripeColor: 0xd43834, stripeHighlight: 0xffb2a3, stripeTilt: -0.22, position: new THREE.Vector3(-0.58, ballRadius, 0) },
-  { name: "yellow", color: 0xe5b11a, stripeColor: 0xd43834, stripeHighlight: 0xffcaa8, stripeTilt: 0.14, position: new THREE.Vector3(0.5, ballRadius, -0.24) },
-  { name: "red_a", color: 0xb32026, stripeColor: 0xf8efe2, stripeHighlight: 0xffffff, stripeTilt: -0.08, position: new THREE.Vector3(0.55, ballRadius, 0.18) },
-  { name: "red_b", color: 0xc91c28, stripeColor: 0xf7ead5, stripeHighlight: 0xffffff, stripeTilt: 0.28, position: new THREE.Vector3(0.68, ballRadius, 0.03) }
-];
-
-for (const def of ballDefs) {
-  balls.push(createBall(def));
-}
 
 const state = {
   yaw: 1.05,
@@ -237,6 +203,8 @@ const state = {
   cameraFrozen: false,
   cameraFreezeOrigin: new THREE.Vector3(),
   aimDirection: new THREE.Vector3(0, 0, 1),
+  pendingTrajectory: null,
+  pendingShotToken: 0,
   aimPadPointerId: null,
   spinPadPointerId: null,
   canvasGestureStartX: 0,
@@ -250,10 +218,40 @@ const state = {
 };
 
 powerValue.textContent = `${state.power.toFixed(2)} m/s`;
-
 window.__gameState = state;
 
 const tmpVec2 = new THREE.Vector2();
+
+const ballDefs = [
+  {
+    name: "white",
+    color: 0xf6f2de,
+    stripeColor: 0xd43834,
+    stripeHighlight: 0xffb2a3,
+    stripeTilt: -0.22,
+    position: new THREE.Vector3(-0.58, ballRadius, 0),
+    isCueBall: true
+  },
+  {
+    name: "red",
+    color: 0xb32026,
+    stripeColor: 0xf8efe2,
+    stripeHighlight: 0xffffff,
+    stripeTilt: 0.12,
+    position: new THREE.Vector3(0.5, ballRadius, 0),
+    isCueBall: false
+  }
+];
+
+for (const def of ballDefs) {
+  balls.push(createBall(def));
+}
+
+resetBalls();
+
+setupAimPad();
+setupSpinPad();
+setupCanvasGestures();
 
 powerSlider.addEventListener("input", () => {
   state.power = Number(powerSlider.value);
@@ -261,7 +259,11 @@ powerSlider.addEventListener("input", () => {
 });
 
 resetButton.addEventListener("click", resetBalls);
-viewToggle.addEventListener("click", toggleViewMode);
+viewToggle.addEventListener("click", () => {
+  state.viewMode = state.viewMode === "cue" ? "eye" : "cue";
+  syncViewToggle();
+  syncModeControls();
+});
 zoomOutButton.addEventListener("click", () => adjustEyeDistance(eyeDistanceStep));
 zoomInButton.addEventListener("click", () => adjustEyeDistance(-eyeDistanceStep));
 shootButton.addEventListener("click", handleShootInput);
@@ -273,19 +275,18 @@ canvas.addEventListener("wheel", handleCanvasWheel, { passive: false });
 window.addEventListener("keydown", (event) => {
   if (event.key === "Tab") {
     event.preventDefault();
-    toggleViewMode();
+    state.viewMode = state.viewMode === "cue" ? "eye" : "cue";
+    syncViewToggle();
+    syncModeControls();
   }
 });
-
-setupAimPad();
-setupSpinPad();
-setupCanvasGestures();
-
 window.addEventListener("resize", onResize);
-onResize();
-resetBalls();
 window.triggerShot = handleShootInput;
 window.triggerReset = resetBalls;
+
+syncViewToggle();
+syncModeControls();
+onResize();
 
 let lastTime = performance.now();
 renderer.setAnimationLoop(() => {
@@ -455,10 +456,10 @@ function makeBallTexture(baseColor, stripeColor, stripeHighlight, stripeTilt = 0
 
 function setControlsOpen(open) {
   controlsDrawer.dataset.open = open ? "true" : "false";
-  controlsToggle.textContent = open ? "닫기" : "조작";
+  controlsToggle.textContent = open ? "Close" : "Controls";
 }
 
-function createBall({ name, color, stripeColor, stripeHighlight, stripeTilt, position }) {
+function createBall({ name, color, stripeColor, stripeHighlight, stripeTilt, position, isCueBall = false }) {
   const group = new THREE.Group();
   const map = makeBallTexture(color, stripeColor, stripeHighlight, stripeTilt);
   const body = new THREE.Mesh(
@@ -478,7 +479,7 @@ function createBall({ name, color, stripeColor, stripeHighlight, stripeTilt, pos
 
   const marker = new THREE.Mesh(
     new THREE.CircleGeometry(ballRadius * 0.12, 24),
-    new THREE.MeshBasicMaterial({ color: spot, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
   );
   marker.position.set(ballRadius * 0.72, ballRadius * 0.12, 0);
   marker.lookAt(marker.position.clone().add(new THREE.Vector3(1, 0, 0)));
@@ -487,28 +488,43 @@ function createBall({ name, color, stripeColor, stripeHighlight, stripeTilt, pos
   group.position.copy(position);
   scene.add(group);
 
-  const ball = new BilliardBallPhysics({
-    id: balls.length,
-    ballNumber: balls.length + 1,
+  const ball = {
+    id: name,
+    ballId: name,
     name,
     mesh: group,
     body,
+    marker,
     radius: ballRadius,
-    mass: 0.17,
-    manager: physicsManager,
-    homePosition: position
-  });
-  physicsManager.registerBall(ball);
-  ball.marker = marker;
+    mass: ballMass,
+    homePosition: position.clone(),
+    position: position.clone(),
+    velocity: new THREE.Vector3(),
+    angularVelocity: new THREE.Vector3(),
+    isCueBall,
+    isPocketed: false,
+    visible: true,
+    syncTransform() {
+      this.mesh.position.copy(this.position);
+      this.mesh.visible = !this.isPocketed && this.visible;
+    }
+  };
+
+  ball.syncTransform();
+  ballLookup.set(ball.id, ball);
   return ball;
 }
 
 function resetBalls() {
+  cancelActiveShot();
+  trajectoryPlayer.stop();
   state.shotInFlight = false;
   state.cueStrikeActive = false;
   state.cueStrikeProgress = 1;
   state.cueStrikeHit = false;
   state.cameraFrozen = false;
+  state.pendingTrajectory = null;
+  state.pendingShotToken = 0;
   state.cuePull = 0.21;
   state.spin.set(0, 0);
   state.viewMode = "cue";
@@ -521,47 +537,38 @@ function resetBalls() {
   syncViewToggle();
   syncModeControls();
   syncSpinThumb();
-  physicsManager.resetBalls();
   for (const ball of balls) {
+    ball.position.copy(ball.homePosition);
+    ball.velocity.set(0, 0, 0);
+    ball.angularVelocity.set(0, 0, 0);
+    ball.isPocketed = false;
+    ball.visible = true;
+    ball.mesh.visible = true;
+    ball.syncTransform();
     ball.body.rotation.set(0, 0, 0);
   }
-}
-
-function toggleViewMode() {
-  state.viewMode = state.viewMode === "cue" ? "eye" : "cue";
-  syncViewToggle();
-  syncModeControls();
+  statusText.textContent = "Ready to shoot.";
 }
 
 function syncViewToggle() {
-  if (!viewToggle) {
-    return;
-  }
-
   viewToggle.textContent = state.viewMode === "cue" ? "CUE" : "EYE";
 }
 
 function syncModeControls() {
   const eyeMode = state.viewMode === "eye";
-  const shotEnabled = state.viewMode === "cue" && !state.cueStrikeActive && !areBallsMoving();
+  const shotEnabled = state.viewMode === "cue" && !isShotBusy();
 
-  if (shootButton) {
-    shootButton.disabled = !shotEnabled;
-    shootButton.classList.toggle("is-disabled", !shotEnabled);
-    shootButton.setAttribute("aria-disabled", String(!shotEnabled));
-  }
+  shootButton.disabled = !shotEnabled;
+  shootButton.classList.toggle("is-disabled", !shotEnabled);
+  shootButton.setAttribute("aria-disabled", String(!shotEnabled));
 
-  if (zoomOutButton) {
-    zoomOutButton.disabled = !eyeMode;
-    zoomOutButton.classList.toggle("is-disabled", !eyeMode);
-    zoomOutButton.setAttribute("aria-disabled", String(!eyeMode));
-  }
+  zoomOutButton.disabled = !eyeMode;
+  zoomOutButton.classList.toggle("is-disabled", !eyeMode);
+  zoomOutButton.setAttribute("aria-disabled", String(!eyeMode));
 
-  if (zoomInButton) {
-    zoomInButton.disabled = !eyeMode;
-    zoomInButton.classList.toggle("is-disabled", !eyeMode);
-    zoomInButton.setAttribute("aria-disabled", String(!eyeMode));
-  }
+  zoomInButton.disabled = !eyeMode;
+  zoomInButton.classList.toggle("is-disabled", !eyeMode);
+  zoomInButton.setAttribute("aria-disabled", String(!eyeMode));
 }
 
 function adjustEyeDistance(delta) {
@@ -683,16 +690,19 @@ function syncSpinThumb() {
 }
 
 function shootCueBall() {
-  if (state.viewMode !== "cue" || state.shotInFlight || state.cueStrikeActive || areBallsMoving()) {
+  if (state.viewMode !== "cue" || isShotBusy()) {
     return;
   }
+
   state.cameraFrozen = true;
-  state.cameraFreezeOrigin.copy(balls[0].position);
+  state.cameraFreezeOrigin.copy((ballLookup.get("white") ?? balls[0]).position);
   state.cueStrikeActive = true;
   state.cueStrikeProgress = 0;
   state.cueStrikeHit = false;
   state.shotInFlight = true;
-  statusText.textContent = "타격 준비 중";
+  state.pendingTrajectory = null;
+  state.pendingShotToken = ++activeShotToken;
+  statusText.textContent = "Sending shot to pooltool...";
 }
 
 function handleShootInput(event) {
@@ -702,6 +712,145 @@ function handleShootInput(event) {
   }
 
   shootCueBall();
+}
+
+function isShotBusy() {
+  return state.shotInFlight || state.cueStrikeActive || trajectoryPlayer.isPlaying || Boolean(state.pendingTrajectory);
+}
+
+function cancelActiveShot() {
+  if (activeShotController) {
+    activeShotController.abort();
+    activeShotController = null;
+  }
+
+  activeShotRequest = null;
+}
+
+function buildCurrentShotRequest() {
+  const whiteBall = ballLookup.get("white") ?? balls[0];
+  const requestBalls = balls.map((ball) => ({
+    ballId: ball.id,
+    position: {
+      x: ball.position.x,
+      y: ball.position.y,
+      z: ball.position.z
+    },
+    velocity: {
+      x: 0,
+      y: 0,
+      z: 0
+    },
+    angularVelocity: {
+      x: 0,
+      y: 0,
+      z: 0
+    },
+    radius: ball.radius,
+    mass: ball.mass,
+    isCueBall: ball.isCueBall
+  }));
+
+  return buildShotRequest({
+    cueBallId: whiteBall?.id ?? "white",
+    cueDirection: state.aimDirection,
+    power: THREE.MathUtils.clamp(state.power, 0.25, 6),
+    tipOffset: state.spin,
+    elevation: THREE.MathUtils.clamp(state.cueLift * 30, 0, 15),
+    balls: requestBalls,
+    table: {
+      tableType: "billiard",
+      length: table.playWidth,
+      width: table.playHeight,
+      height: 0.708,
+      pocketRadius: 0
+    },
+    sampleDeltaTime: 0.01,
+    maxSimulationTime: 12,
+    gameType: "four-ball",
+    pocketless: true
+  });
+}
+
+async function strikeCueBall() {
+  if (state.viewMode !== "cue" || !state.shotInFlight) {
+    return;
+  }
+
+  const shotToken = state.pendingShotToken;
+  const request = buildCurrentShotRequest();
+  activeShotRequest = request;
+  const controller = new AbortController();
+  activeShotController = controller;
+
+  try {
+    const response = await pooltoolClient.simulateShot(request, { signal: controller.signal });
+    if (state.pendingShotToken !== shotToken) {
+      return;
+    }
+
+    state.pendingTrajectory = response;
+    tryStartTrajectoryPlayback();
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return;
+    }
+
+    console.error("pooltool shot failed:", error);
+    statusText.textContent = "Pooltool simulation failed.";
+    state.shotInFlight = false;
+    state.cueStrikeActive = false;
+    state.cueStrikeHit = false;
+    state.cameraFrozen = false;
+    state.pendingTrajectory = null;
+    syncModeControls();
+  } finally {
+    if (activeShotController === controller) {
+      activeShotController = null;
+    }
+  }
+}
+
+function tryStartTrajectoryPlayback() {
+  if (!state.pendingTrajectory || !state.cueStrikeHit || trajectoryPlayer.isPlaying) {
+    return;
+  }
+
+  const trajectory = state.pendingTrajectory;
+  state.pendingTrajectory = null;
+  statusText.textContent = "Replaying pooltool trajectory...";
+  trajectoryPlayer.play(trajectory, {
+    onComplete: () => handleTrajectoryComplete(trajectory)
+  });
+}
+
+function handleTrajectoryComplete(trajectory) {
+  applyFinalBalls(trajectory?.finalBalls ?? []);
+  state.shotInFlight = false;
+  state.cueStrikeActive = false;
+  state.cueStrikeHit = false;
+  state.cameraFrozen = false;
+  state.pendingTrajectory = null;
+  state.pendingShotToken = 0;
+  activeShotRequest = null;
+  statusText.textContent = "Ready to shoot.";
+  syncModeControls();
+}
+
+function applyFinalBalls(finalBalls) {
+  const finalMap = new Map((finalBalls ?? []).map((ball) => [ball.id, ball]));
+  for (const ball of balls) {
+    const finalBall = finalMap.get(ball.id);
+    if (finalBall) {
+      ball.position.set(finalBall.x, ball.radius, finalBall.z);
+      ball.mesh.position.copy(ball.position);
+      ball.mesh.visible = true;
+    }
+
+    ball.velocity.set(0, 0, 0);
+    ball.angularVelocity.set(0, 0, 0);
+    ball.syncTransform();
+  }
 }
 
 function setupCanvasGestures() {
@@ -837,7 +986,7 @@ function setupCanvasGestures() {
 }
 
 function updateCueAndCamera(dt) {
-  const cueBall = balls[0];
+  const cueBall = ballLookup.get("white") ?? balls[0];
   const up = new THREE.Vector3(0, 1, 0);
   const cameraOrigin = state.cameraFrozen ? state.cameraFreezeOrigin : cueBall.position;
   const cueTipOffset = getCueTipOffset();
@@ -868,9 +1017,10 @@ function updateCueAndCamera(dt) {
       cueTipPoint = contactPoint.clone().add(baseForward.clone().multiplyScalar(-pullback));
 
       if (!state.cueStrikeHit && state.cueStrikeProgress >= cueStrikeHitTime) {
-        strikeCueBall(state.aimDirection);
         state.cueStrikeHit = true;
-        statusText.textContent = "공이 멈출 때까지 물리 계산 중";
+        statusText.textContent = "Waiting for pooltool...";
+        void strikeCueBall();
+        tryStartTrajectoryPlayback();
       }
 
       if (state.cueStrikeProgress >= 1) {
@@ -918,44 +1068,33 @@ function updateCueAndCamera(dt) {
   }
 
   state.aimDirection.copy(shotForward);
-  const ballsMoving = areBallsMoving();
-  const moving = ballsMoving || state.cueStrikeActive;
-
   cameraRig.position.copy(cameraEye);
   camera.lookAt(cameraFocus);
   syncModeControls();
 
-  if (!ballsMoving && !state.cueStrikeActive) {
-    state.shotInFlight = false;
-    state.cueStrikeActive = false;
-    state.cameraFrozen = false;
-    statusText.textContent = state.viewMode === "cue" ? "큐 시점에서 조준 후 샷" : "눈 시점에서 테이블 확인";
+  if (!areBallsMoving() && !state.cueStrikeActive && !state.pendingTrajectory && !trajectoryPlayer.isPlaying) {
+    if (!state.shotInFlight) {
+      statusText.textContent = "Ready to shoot.";
+    }
   }
-}
-
-function strikeCueBall(forward) {
-  if (state.viewMode !== "cue") {
-    return;
-  }
-
-  const cueBall = balls[0];
-  const speed = THREE.MathUtils.clamp(state.power, 0.25, 6);
-  cueBall.applyShot(state.aimDirection, speed, getCueTipOffset(), state.cueLift);
 }
 
 function getCueTipOffset() {
   return new THREE.Vector2(
-    -THREE.MathUtils.clamp(state.spin.x, -1, 1) * cueTipOffsetLimit,
+    THREE.MathUtils.clamp(state.spin.x, -1, 1) * cueTipOffsetLimit,
     THREE.MathUtils.clamp(state.spin.y, -1, 1) * cueTipOffsetLimit
   );
 }
 
 function updatePhysics(dt) {
-  physicsManager.step(dt);
+  trajectoryPlayer.update(dt);
+  if (state.cueStrikeHit) {
+    tryStartTrajectoryPlayback();
+  }
 }
 
 function areBallsMoving() {
-  return !physicsManager.areAllBallsStopped();
+  return state.shotInFlight || state.cueStrikeActive || trajectoryPlayer.isPlaying || Boolean(state.pendingTrajectory);
 }
 
 function onResize() {
