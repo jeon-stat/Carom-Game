@@ -95,6 +95,28 @@ namespace CaromGame.Physics
             }
 
             Vector3 impulse = baseImpulse + (tangentImpulse * tangentScale);
+            float postEnergy = EstimatePairEnergyAfterImpulse(a, b, ra, rb, impulse);
+            if (postEnergy > preEnergy + 1e-10f)
+            {
+                float low = 0f;
+                float high = 1f;
+                for (int iteration = 0; iteration < 7; iteration++)
+                {
+                    float mid = (low + high) * 0.5f;
+                    Vector3 candidateImpulse = impulse * mid;
+                    float candidateEnergy = EstimatePairEnergyAfterImpulse(a, b, ra, rb, candidateImpulse);
+                    if (candidateEnergy <= preEnergy + 1e-10f)
+                    {
+                        low = mid;
+                    }
+                    else
+                    {
+                        high = mid;
+                    }
+                }
+
+                impulse *= low;
+            }
 
             a.ApplyImpulseAtPoint(-impulse, ra);
             b.ApplyImpulseAtPoint(impulse, rb);
@@ -230,6 +252,28 @@ namespace CaromGame.Physics
             }
 
             Vector3 impulse = baseImpulse + (tangentImpulse * tangentScale);
+            float postEnergy = EstimateBallEnergyAfterImpulse(ball, contactOffset, impulse);
+            if (postEnergy > preEnergy + 1e-10f)
+            {
+                float low = 0f;
+                float high = 1f;
+                for (int iteration = 0; iteration < 7; iteration++)
+                {
+                    float mid = (low + high) * 0.5f;
+                    Vector3 candidateImpulse = impulse * mid;
+                    float candidateEnergy = EstimateBallEnergyAfterImpulse(ball, contactOffset, candidateImpulse);
+                    if (candidateEnergy <= preEnergy + 1e-10f)
+                    {
+                        low = mid;
+                    }
+                    else
+                    {
+                        high = mid;
+                    }
+                }
+
+                impulse *= low;
+            }
             ball.ApplyImpulseAtPoint(impulse, contactOffset);
             ball.State = BallMotionState.Sliding;
 

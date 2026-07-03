@@ -681,6 +681,23 @@ export class BilliardPhysicsManager {
     }
 
     const impulse = this._scratchE.copy(baseImpulse).addScaledVector(tangentImpulse, tangentScale);
+    const postEnergy = this.estimateBallEnergyAfterImpulse(ball, contactOffset, impulse);
+    if (postEnergy > preEnergy + 1e-10) {
+      let low = 0;
+      let high = 1;
+      for (let iteration = 0; iteration < 7; iteration += 1) {
+        const mid = (low + high) * 0.5;
+        const candidateImpulse = new THREE.Vector3().copy(impulse).multiplyScalar(mid);
+        const candidateEnergy = this.estimateBallEnergyAfterImpulse(ball, contactOffset, candidateImpulse);
+        if (candidateEnergy <= preEnergy + 1e-10) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+
+      impulse.multiplyScalar(low);
+    }
 
     ball.applyImpulseAtPoint(impulse, contactOffset);
     ball.state = BallState.Sliding;
@@ -795,6 +812,23 @@ export class BilliardPhysicsManager {
         }
 
         const impulse = this._scratchE.copy(baseImpulse).addScaledVector(tangentImpulse, tangentScale);
+        const postEnergy = this.estimatePairEnergyAfterImpulse(a, b, ra, rb, impulse);
+        if (postEnergy > preEnergy + 1e-10) {
+          let low = 0;
+          let high = 1;
+          for (let iteration = 0; iteration < 7; iteration += 1) {
+            const mid = (low + high) * 0.5;
+            const candidateImpulse = new THREE.Vector3().copy(impulse).multiplyScalar(mid);
+            const candidateEnergy = this.estimatePairEnergyAfterImpulse(a, b, ra, rb, candidateImpulse);
+            if (candidateEnergy <= preEnergy + 1e-10) {
+              low = mid;
+            } else {
+              high = mid;
+            }
+          }
+
+          impulse.multiplyScalar(low);
+        }
 
         a.applyImpulseAtPoint(impulse.clone().multiplyScalar(-1), ra);
         b.applyImpulseAtPoint(impulse, rb);
