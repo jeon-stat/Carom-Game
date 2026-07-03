@@ -5,6 +5,7 @@ import json
 import math
 import os
 import sys
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ def _patch_missing_distribution_version() -> None:
         importlib.metadata.version = version  # type: ignore[assignment]
 
 
+@lru_cache(maxsize=1)
 def load_pooltool():
     local_root = _find_local_pooltool_root()
     if local_root is not None:

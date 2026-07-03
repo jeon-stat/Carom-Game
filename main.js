@@ -756,7 +756,7 @@ function buildCurrentShotRequest() {
     cueDirection: state.aimDirection,
     power: THREE.MathUtils.clamp(state.power, 0.25, 6),
     tipOffset: state.spin,
-    elevation: THREE.MathUtils.clamp(state.cueLift * 30, 0, 15),
+    elevation: getCueElevationDegrees(),
     balls: requestBalls,
     table: {
       tableType: "billiard",
@@ -770,6 +770,11 @@ function buildCurrentShotRequest() {
     gameType: "four-ball",
     pocketless: true
   });
+}
+
+function getCueElevationDegrees() {
+  const elevationRadians = state.cueLift * 0.9;
+  return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(elevationRadians), 0, 18);
 }
 
 async function strikeCueBall() {

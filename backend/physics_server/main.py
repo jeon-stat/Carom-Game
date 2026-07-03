@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+import traceback
+import sys
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,7 +35,9 @@ def simulate_shot(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         return simulate_request(payload)
     except Exception as exc:  # pragma: no cover - surfaced to the client
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        traceback.print_exc(file=sys.stderr)
+        detail = f"{type(exc).__name__}: {exc}"
+        raise HTTPException(status_code=500, detail=detail) from exc
 
 
 @app.get("/")

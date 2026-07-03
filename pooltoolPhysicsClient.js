@@ -7,6 +7,10 @@ function resolveDefaultBaseUrl() {
     return String(window.__POOLTOOL_API_BASE__).replace(/\/+$/, "");
   }
 
+  if (window.location && window.location.origin && window.location.protocol !== "file:") {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+
   return "http://127.0.0.1:8000";
 }
 

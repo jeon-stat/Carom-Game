@@ -60,6 +60,13 @@ export function buildShotRequest({
 
   const normalizedDirection = normalizeVector3(cueDirection);
   const normalizedTipOffset = toVec3(tipOffset);
+  const epsilon = 0.001;
+  const tipOffsetX = Number(-(normalizedTipOffset.x ?? 0));
+  const rawTipOffsetY = Number(-(normalizedTipOffset.y ?? 0));
+  const tipOffsetY =
+    Math.abs(normalizedTipOffset.x ?? 0) < epsilon && Math.abs(normalizedTipOffset.y ?? 0) < epsilon
+      ? -epsilon
+      : rawTipOffsetY;
 
   return {
     shotId: shotId ?? crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -79,8 +86,8 @@ export function buildShotRequest({
       direction: normalizedDirection,
       speed: Number(power ?? 0),
       tipOffset: {
-        x: Number(normalizedTipOffset.x ?? 0),
-        y: Number(normalizedTipOffset.y ?? 0)
+        x: tipOffsetX,
+        y: tipOffsetY
       },
       elevation: Number(elevation ?? 0),
       cueImpulseScale: 1,
