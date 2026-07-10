@@ -1,32 +1,32 @@
-# Four Ball Carom Prototype
+# 4구 당구 프로토타입
 
-Python-based 3D four-ball carom prototype built with `pooltool` for physics and Panda3D for rendering, camera, and input.
+`pooltool` 물리와 Panda3D 렌더링을 사용한 3D 4구 당구 프로토타입입니다.
 
-## Summary
+## 요약
 
-This repo is a playable four-ball training prototype, not a commercial release.
+이 저장소는 실제로 플레이할 수 있는 학습용 프로토타입이며, 상용 게임이 아닙니다.
 
-- Pocketless carom table
-- White and yellow cue balls plus two red object balls
-- Local one-PC, two-player turn flow
-- Simplified score and foul handling
-- Aim camera and orbit camera modes
+- 포켓이 없는 4구 당구 테이블
+- 흰 공과 노란 공, 빨간 오브젝트 볼 2개
+- 한 대의 PC에서 번갈아 진행하는 2인 턴 구조
+- 간단한 점수와 파울 처리
+- 에임 카메라와 오빗 카메라 전환
 
-## What It Shows
+## 보여주는 내용
 
-- Cue aiming and power control
-- Ball motion, collision, and shot resolution
-- A compact rule engine that can be extended later
-- A clean launcher flow for Windows
+- 큐 방향 조절과 파워 조절
+- 공의 이동, 충돌, 샷 판정
+- 나중에 확장할 수 있는 간단한 규칙 엔진
+- Windows에서 바로 실행하기 쉬운 런처 구조
 
-## Project Layout
+## 프로젝트 구조
 
-- `main.py`: entry point and workspace setup
-- `game/`: game loop, table setup, physics adapter, camera, and shot logic
-- `run.bat`: Windows launcher
-- `requirements.txt`: Python dependencies
+- `main.py`: 실행 진입점과 작업 공간 설정
+- `game/`: 게임 루프, 테이블 구성, 물리 연동, 카메라, 샷 로직
+- `run.bat`: Windows 실행용 배치 파일
+- `requirements.txt`: Python 의존성 목록
 
-## Install
+## 설치
 
 ```bash
 python -m venv .venv
@@ -34,31 +34,31 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-The runtime uses the packaged `pooltool-billiards` dependency plus Panda3D.
+실행에는 패키지로 포함된 `pooltool-billiards`와 Panda3D가 사용됩니다.
 
-## Run
+## 실행
 
 ```bash
 python main.py
 ```
 
-On Windows, double-click `run.bat` from the project root.
+Windows에서는 프로젝트 루트에서 `run.bat`를 더블클릭해도 됩니다.
 
-## Controls
+## 조작법
 
-- `A` / `D`: aim left and right
-- `W` / `S`: power up and down
-- Mouse wheel: power adjustment
-- `Space` or `Enter`: shoot
-- `Tab`: switch between aim and orbit cameras
-- `R`: reset the table
-- `Esc`: quit
+- `A` / `D`: 좌우 조준
+- `W` / `S`: 파워 증가 / 감소
+- 마우스 휠: 파워 조절
+- `Space` 또는 `Enter`: 샷
+- `Tab`: 에임 카메라와 오빗 카메라 전환
+- `R`: 테이블 초기화
+- `Esc`: 종료
 
-## Rules
+## 규칙
 
-- Player 1 uses the white cue ball.
-- Player 2 uses the yellow cue ball.
-- A shot scores if the active cue ball legally contacts both red balls.
-- Hitting the opponent cue ball first ends the turn.
-- Failed shots pass the turn.
-- Successful shots keep the same player at the table.
+- 1번 플레이어는 흰 공을 사용합니다.
+- 2번 플레이어는 노란 공을 사용합니다.
+- 현재 공이 빨간 공 2개를 순서대로 합법적으로 맞히면 득점으로 처리합니다.
+- 상대 공을 먼저 맞히면 턴이 종료됩니다.
+- 실패한 샷은 턴이 넘어갑니다.
+- 성공한 샷은 같은 플레이어가 계속 진행합니다.
