@@ -68,6 +68,7 @@ export async function mountGame({
     previousType = null,
     actualPerimeter = null,
     walking = false,
+    standingAimMoved = false,
     lastTime = performance.now(),
     initialized = false,
     lastTrajectory = null,
@@ -143,7 +144,7 @@ export async function mountGame({
       state.phase === "calculating" ||
       state.phase === "backswing" ||
       state.phase === "stroke";
-    $("viewButton").textContent = standing ? "조준 자세" : "배치 보기";
+    $("viewButton").textContent = standing ? "조준하기" : "일어서기";
     $("viewButton").setAttribute("aria-pressed", String(standing));
     $("elevation").disabled = locked;
     $("bridgeStyle").disabled = locked;
@@ -159,7 +160,7 @@ export async function mountGame({
         : "각도 범위 계산 중";
     $("speedRange").textContent =
       `최대 ${(g.maxSpeed || 0).toFixed(1)} m/s · 안정 ${(g.comfortableSpeed || 0).toFixed(1)} m/s`;
-    $("stepBack").hidden = !(standing || state.phase === "playing");
+    $("stepBack").hidden = true;
     $("stepBack").disabled =
       state.phase === "calculating" ||
       state.phase === "backswing" ||
@@ -174,7 +175,7 @@ export async function mountGame({
     $("shootLabel").textContent = locked
       ? "타격 중"
       : standing
-        ? "조준 자세로"
+        ? "조준하기"
         : walking
           ? "자리 이동 중"
           : g.blocked
@@ -198,7 +199,7 @@ export async function mountGame({
           : walking
             ? "당구대 바깥을 따라 자리를 잡고 있습니다."
             : standing
-              ? "A / D · 주변 이동 · S · 뒤로 물러서기 · 드래그 · 고개 돌리기"
+              ? "드래그로 시선을 돌려 조준하세요."
               : "흰 공을 조준하세요.",
       );
   }
@@ -320,6 +321,7 @@ export async function mountGame({
     state.shot = null;
     state.hit = false;
     state.standing = true;
+    standingAimMoved = false;
     state.viewYaw = 0;
     for (const b of balls) {
       b.velocity.set(0, 0, 0);
@@ -394,14 +396,8 @@ export async function mountGame({
   };
   canvas.onpointermove = (e) => {
     if (aim?.id !== e.pointerId) return;
-    if (state.standing || state.space) {
-      state.viewYaw = aim.viewYaw - (e.clientX - aim.x) * 0.0035;
-      state.viewPitch = clamp(
-        aim.pitch + (e.clientY - aim.y) * 0.003,
-        -0.5,
-        0.5,
-      );
-    } else state.yaw = aim.yaw - (e.clientX - aim.x) * 0.0035;
+    state.yaw = aim.yaw - (e.clientX - aim.x) * 0.0035;
+    if (state.standing || state.space) standingAimMoved = true;
     sync();
     scheduleTipMap();
   };
@@ -535,41 +531,6 @@ export async function mountGame({
       void strike(0.42);
       return;
     }
-    if (
-      (e.key === "s" || e.key === "w") &&
-      (state.standing || state.space || state.phase === "playing")
-    ) {
-      state.retreat = clamp(
-        state.retreat + (e.key === "s" ? 0.12 : -0.12),
-        0,
-        1.4,
-      );
-      sync();
-      return;
-    }
-    if (
-      (e.key === "a" || e.key === "d") &&
-      (state.standing || state.space) &&
-      !busy()
-    ) {
-      actualPerimeter += (e.key === "a" ? -1 : 1) * 0.1;
-      sync();
-      return;
-    }
-    if (
-      ["ArrowLeft", "ArrowRight"].includes(e.key) &&
-      !busy() &&
-      state.phase !== "pull"
-    ) {
-      e.preventDefault();
-      if (state.standing || state.space)
-        state.viewYaw += (e.key === "ArrowLeft" ? 1 : -1) * 0.02;
-      else
-        state.yaw +=
-          (e.key === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? 0.00025 : 0.0015);
-      sync();
-      scheduleTipMap();
-    }
   });
   window.addEventListener("keyup", (e) => {
     if (e.code === "Space") {
@@ -604,7 +565,7 @@ export async function mountGame({
     const observing =
       state.standing || state.space || state.phase === "playing";
     let next = actualPerimeter;
-    if (!observing && !state.shot && g.bridge)
+    if (!state.shot && g.bridge && (!observing || standingAimMoved))
       next = moveAlongPerimeter(
         actualPerimeter,
         g.bridge.body.perimeter,
@@ -618,6 +579,7 @@ export async function mountGame({
       Math.abs(next - actualPerimeter) > 0.00001 ||
       (!observing && actualRetreat > 0.005);
     actualPerimeter = next;
+    if (!walking) standingAimMoved = false;
     if (walking !== wasWalking) sync();
     let pull =
         state.phase === "pull" && !g.blocked
@@ -705,7 +667,7 @@ export async function mountGame({
       };
       const standing = standingView(feet, profile.table, human, camera.aspect);
       targetFov = standing.fov;
-      const angle = Math.atan2(-feet.x, -feet.z) + state.viewYaw;
+      const angle = state.yaw;
       focus = {
         x: eye.x + Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
         y: state.viewPitch,

@@ -16,7 +16,7 @@
       <canvas
         id="scene"
         tabindex="0"
-        aria-label="당구대. 드래그로 조준하고 방향키로 미세 조정합니다."
+        aria-label="당구대. 화면을 좌우로 드래그하여 조준합니다."
       ></canvas>
       <header class="topbar">
         <div class="brand">
@@ -50,14 +50,13 @@
           왼쪽으로 당겼다가 놓기 · 힘과 타격
         </p>
         <p>
-          방향키 · 미세 조준 / Shift · 더 천천히<br />큐 각도 · 기울기 조절 /
-          연습 · 배치·진단<br />Space 누르기 · 일어서서 배치 보기<br />Enter ·
-          보통 힘으로 치기 / Esc · 타격 취소
+          큐 각도 · 기울기 조절 / 연습 · 배치·진단<br />Space 누르기 ·
+          일어서기<br />Enter · 보통 힘으로 치기 / Esc · 타격 취소
         </p>
         <p>
           브리지와 자세는 자동으로 선택됩니다. 오른손 버튼으로 손잡이를 바꿀 수
-          있습니다. 배치 보기에서 A / D로 테이블 주변을 걸으며 살펴보세요. S / W
-          또는 뒤로 한 걸음 버튼으로 물러서면 테이블을 더 넓게 볼 수 있습니다.
+          있습니다. 일어서기와 조준하기에서 모두 화면을 좌우로 드래그하면 같은
+          방향으로 조준합니다.
         </p>
         <button id="closeHelp">알겠습니다</button>
       </aside>
@@ -135,7 +134,7 @@
         </div>
         <div class="action-control">
           <button id="handButton" title="손잡이 전환">오른손</button>
-          <button id="viewButton" aria-pressed="false">배치 보기</button>
+          <button id="viewButton" aria-pressed="false">일어서기</button>
           <button
             id="shootButton"
             disabled
@@ -151,7 +150,7 @@
       <button id="stepBack" hidden>뒤로 한 걸음</button>
       <p id="shotResult" class="shot-result" role="status"></p>
       <p class="bridge-label" id="bridgeLabel"></p>
-      <p class="aim-hint" id="aimHint">드래그로 조준 · 방향키로 미세 조정</p>
+      <p class="aim-hint" id="aimHint">화면을 드래그하여 조준</p>
       <noscript>이 게임을 실행하려면 JavaScript가 필요합니다.</noscript>
     </main>
 

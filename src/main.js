@@ -51,6 +51,39 @@ function box(x, y, z, material, px, py, pz) {
   world.add(mesh);
   return mesh;
 }
+// Rounded decorative body keeps the playing and collision surfaces unchanged.
+function roundedBox(x, y, z, rad, material, px, py, pz) {
+  const shape = new THREE.Shape(),
+    a = x / 2 - rad,
+    b = z / 2 - rad;
+  shape.moveTo(-a, -z / 2);
+  shape.lineTo(a, -z / 2);
+  shape.quadraticCurveTo(x / 2, -z / 2, x / 2, -b);
+  shape.lineTo(x / 2, b);
+  shape.quadraticCurveTo(x / 2, z / 2, a, z / 2);
+  shape.lineTo(-a, z / 2);
+  shape.quadraticCurveTo(-x / 2, z / 2, -x / 2, b);
+  shape.lineTo(-x / 2, -b);
+  shape.quadraticCurveTo(-x / 2, -z / 2, -a, -z / 2);
+  const mesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape, {
+      depth: y - 2 * rad,
+      bevelEnabled: true,
+      bevelThickness: rad,
+      bevelSize: rad,
+      bevelSegments: 3,
+      steps: 1,
+      curveSegments: 6,
+    }),
+    material,
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(px, py - (y - 2 * rad) / 2, pz);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  world.add(mesh);
+  return mesh;
+}
 function buildRoom() {
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(28, 28),
@@ -82,7 +115,17 @@ function buildRoom() {
 }
 function buildTable() {
   const { length: l, width: w, railWidth: r, cushionHeight: h } = profile.table;
-  box(l + 2 * r, 0.18, w + 2 * r, materials.frame, 0, -0.14, 0);
+  roundedBox(l + 2 * r, 0.22, w + 2 * r, 0.025, materials.frame, 0, -0.15, 0);
+  roundedBox(
+    l + 2 * r + 0.01,
+    0.055,
+    w + 2 * r + 0.01,
+    0.012,
+    materials.wood,
+    0,
+    -0.055,
+    0,
+  );
   box(l + 0.04, 0.035, w + 0.04, materials.cloth, 0, -0.0195, 0);
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(l, w), materials.cloth);
   cloth.rotation.x = -Math.PI / 2;
@@ -147,7 +190,16 @@ function buildTable() {
         (-profile.table.height - 0.22) / 2,
         z,
       );
-      box(0.2, 0.035, 0.2, materials.metal, x, floorY + 0.0175, z);
+      roundedBox(
+        0.24,
+        0.05,
+        0.24,
+        0.012,
+        materials.metal,
+        x,
+        floorY + 0.025,
+        z,
+      );
     }
   const diamondMat = new THREE.MeshStandardMaterial({
     color: 0xe4d1ad,

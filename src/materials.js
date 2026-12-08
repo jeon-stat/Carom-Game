@@ -42,26 +42,26 @@ export function tableMaterials(renderer) {
   grain.repeat.set(5, 1);
   return {
     cloth: new THREE.MeshStandardMaterial({
-      color: 0x1d6b79,
+      color: 0x07518a,
       roughness: 0.91,
       bumpMap: weave,
       bumpScale: 0.00012,
     }),
     cushion: new THREE.MeshStandardMaterial({
-      color: 0x195968,
+      color: 0x064375,
       roughness: 0.87,
       bumpMap: weave,
       bumpScale: 0.00009,
     }),
     wood: new THREE.MeshPhysicalMaterial({
-      color: 0x61452f,
+      color: 0x342015,
       map: grain,
       roughness: 0.34,
       clearcoat: 0.4,
       clearcoatRoughness: 0.26,
     }),
     frame: new THREE.MeshStandardMaterial({
-      color: 0x142028,
+      color: 0x09151f,
       metalness: 0.48,
       roughness: 0.3,
     }),
