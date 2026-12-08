@@ -81,3 +81,7 @@ python -m pip install -r tools/reference/requirements.txt
 python tools/reference/generate.py reference.json
 node tools/reference/compare.mjs reference.json
 ```
+
+참조 구현과 비교할 때 완전 일직선 끌어치기의 재접촉에서는 pooltool 0.6.0의 위치 보정이 불연속적인 경우가 있었습니다.
+그 보정을 브라우저에 복제하지 않습니다. 이 배치는 초기 0.5초의 위치·속도·회전을 별도로 수치 비교하고,
+전체 타구에는 위치 연속성 검사를 적용합니다. 전체 궤적 8개 비교의 끌어치기는 15mm의 얇은 충돌 배치를 사용합니다.

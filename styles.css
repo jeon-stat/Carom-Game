@@ -112,11 +112,6 @@ button:disabled {
   border: 1px solid #dca27770;
   color: #ffdcbb;
 }
-#retryButton {
-  margin-top: 8px;
-  pointer-events: auto;
-  font-size: 12px;
-}
 .shot-bar {
   position: fixed;
   bottom: max(22px, env(safe-area-inset-bottom));

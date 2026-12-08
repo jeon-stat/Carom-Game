@@ -56,3 +56,25 @@ console.log(
     2,
   ),
 );
+let maximumSegmentError = 0;
+for (const segment of fixture.segments ?? []) {
+  const actual = simulateShot(segment.request, profile).frames.find(
+    (f) => Math.abs(f.t - segment.time) < 1e-9,
+  );
+  assert.ok(actual);
+  for (const expected of segment.expected) {
+    const b = actual.balls.find((b) => b.id === expected.id);
+    for (const key of ["x", "z", "vx", "vz", "wx", "wy", "wz"]) {
+      const error = Math.abs(b[key] - expected[key]);
+      maximumSegmentError = Math.max(maximumSegmentError, error);
+      assert.ok(
+        error < 0.00002,
+        `${segment.request.shotId}/${key} error ${error}`,
+      );
+    }
+  }
+}
+console.log({
+  drawInitialSegmentComparisons: fixture.segments?.length ?? 0,
+  maximumSegmentError,
+});

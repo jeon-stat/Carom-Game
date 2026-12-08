@@ -204,3 +204,23 @@ test("30 deterministic varied three-ball shots finish with finite in-bounds traj
       }
   }
 });
+test("head-on draw remains position-continuous through re-contact and rebounds", () => {
+  const result = simulateShot(make({ x: 0, y: -0.55 }), profile);
+  for (let i = 1; i < result.frames.length; i++) {
+    const before = result.frames[i - 1],
+      after = result.frames[i],
+      dt = after.t - before.t;
+    for (const b of after.balls) {
+      const a = before.balls.find((a) => a.id === b.id);
+      const bound =
+        (Math.max(Math.hypot(a.vx, a.vz), Math.hypot(b.vx, b.vz)) +
+          profile.ball.slidingFriction * 9.81 * dt) *
+          dt +
+        1e-8;
+      assert.ok(
+        Math.hypot(b.x - a.x, b.z - a.z) <= bound,
+        "A collision must never teleport a ball",
+      );
+    }
+  }
+});

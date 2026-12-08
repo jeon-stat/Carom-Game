@@ -61,7 +61,10 @@ shots=[]
 for name,tip,positions,direction,elevation in [
     ('straight',[0,0],[('white',0,-.35)],[0,1],0),
     ('headon',[0,0],[('white',0,-.35),('red',0,.08)],[0,1],0),
-    ('draw',[0,-.55],[('white',0,-.10),('red',0,.14)],[0,1],0),
+    # A slight cut avoids pooltool 0.6.0's degenerate collinear re-contact
+    # positioning path. The exact head-on draw is tested for continuous motion
+    # independently in tests/physics.test.mjs, rather than copying that spacer.
+    ('draw-cut',[0,-.55],[('white',0,-.10),('red',.015,.14)],[0,1],0),
     ('follow',[0,.55],[('white',0,-.10),('red',0,.14)],[0,1],0),
     ('left',[-.45,0],[('white',0,.25)],[0,1],0),
     ('right',[.45,0],[('white',0,.25)],[0,1],0),
@@ -76,7 +79,22 @@ for name,tip,positions,direction,elevation in [
     request={'shotId':name,'profileId':profile['id'],'cueBallId':'white','cue':data,'balls':[{'ballId':identifier,'position':{'x':x,'y':r,'z':z},'radius':r,'mass':m} for identifier,x,z in positions]}
     expected=[{'id':b.id,'x':float(b.state.rvw[0,1]-profile['table']['length']/2),'z':float(b.state.rvw[0,0]-profile['table']['width']/2)} for b in result.balls.values()]
     histories={b.id:[{'t':float(state.t),'p':state.rvw[0].tolist(),'v':state.rvw[1].tolist(),'w':state.rvw[2].tolist(),'state':int(state.s)} for state in b.history] for b in result.balls.values()}
+    for history in histories.values():
+        for before, after in zip(history, history[1:]):
+            if before['t'] == after['t'] and np.linalg.norm(np.array(before['p'])-after['p']) > .0001:
+                raise AssertionError(f'{name}: reference positioning is discontinuous')
     shots.append({'name':name,'request':request,'expected':expected,'duration':result.t,'histories':histories})
+
+# Independently check the exact head-on draw through its initial impact and first
+# cushion, before the reference library's collinear re-contact positioning path.
+data={'speed':2.1,'tipOffset':{'x':0,'y':-.55},'elevation':0,'direction':{'x':0,'z':1}}
+positions=[('white',0,-.1),('red',0,.14)]
+balls={identifier:ball(identifier,[z+profile['table']['width']/2,x+profile['table']['length']/2,r],state=0) for identifier,x,z in positions}
+resolver=default_resolver();resolver.ball_linear_cushion=Han2005Linear()
+result=pt.simulate(pt.System(cue=cue(data),table=table,balls=balls),engine=PhysicsEngine(resolver=resolver),t_final=.5,inplace=False)
+segment_request={'shotId':'headon-draw-initial','profileId':profile['id'],'cueBallId':'white','cue':data,'balls':[{'ballId':identifier,'position':{'x':x,'y':r,'z':z},'radius':r,'mass':m} for identifier,x,z in positions]}
+segment_expected=[{'id':b.id,'x':float(b.state.rvw[0,1]-profile['table']['length']/2),'z':float(b.state.rvw[0,0]-profile['table']['width']/2),'vx':float(b.state.rvw[1,1]),'vz':float(b.state.rvw[1,0]),'wx':float(b.state.rvw[2,1]),'wy':float(b.state.rvw[2,2]),'wz':float(b.state.rvw[2,0])} for b in result.balls.values()]
+segments=[{'request':segment_request,'time':.5,'expected':segment_expected}]
 output=Path(sys.argv[1]);output.parent.mkdir(parents=True,exist_ok=True)
-output.write_text(json.dumps({'cases':cases,'shots':shots}),encoding='utf-8')
+output.write_text(json.dumps({'cases':cases,'shots':shots,'segments':segments}),encoding='utf-8')
 print(f'Generated {len(cases)} kernel comparisons and {len(shots)} complete shot references')
