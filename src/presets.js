@@ -127,7 +127,7 @@ export const presets = [
     red: [0, 0.02],
     yaw: 0,
     elevation: 65,
-    tip: [0.55, -0.25],
+    tip: [0.52, -0.2],
   },
   {
     id: "bridge-change",

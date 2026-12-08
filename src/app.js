@@ -329,6 +329,8 @@ export async function mountGame({
   $("undoButton").onclick = () => {
     if (!busy() && history.length) {
       restore(history.pop());
+      lastTrajectory = null;
+      $("shotResult").textContent = "";
       state.standing = false;
       sync();
     }

@@ -180,6 +180,7 @@ test("massé bypass example clears a ball on the initial straight aiming line an
   );
   const result = play("around"),
     path = result.frames.map((f) => f.balls.find((b) => b.id === "white"));
+  assert.equal(result.miscue, false);
   assert.ok(
     Math.max(...path.map((p) => p.z)) > obstacle.position.z + 2 * cue.radius,
   );
