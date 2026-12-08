@@ -180,7 +180,17 @@ export function moveAlongPerimeter(from, to, step, table, clearance) {
   return from + clamp(delta, -step, step);
 }
 
-function fitBody(bridge, contact, axis, d, handedness, table, human, cue) {
+function fitBody(
+  bridge,
+  contact,
+  axis,
+  d,
+  handedness,
+  table,
+  human,
+  cue,
+  fixedFeet,
+) {
   const r = rightOf(d),
     candidates = [];
   for (const gripDistance of human.gripDistances) {
@@ -190,8 +200,11 @@ function fitBody(bridge, contact, axis, d, handedness, table, human, cue) {
     // Start near the grip, then search the real floor perimeter on either side.
     const ideal = add(grip, mul(r, -handedness * human.stanceLateralOffset));
     const t = perimeterCoordinate(ideal, table, human.footClearance);
-    for (const shift of human.stanceOffsets) {
-      const feet = perimeterPoint(t + shift, table, human.footClearance);
+    for (const shift of fixedFeet ? [0] : human.stanceOffsets) {
+      const feet = fixedFeet
+        ? { ...fixedFeet }
+        : perimeterPoint(t + shift, table, human.footClearance);
+      if (onTable(feet, table, table.railWidth + human.bodyRadius)) continue;
       const towardBridge = {
         x: bridge.wrist.x - feet.x,
         y: 0,
@@ -250,7 +263,9 @@ function fitBody(bridge, contact, axis, d, handedness, table, human, cue) {
           candidates.push({
             feet,
             pelvis: { ...feet, y: human.hipHeight - table.height },
-            perimeter: t + shift,
+            perimeter: fixedFeet
+              ? perimeterCoordinate(feet, table, human.footClearance)
+              : t + shift,
             shoulders,
             bridgeShoulder,
             gripShoulder,
@@ -303,6 +318,7 @@ export function solvePosture({
   handedness = 1,
   previousType = null,
   style = "auto",
+  fixedFeet = null,
 }) {
   const tipFrame = createAimFrame(
       ball,
@@ -366,6 +382,7 @@ export function solvePosture({
       profile.table,
       human,
       profile.cue,
+      fixedFeet,
     );
     if (!body) continue;
     candidate.body = body;

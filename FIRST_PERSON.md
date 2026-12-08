@@ -31,3 +31,5 @@ Visual references: user-provided bridge/aim screenshots; [Dr. Dave bridge instru
 [실행 화면과 비교 기록](docs/VISUAL_REVIEW.md)에서 일반·높은·쿠션·맛세이·양손·당점·타격 후 캡처를 볼 수 있습니다.
 
 현재 조준 좌표계와 수평 방향 검증은 [AIM_SYSTEM.md](AIM_SYSTEM.md)에 기록했습니다. 주시점은 공 중심에서 별도로 만들지 않으며, `AimFrame`의 큐 축과 같은 수직 평면에 있습니다.
+
+조작 모드는 [AIM_SYSTEM.md](AIM_SYSTEM.md)의 최신 분리 규칙을 적용합니다. 일어서기만 발을 옮기며 조준 중 발은 고정합니다. 모드 전환이나 도달 불가 조준이 발 위치를 자동으로 바꾸지 않습니다.

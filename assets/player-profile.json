@@ -56,5 +56,7 @@
   "forearmLength": 0.3,
   "upperArmLength": 0.34,
   "aimFieldOfView": 58,
-  "standingFieldOfView": 110
+  "standingFieldOfView": 110,
+  "standingDragMetresPerPixel": 0.004,
+  "aimDragRadiansPerPixel": 0.0006
 }

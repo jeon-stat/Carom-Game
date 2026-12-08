@@ -1,3 +1,4 @@
+import { constrainAimYaw } from "./aimBoundary.js";
 import { standingView } from "./firstPersonRig.js";
 import { BilliardSound } from "./sound.js";
 import * as THREE from "../vendor/three.module.min.js";
@@ -5,12 +6,7 @@ import { BrowserPhysics } from "./physics/client.js";
 import { TrajectoryPlayer } from "./trajectoryPlayer.js";
 import { buildShotRequest } from "./shotRequestBuilder.js";
 import { clamp, constrainTip, speedFromPull } from "./shotGeometry.js";
-import {
-  bridgeNames,
-  perimeterPoint,
-  perimeterCoordinate,
-  moveAlongPerimeter,
-} from "./posture.js";
+import { bridgeNames, perimeterPoint, perimeterCoordinate } from "./posture.js";
 import { BridgeHand } from "./bridgeHand.js";
 import { solveShot } from "./shotConstraints.js";
 import { makeStroke, strokeAt } from "./stroke.js";
@@ -68,13 +64,11 @@ export async function mountGame({
     previousType = null,
     actualPerimeter = null,
     walking = false,
-    standingAimMoved = false,
     lastTime = performance.now(),
     initialized = false,
     lastTrajectory = null,
     tipMapTimer = null,
     mapWorker = null,
-    actualRetreat = 0,
     headBlend = 1;
   const headOffset = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -94,6 +88,10 @@ export async function mountGame({
     );
   const busy = () =>
     ["calculating", "backswing", "stroke", "playing"].includes(state.phase);
+  const currentFeet = () =>
+    actualPerimeter === null
+      ? null
+      : perimeterPoint(actualPerimeter, profile.table, human.footClearance);
   function geometry() {
     if (state.shot) return state.shot.geometry;
     const key = JSON.stringify([
@@ -103,6 +101,7 @@ export async function mountGame({
       state.elevation,
       state.handedness,
       state.style,
+      currentFeet(),
     ]);
     if (key === cacheKey) return geometryCache;
     mapWorker?.terminate();
@@ -118,6 +117,7 @@ export async function mountGame({
       handedness: state.handedness,
       previousType,
       enumerateAngles: false,
+      fixedFeet: currentFeet(),
       style: state.style,
     });
     geometryCache = p;
@@ -146,6 +146,9 @@ export async function mountGame({
       state.phase === "stroke";
     $("viewButton").textContent = standing ? "조준하기" : "일어서기";
     $("viewButton").setAttribute("aria-pressed", String(standing));
+    $("aimHint").textContent = standing
+      ? "좌우 드래그 · 당구대 둘레 자리 이동"
+      : "좌우 드래그 · 현재 자리에서 정밀 조준";
     $("elevation").disabled = locked;
     $("bridgeStyle").disabled = locked;
     $("applyPreset").disabled = locked;
@@ -199,7 +202,7 @@ export async function mountGame({
           : walking
             ? "당구대 바깥을 따라 자리를 잡고 있습니다."
             : standing
-              ? "드래그로 시선을 돌려 조준하세요."
+              ? "좌우로 드래그하여 타격할 자리를 잡으세요."
               : "흰 공을 조준하세요.",
       );
   }
@@ -236,6 +239,7 @@ export async function mountGame({
     state.phase = "aim";
     state.shot = null;
     state.tip = { x: 0, y: 0 };
+    actualPerimeter = null;
     state.yaw = initialYaw;
     state.standing = false;
     state.space = false;
@@ -321,7 +325,6 @@ export async function mountGame({
     state.shot = null;
     state.hit = false;
     state.standing = true;
-    standingAimMoved = false;
     state.viewYaw = 0;
     for (const b of balls) {
       b.velocity.set(0, 0, 0);
@@ -356,6 +359,12 @@ export async function mountGame({
   };
   $("viewButton").onclick = () => {
     cancelPull();
+    if (state.standing && geometry().blocked) {
+      message(
+        "현재 자리에서는 조준할 수 없습니다. 일어선 채 자리를 옮겨 주세요.",
+      );
+      return;
+    }
     state.standing = !state.standing;
     if (!state.standing) state.retreat = 0;
     state.viewYaw = 0;
@@ -383,7 +392,13 @@ export async function mountGame({
     tipPointer = null,
     pullPointer = null;
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0 || busy() || state.phase === "pull") return;
+    if (
+      e.button !== 0 ||
+      busy() ||
+      state.phase === "pull" ||
+      (!(state.standing || state.space) && headBlend < 1)
+    )
+      return;
     aim = {
       id: e.pointerId,
       x: e.clientX,
@@ -396,8 +411,42 @@ export async function mountGame({
   };
   canvas.onpointermove = (e) => {
     if (aim?.id !== e.pointerId) return;
-    state.yaw = aim.yaw - (e.clientX - aim.x) * 0.0035;
-    if (state.standing || state.space) standingAimMoved = true;
+    const dx = e.clientX - aim.x;
+    aim.x = e.clientX;
+    if (state.standing || state.space) {
+      actualPerimeter += dx * human.standingDragMetresPerPixel;
+      const feet = currentFeet();
+      state.yaw = Math.atan2(
+        cueBall.position.x - feet.x,
+        cueBall.position.z - feet.z,
+      );
+    } else {
+      const elevation = geometry().elevation;
+      const requested = state.yaw - dx * human.aimDragRadiansPerPixel,
+        side = Math.sign(requested - state.yaw);
+      if (aim.boundarySide === side) return;
+      const nextYaw = constrainAimYaw(state.yaw, requested, (yaw) => {
+        const result = solveShot({
+          ball: cueBall,
+          balls,
+          direction: { x: Math.sin(yaw), z: Math.cos(yaw) },
+          tip: state.tip,
+          requestedElevation: elevation,
+          profile,
+          human,
+          handedness: state.handedness,
+          previousType,
+          style: state.style,
+          fixedFeet: currentFeet(),
+          enumerateAngles: false,
+        });
+        return !result.blocked && Math.abs(result.elevation - elevation) < 1e-8;
+      });
+      aim.boundarySide = Math.abs(nextYaw - requested) > 1e-8 ? side : 0;
+      state.yaw = nextYaw;
+      state.elevation = elevation;
+    }
+
     sync();
     scheduleTipMap();
   };
@@ -424,6 +473,7 @@ export async function mountGame({
       handedness: state.handedness,
       style: state.style,
       computeRange: false,
+      fixedFeet: currentFeet(),
     });
     if (g.blocked) {
       message("선택한 당점에서는 큐·손·스트로크 공간을 확보할 수 없습니다.");
@@ -535,6 +585,7 @@ export async function mountGame({
   window.addEventListener("keyup", (e) => {
     if (e.code === "Space") {
       state.space = false;
+      if (geometry().blocked) state.standing = true;
       if (!state.standing) state.retreat = 0;
       sync();
     }
@@ -564,23 +615,8 @@ export async function mountGame({
         );
     const observing =
       state.standing || state.space || state.phase === "playing";
-    let next = actualPerimeter;
-    if (!state.shot && g.bridge && (!observing || standingAimMoved))
-      next = moveAlongPerimeter(
-        actualPerimeter,
-        g.bridge.body.perimeter,
-        dt * 1.15,
-        profile.table,
-        human.footClearance,
-      );
-    actualRetreat += clamp(state.retreat - actualRetreat, -dt * 0.8, dt * 0.8);
-    const wasWalking = walking;
-    walking =
-      Math.abs(next - actualPerimeter) > 0.00001 ||
-      (!observing && actualRetreat > 0.005);
-    actualPerimeter = next;
-    if (!walking) standingAimMoved = false;
-    if (walking !== wasWalking) sync();
+    // Only standing pointer input changes the ground perimeter.
+    walking = false;
     let pull =
         state.phase === "pull" && !g.blocked
           ? makeStroke(
@@ -646,17 +682,7 @@ export async function mountGame({
       withdraw,
       pull,
     );
-    const baseTotal =
-        2 *
-        (profile.table.length +
-          profile.table.width +
-          4 * (profile.table.railWidth + human.footClearance)),
-      expandedTotal = baseTotal + 8 * actualRetreat;
-    const feet = perimeterPoint(
-      (actualPerimeter * expandedTotal) / baseTotal,
-      profile.table,
-      human.footClearance + actualRetreat,
-    );
+    const feet = currentFeet();
     let eye, focus;
     let targetFov = human.aimFieldOfView;
     if (observing || walking || !g.bridge) {
@@ -667,7 +693,7 @@ export async function mountGame({
       };
       const standing = standingView(feet, profile.table, human, camera.aspect);
       targetFov = standing.fov;
-      const angle = state.yaw;
+      const angle = Math.atan2(-feet.x, -feet.z);
       focus = {
         x: eye.x + Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
         y: state.viewPitch,
@@ -700,6 +726,10 @@ export async function mountGame({
       const data = {
         phase: state.phase,
         handedness: state.handedness === 1 ? "right" : "left",
+        mode: observing ? "standing" : "aim",
+        yaw: state.yaw,
+        renderEye: camera.position.toArray(),
+        fov: camera.fov,
         blocked: g.blocked,
         reason: g.reason,
         bridge: g.bridge?.type,
@@ -744,7 +774,8 @@ export async function mountGame({
           offset.y * u,
         offset.z * u,
       );
-      look.set(focus.x, focus.y, focus.z);
+      if (u < 1) look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
+      else look.set(focus.x, focus.y, focus.z);
     } else {
       headOffset.lerp(offset, mix);
       look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
@@ -754,7 +785,12 @@ export async function mountGame({
       headOffset.y,
       feet.z + headOffset.z,
     );
-    camera.fov += (targetFov - camera.fov) * mix;
+    if (!observing && g.bridge) {
+      const u = headBlend * headBlend * (3 - 2 * headBlend);
+      camera.fov =
+        standingView(feet, profile.table, human, camera.aspect).fov * (1 - u) +
+        human.aimFieldOfView * u;
+    } else camera.fov += (targetFov - camera.fov) * mix;
     camera.updateProjectionMatrix();
     camera.lookAt(look);
     hand.applyFirstPersonVisibility(camera);
@@ -784,6 +820,7 @@ export async function mountGame({
         handedness: state.handedness,
         style: state.style,
         previousType,
+        fixedFeet: currentFeet(),
       };
       mapWorker?.terminate();
       const worker = new Worker(
@@ -905,6 +942,7 @@ export async function mountGame({
       state.shot = null;
       state.phase = "aim";
       state.tip = { x: p.tip?.[0] || 0, y: p.tip?.[1] || 0 };
+      actualPerimeter = null;
       state.yaw = p.yaw;
       state.elevation = Math.min(p.elevation || 0, profile.cue.maxElevation);
       $("elevation").value = state.elevation;

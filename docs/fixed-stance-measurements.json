@@ -1,0 +1,798 @@
+{
+  "before": {
+    "phase": "aim",
+    "handedness": "right",
+    "mode": "aim",
+    "yaw": 1.29,
+    "renderEye": [
+      -1.3907,
+      0.2073,
+      -0.3735
+    ],
+    "fov": 58,
+    "blocked": false,
+    "reason": "",
+    "bridge": "open",
+    "elevation": 5,
+    "angleRanges": [
+      [
+        5,
+        21
+      ]
+    ],
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.5312
+    },
+    "eye": {
+      "x": -1.3907,
+      "y": 0.2073,
+      "z": -0.3735
+    },
+    "bridgeWrist": {
+      "x": -1.0427,
+      "y": 0.0314,
+      "z": -0.3049
+    },
+    "grip": {
+      "x": -1.6875,
+      "y": 0.1188,
+      "z": -0.4591
+    },
+    "reach": 0.5227,
+    "gripReach": 0.4494,
+    "maxBack": 0.18,
+    "maxFollow": 0.1,
+    "maxSpeed": 5,
+    "comfortableSpeed": 3.5981,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "balls": [
+      {
+        "id": "white",
+        "p": {
+          "x": -0.72,
+          "y": 0.0308,
+          "z": -0.18
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "yellow",
+        "p": {
+          "x": 0.82,
+          "y": 0.0308,
+          "z": -0.28
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red",
+        "p": {
+          "x": 0.32,
+          "y": 0.0308,
+          "z": 0.12
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red2",
+        "p": {
+          "x": 0.65,
+          "y": 0.0308,
+          "z": 0.34
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    ],
+    "contact": "미타격",
+    "handMesh": {
+      "minSurfaceClearance": 0.0001,
+      "minBallClearance": 0.1534,
+      "minCueClearance": 0.0001,
+      "worstCue": {
+        "vertex": 3971,
+        "point": [
+          -0.9536,
+          0.0456,
+          -0.2434
+        ],
+        "joints": [
+          15,
+          0,
+          0,
+          0
+        ]
+      },
+      "worstSurface": {
+        "vertex": 1332,
+        "point": [
+          -0.884,
+          0.0001,
+          -0.2814
+        ],
+        "joints": [
+          6,
+          0,
+          0,
+          0
+        ]
+      },
+      "vertices": 7729,
+      "correction": {
+        "maximum": 0.0022,
+        "limited": 0
+      },
+      "source": "https://www.innerscene.com/tools/library/3d-parts/posable-anatomical-right-hand-f6098b4f"
+    },
+    "aim": null
+  },
+  "after": {
+    "phase": "aim",
+    "handedness": "right",
+    "mode": "aim",
+    "yaw": 1.278,
+    "renderEye": [
+      -1.3883,
+      0.2073,
+      -0.3815
+    ],
+    "fov": 58,
+    "blocked": false,
+    "reason": "",
+    "bridge": "open",
+    "elevation": 5,
+    "angleRanges": [
+      [
+        5,
+        21
+      ]
+    ],
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.5312
+    },
+    "eye": {
+      "x": -1.3883,
+      "y": 0.2073,
+      "z": -0.3815
+    },
+    "bridgeWrist": {
+      "x": -1.0412,
+      "y": 0.0314,
+      "z": -0.3088
+    },
+    "grip": {
+      "x": -1.8176,
+      "y": 0.131,
+      "z": -0.5109
+    },
+    "reach": 0.5822,
+    "gripReach": 0.4788,
+    "maxBack": 0.18,
+    "maxFollow": 0.1,
+    "maxSpeed": 5,
+    "comfortableSpeed": 3.5981,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "balls": [
+      {
+        "id": "white",
+        "p": {
+          "x": -0.72,
+          "y": 0.0308,
+          "z": -0.18
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "yellow",
+        "p": {
+          "x": 0.82,
+          "y": 0.0308,
+          "z": -0.28
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red",
+        "p": {
+          "x": 0.32,
+          "y": 0.0308,
+          "z": 0.12
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red2",
+        "p": {
+          "x": 0.65,
+          "y": 0.0308,
+          "z": 0.34
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    ],
+    "contact": "미타격",
+    "handMesh": {
+      "minSurfaceClearance": 0.0001,
+      "minBallClearance": 0.1534,
+      "minCueClearance": 0.0001,
+      "worstCue": {
+        "vertex": 4093,
+        "point": [
+          -0.9627,
+          0.0472,
+          -0.2481
+        ],
+        "joints": [
+          15,
+          14,
+          0,
+          0
+        ]
+      },
+      "worstSurface": {
+        "vertex": 1332,
+        "point": [
+          -0.8828,
+          0.0001,
+          -0.2833
+        ],
+        "joints": [
+          6,
+          0,
+          0,
+          0
+        ]
+      },
+      "vertices": 7729,
+      "correction": {
+        "maximum": 0.0022,
+        "limited": 0
+      },
+      "source": "https://www.innerscene.com/tools/library/3d-parts/posable-anatomical-right-hand-f6098b4f"
+    },
+    "aim": null
+  },
+  "moved": {
+    "phase": "aim",
+    "handedness": "right",
+    "mode": "standing",
+    "yaw": 1.092,
+    "renderEye": [
+      -1.705,
+      0.84,
+      -0.6912
+    ],
+    "fov": 110,
+    "blocked": false,
+    "reason": "",
+    "bridge": "open",
+    "elevation": 5,
+    "angleRanges": [
+      [
+        5,
+        17
+      ]
+    ],
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.6912
+    },
+    "eye": {
+      "x": -1.705,
+      "y": 0.84,
+      "z": -0.6912
+    },
+    "bridgeWrist": {
+      "x": -1.0118,
+      "y": 0.0314,
+      "z": -0.3659
+    },
+    "grip": {
+      "x": -1.6137,
+      "y": 0.1188,
+      "z": -0.6439
+    },
+    "reach": 0.5484,
+    "gripReach": 0.4185,
+    "maxBack": 0.18,
+    "maxFollow": 0.1,
+    "maxSpeed": 5,
+    "comfortableSpeed": 3.5981,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "balls": [
+      {
+        "id": "white",
+        "p": {
+          "x": -0.72,
+          "y": 0.0308,
+          "z": -0.18
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "yellow",
+        "p": {
+          "x": 0.82,
+          "y": 0.0308,
+          "z": -0.28
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red",
+        "p": {
+          "x": 0.32,
+          "y": 0.0308,
+          "z": 0.12
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red2",
+        "p": {
+          "x": 0.65,
+          "y": 0.0308,
+          "z": 0.34
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    ],
+    "contact": "미타격",
+    "handMesh": {
+      "minSurfaceClearance": 0.0001,
+      "minBallClearance": 0.1534,
+      "minCueClearance": 0.0001,
+      "worstCue": {
+        "vertex": 4086,
+        "point": [
+          -0.9396,
+          0.0464,
+          -0.2887
+        ],
+        "joints": [
+          15,
+          14,
+          0,
+          0
+        ]
+      },
+      "worstSurface": {
+        "vertex": 1332,
+        "point": [
+          -0.8609,
+          0.0001,
+          -0.3116
+        ],
+        "joints": [
+          6,
+          0,
+          0,
+          0
+        ]
+      },
+      "vertices": 7729,
+      "correction": {
+        "maximum": 0.0022,
+        "limited": 0
+      },
+      "source": "https://www.innerscene.com/tools/library/3d-parts/posable-anatomical-right-hand-f6098b4f"
+    },
+    "aim": null
+  },
+  "boundary": {
+    "phase": "aim",
+    "handedness": "left",
+    "mode": "aim",
+    "yaw": 0.7484,
+    "renderEye": [
+      -1.195,
+      0.2073,
+      -0.6915
+    ],
+    "fov": 58,
+    "blocked": false,
+    "reason": "",
+    "bridge": "open",
+    "elevation": 5,
+    "angleRanges": [
+      [
+        5,
+        5
+      ]
+    ],
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.6912
+    },
+    "eye": {
+      "x": -1.195,
+      "y": 0.2073,
+      "z": -0.6915
+    },
+    "bridgeWrist": {
+      "x": -1.0033,
+      "y": 0.0318,
+      "z": -0.4412
+    },
+    "grip": {
+      "x": -1.4052,
+      "y": 0.1188,
+      "z": -0.9178
+    },
+    "reach": 0.596,
+    "gripReach": 0.4012,
+    "maxBack": 0.22,
+    "maxFollow": 0.1,
+    "maxSpeed": 5,
+    "comfortableSpeed": 3.9779,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "balls": [
+      {
+        "id": "white",
+        "p": {
+          "x": -0.72,
+          "y": 0.0308,
+          "z": -0.18
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "yellow",
+        "p": {
+          "x": 0.82,
+          "y": 0.0308,
+          "z": -0.28
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red",
+        "p": {
+          "x": 0.32,
+          "y": 0.0308,
+          "z": 0.12
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red2",
+        "p": {
+          "x": 0.65,
+          "y": 0.0308,
+          "z": 0.34
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    ],
+    "contact": "미타격",
+    "handMesh": {
+      "minSurfaceClearance": 0.0002,
+      "minBallClearance": 0.1933,
+      "minCueClearance": 0.0001,
+      "worstCue": {
+        "vertex": 4311,
+        "point": [
+          -0.9197,
+          0.0487,
+          -0.3954
+        ],
+        "joints": [
+          15,
+          14,
+          0,
+          0
+        ]
+      },
+      "worstSurface": {
+        "vertex": 3630,
+        "point": [
+          -0.9722,
+          0.0002,
+          -0.3116
+        ],
+        "joints": [
+          9,
+          7,
+          0,
+          0
+        ]
+      },
+      "vertices": 7729,
+      "correction": {
+        "maximum": 0.0023,
+        "limited": 0
+      },
+      "source": "https://www.innerscene.com/tools/library/3d-parts/posable-anatomical-right-hand-f6098b4f"
+    },
+    "aim": null
+  },
+  "postShot": {
+    "phase": "aim",
+    "handedness": "left",
+    "mode": "standing",
+    "yaw": 0.7484,
+    "renderEye": [
+      -1.705,
+      0.84,
+      -0.6912
+    ],
+    "fov": 110,
+    "blocked": true,
+    "reason": "손을 지지하고 양팔로 큐를 잡을 수 있는 자세가 없습니다.",
+    "elevation": 5,
+    "angleRanges": [],
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.6912
+    },
+    "eye": {
+      "x": -1.705,
+      "y": 0.84,
+      "z": -0.6912
+    },
+    "maxBack": 0,
+    "maxFollow": 0,
+    "maxSpeed": 0,
+    "comfortableSpeed": 0,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "balls": [
+      {
+        "id": "white",
+        "p": {
+          "x": 1.334,
+          "y": 0.0308,
+          "z": -0.2983
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "yellow",
+        "p": {
+          "x": 0.82,
+          "y": 0.0308,
+          "z": -0.28
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red",
+        "p": {
+          "x": 0.32,
+          "y": 0.0308,
+          "z": 0.12
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      {
+        "id": "red2",
+        "p": {
+          "x": 1.1611,
+          "y": 0.0308,
+          "z": 0.5517
+        },
+        "v": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "w": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    ],
+    "contact": {
+      "model": "estimated-swept-tip",
+      "estimated": true,
+      "sampleSeconds": 0.0003,
+      "assumedPrimarySeconds": 0.001,
+      "doubleHit": false,
+      "push": false,
+      "objectTip": false,
+      "intervals": [
+        {
+          "id": "white",
+          "start": 0,
+          "end": 0.0003,
+          "secondary": false
+        }
+      ],
+      "label": "단일 타격 추정"
+    },
+    "handMesh": null,
+    "aim": null
+  }
+}

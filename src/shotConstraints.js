@@ -129,6 +129,7 @@ export function solveShot({
   style = "auto",
   computeRange = true,
   enumerateAngles = true,
+  fixedFeet = null,
 }) {
   direction = aimDirection(direction);
   const tipFrame = createAimFrame(
@@ -182,6 +183,7 @@ export function solveShot({
         handedness,
         previousType,
         style,
+        fixedFeet,
       });
       if (!pose.blocked) {
         minElevation = e;
@@ -230,6 +232,7 @@ export function solveShot({
     handedness,
     previousType,
     style,
+    fixedFeet,
   });
   if (!sweep.clear || p.blocked)
     return {
@@ -311,6 +314,7 @@ export function solveShot({
         human,
         handedness,
         style,
+        fixedFeet,
         computeRange: false,
       }).blocked === false;
     if (allowed) {
