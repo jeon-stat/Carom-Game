@@ -1,5 +1,7 @@
 # First-person composition contract
 
+> 2026-12-09 최신 변경: 팔·전완과 팔꿈치 IK를 제거하고 사전 정의 손 포즈·비동기 자세 탐색으로 교체했습니다. 아래의 팔/전완 관련 설명은 이전 구현 기록입니다. 현재 구조·FPS·스크린샷은 [BRIDGE_PERFORMANCE.md](BRIDGE_PERFORMANCE.md)를 보세요.
+
 The camera is the virtual player's eye. The hand is not positioned in screen space, and the camera is never moved sideways to display the hand.
 
 1. Ball contact, cue axis, bridge support, anatomical hand and eye use the same metric table coordinate system.

@@ -1,5 +1,7 @@
 # 브리지 시스템 개선 · 2026-12-09
 
+> 2026-12-09 최신 변경: 팔·전완과 팔꿈치 IK를 제거하고 사전 정의 손 포즈·비동기 자세 탐색으로 교체했습니다. 아래의 팔/전완 관련 설명은 이전 구현 기록입니다. 현재 구조·FPS·스크린샷은 [BRIDGE_PERFORMANCE.md](BRIDGE_PERFORMANCE.md)를 보세요.
+
 ## 실제로 확인한 자료
 
 [PoolDawg: The Bridge to Victory](https://www.pooldawg.com/article/the-bridge-to-victory/)의 클로즈드 브리지 단계 4·5 사진, [The Right Bridge for the Job](https://www.pooldawg.com/article/the-right-bridge-for-the-job/)의 쿠션·밀착·뒤 장애물 사진을 브라우저에서 직접 확인했습니다. [Dr. Dave의 지정 영상](https://www.youtube.com/watch?v=PevddF2gRh4)은 3:40 전후의 검지 루프를 확인했습니다. [맛세이 설명](https://drdavepoolinfo.com/faq/masse/technique/)과 그 페이지의 [맛세이 시연](https://www.youtube.com/watch?v=p2XHxXypNWI)은 약 0:39의 손 지지·서 있는 머리 관계를 확인했습니다. 사진의 포켓 테이블 규격을 복제하지 않고, 게임의 61.5mm 4구 공과 테이블 규격을 유지했습니다.

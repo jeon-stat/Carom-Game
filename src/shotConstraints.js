@@ -1,3 +1,4 @@
+import { skinClearsBalls } from "./handSkinCollision.js";
 import { aimDirection, createAimFrame } from "./firstPersonRig.js";
 import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
 import {
@@ -233,6 +234,7 @@ export function solveShot({
     previousType,
     style,
     fixedFeet,
+    validateSkin: false,
   });
   if (!p.blocked) {
     const ready = p.candidates.filter((candidate) => {
@@ -252,7 +254,17 @@ export function solveShot({
       candidate.score -
       Math.min(0.18, candidate.length - human.minimumTipAheadOfBridge) * 0.2;
     ready.sort((u, v) => rank(u) - rank(v));
-    p.bridge = ready[0] || null;
+    p.bridge =
+      ready.find(
+        (candidate) =>
+          skinClearsBalls(
+            candidate,
+            balls,
+            direction,
+            profile.cue,
+            profile.table,
+          ) && candidate.skinFollowLimit >= 0.002,
+      ) || null;
     p.blocked = !p.bridge;
     if (p.blocked)
       p.reason =
@@ -313,6 +325,7 @@ export function solveShot({
       break;
     maxFollow = f;
   }
+  p.bridge.strokeEnvelope = maxFollow;
   const stability = Math.min(
     human.bridgeStability[p.bridge.type],
     p.bridge.context?.elevated ? human.bridgeStability.raised : 1,

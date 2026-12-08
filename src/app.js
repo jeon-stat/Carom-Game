@@ -1,3 +1,5 @@
+import { LatestJob } from "./latestJob.js";
+import { FrameProfiler } from "./frameProfiler.js";
 import { bridgeLabels } from "./bridgeContext.js";
 import { bridgePresets } from "./bridgePresets.js";
 import { constrainAimYaw } from "./aimBoundary.js";
@@ -27,6 +29,7 @@ export async function mountGame({
   const human = await fetch(
     new URL("../assets/player-profile.json", import.meta.url),
   ).then((r) => r.json());
+  const perf = new FrameProfiler(renderer, "improved-hand-only");
   const $ = (id) => document.getElementById(id),
     canvas = $("scene"),
     shoot = $("shootButton"),
@@ -36,6 +39,11 @@ export async function mountGame({
     hand = await BridgeHand.create(scene, profile),
     debug = new DebugView(scene),
     sound = new BilliardSound();
+  hand.perf = perf;
+  // Arm audio on the first deliberate gesture, before a later shot frame.
+  document.addEventListener("pointerdown", () => sound.arm(), { once: true });
+  const solveMeasured = (options) =>
+    perf.measure("solver", () => solveShot(options));
   const initialYaw = Math.atan2(
     0.32 - cueBall.position.x,
     0.12 - cueBall.position.z,
@@ -71,7 +79,43 @@ export async function mountGame({
     lastTrajectory = null,
     tipMapTimer = null,
     mapWorker = null,
-    headBlend = 1;
+    headBlend = 1,
+    posturePending = false;
+  const postureJobs = new LatestJob(
+    new Worker(new URL("./postureWorker.js", import.meta.url), {
+      type: "module",
+    }),
+    (data) => {
+      if (data.key !== cacheKey || busy()) return;
+      posturePending = false;
+      perf.sample("postureWorkerWall", data.elapsed || 0);
+      if (data.error) {
+        message(data.error, "error");
+        return;
+      }
+      geometryCache = data.geometry;
+      if (actualPerimeter === null)
+        actualPerimeter =
+          data.geometry.bridge?.body.perimeter ??
+          perimeterCoordinate(
+            cueBall.position,
+            profile.table,
+            human.footClearance,
+          );
+      if (data.geometry.bridge) previousType = data.geometry.bridge.type;
+      sync();
+      scheduleTipMap();
+    },
+  );
+  addEventListener(
+    "pagehide",
+    () => {
+      postureJobs.dispose();
+      mapWorker?.terminate();
+      client.dispose?.();
+    },
+    { once: true },
+  );
   const headOffset = new THREE.Vector3();
   const look = new THREE.Vector3();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -108,7 +152,7 @@ export async function mountGame({
     if (key === cacheKey) return geometryCache;
     mapWorker?.terminate();
     mapWorker = null;
-    const p = solveShot({
+    const options = {
       ball: cueBall,
       balls,
       direction: forward(),
@@ -121,7 +165,23 @@ export async function mountGame({
       enumerateAngles: false,
       fixedFeet: currentFeet(),
       style: state.style,
-    });
+    };
+    if (geometryCache) {
+      const plain = balls.map((b) => ({
+        id: b.id,
+        radius: b.radius,
+        mass: b.mass,
+        position: { x: b.position.x, y: b.radius, z: b.position.z },
+      }));
+      options.balls = plain;
+      options.ball = plain.find((b) => b.id === cueBall.id);
+      cacheKey = key;
+      posturePending = true;
+      postureJobs.request({ key, options });
+      return geometryCache;
+    }
+    posturePending = false;
+    const p = solveMeasured(options);
     geometryCache = p;
     cacheKey = key;
     if (p.bridge) previousType = p.bridge.type;
@@ -134,11 +194,16 @@ export async function mountGame({
     $("statusText").dataset.kind = kind;
   }
   function sync() {
+    return perf.measure("ui", syncImpl);
+  }
+  function syncImpl() {
     const g = geometry(),
       locked = busy(),
       standing = state.standing || state.space;
+    $("app").dataset.posePending = String(posturePending);
     shoot.disabled =
       locked ||
+      posturePending ||
       standing ||
       g.blocked ||
       walking ||
@@ -148,6 +213,7 @@ export async function mountGame({
     $("centerTip").disabled = locked;
     $("undoButton").disabled = locked || !history.length;
     $("viewButton").disabled =
+      posturePending ||
       state.phase === "calculating" ||
       state.phase === "backswing" ||
       state.phase === "stroke";
@@ -239,6 +305,8 @@ export async function mountGame({
     }
   }
   function reset() {
+    pendingAimEvent = null;
+    pendingElevation = null;
     state.token++;
     controller?.abort();
     playback.stop();
@@ -275,10 +343,11 @@ export async function mountGame({
       $("reviewView").value !== "eye"
     )
       return;
+    flushInputs(performance.now() + 34);
     const g = geometry();
-    if (g.blocked) return;
+    if (g.blocked || posturePending) return;
     sound.enabled = $("soundToggle").checked;
-    sound.arm();
+    perf.measure("audioActivation", () => sound.arm());
     state.pull = limitPull(pull);
     const before = snapshot(),
       token = ++state.token,
@@ -311,7 +380,7 @@ export async function mountGame({
         signal: controller.signal,
       });
       if (token !== state.token) return;
-      playback.prepare(trajectory);
+      perf.measure("trajectoryPreparation", () => playback.prepare(trajectory));
       sound.prepare(trajectory);
       lastTrajectory = trajectory;
       history.push(before);
@@ -372,6 +441,7 @@ export async function mountGame({
   };
   $("viewButton").onclick = () => {
     cancelPull();
+    if (posturePending) return;
     if (state.standing && geometry().blocked) {
       message(
         "현재 자리에서는 조준할 수 없습니다. 일어선 채 자리를 옮겨 주세요.",
@@ -423,7 +493,18 @@ export async function mountGame({
     };
     canvas.setPointerCapture(e.pointerId);
   };
+  let pendingAimEvent = null,
+    pendingElevation = null,
+    lastElevationSolve = 0;
   canvas.onpointermove = (e) => {
+    if (aim?.id === e.pointerId)
+      pendingAimEvent = {
+        pointerId: e.pointerId,
+        clientX: e.clientX,
+        clientY: e.clientY,
+      };
+  };
+  function applyAimPointer(e) {
     if (aim?.id !== e.pointerId) return;
     const dx = e.clientX - aim.x;
     aim.x = e.clientX;
@@ -440,7 +521,7 @@ export async function mountGame({
         side = Math.sign(requested - state.yaw);
       if (aim.boundarySide === side) return;
       const nextYaw = constrainAimYaw(state.yaw, requested, (yaw) => {
-        const result = solveShot({
+        const result = solveMeasured({
           ball: cueBall,
           balls,
           direction: { x: Math.sin(yaw), z: Math.cos(yaw) },
@@ -453,6 +534,7 @@ export async function mountGame({
           style: state.style,
           fixedFeet: currentFeet(),
           enumerateAngles: false,
+          computeRange: false,
         });
         return !result.blocked && Math.abs(result.elevation - elevation) < 1e-8;
       });
@@ -463,9 +545,13 @@ export async function mountGame({
 
     sync();
     scheduleTipMap();
-  };
+  }
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
-    canvas.addEventListener(name, () => (aim = null));
+    canvas.addEventListener(name, () => {
+      if (pendingAimEvent) applyAimPointer(pendingAimEvent);
+      pendingAimEvent = null;
+      aim = null;
+    });
   function tipEvent(e) {
     const r = spin.getBoundingClientRect();
     const next = constrainTip(
@@ -476,7 +562,7 @@ export async function mountGame({
     chooseTip(next);
   }
   function chooseTip(next) {
-    const g = solveShot({
+    const g = solveMeasured({
       ball: cueBall,
       balls,
       direction: forward(),
@@ -615,11 +701,12 @@ export async function mountGame({
     lastTime = performance.now();
   });
 
+  let lastDiagnosticTime = 0;
   function update(dt) {
     if (state.hit) sound.update(playback.elapsed);
     const g = geometry(),
       direction = state.shot?.direction || g.frame?.direction || forward();
-    if (actualPerimeter === null)
+    if (actualPerimeter === null && !posturePending)
       actualPerimeter =
         g.bridge?.body.perimeter ??
         perimeterCoordinate(
@@ -689,18 +776,36 @@ export async function mountGame({
       )
       .addScaledVector(axis, -pull);
     cue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
-    cue.visible = !observing && !walking && aimingReady && !g.blocked;
-    hand.update(
-      g.bridge,
-      direction,
-      dt,
-      ((!observing && aimingReady) ||
-        (state.phase === "playing" && withdraw < 1)) &&
-        !walking,
-      withdraw,
-      pull,
-    );
-    const feet = currentFeet();
+    const awaitingPlacement = actualPerimeter === null && posturePending;
+    cue.visible =
+      !awaitingPlacement && !observing && !walking && aimingReady && !g.blocked;
+    if (!perf.handOff)
+      perf.measure("hand", () =>
+        hand.update(
+          g.bridge,
+          direction,
+          dt,
+          ((!observing && aimingReady) ||
+            (state.phase === "playing" && withdraw < 1)) &&
+            !walking &&
+            !awaitingPlacement,
+          withdraw,
+          pull,
+        ),
+      );
+    if (perf.handOff) hand.group.visible = false;
+    const feet =
+      currentFeet() ||
+      g.bridge?.body.feet ||
+      perimeterPoint(
+        perimeterCoordinate(
+          cueBall.position,
+          profile.table,
+          human.footClearance,
+        ),
+        profile.table,
+        human.footClearance,
+      );
     let eye, focus;
     let targetFov = human.aimFieldOfView;
     if (observing || walking || !g.bridge) {
@@ -738,7 +843,8 @@ export async function mountGame({
         g.maxSpeed || profile.cue.minSpeed,
       ),
     });
-    if (!$("practice").hidden) {
+    if (!$("practice").hidden && performance.now() - lastDiagnosticTime > 200) {
+      lastDiagnosticTime = performance.now();
       if (!hand.diagnostics && g.bridge)
         hand.inspect(g.bridge, direction, balls, profile);
       const data = {
@@ -827,7 +933,7 @@ export async function mountGame({
   function scheduleTipMap() {
     clearTimeout(tipMapTimer);
     tipMapTimer = setTimeout(() => {
-      if (busy()) return;
+      if (busy() || posturePending) return;
       const g = geometry(),
         key = cacheKey;
       const plainBalls = balls.map((b) => ({
@@ -877,14 +983,27 @@ export async function mountGame({
         if (mapWorker === worker) mapWorker = null;
       };
       worker.postMessage({ key, options });
-    }, 80);
+    }, 300);
   }
   $("elevation").oninput = (e) => {
-    cancelPull();
-    state.elevation = Number(e.target.value);
-    sync();
-    scheduleTipMap();
+    pendingElevation = Number(e.target.value);
   };
+  function flushInputs(now) {
+    if (pendingAimEvent) {
+      const e = pendingAimEvent;
+      pendingAimEvent = null;
+      applyAimPointer(e);
+    }
+    if (pendingElevation !== null && now - lastElevationSolve >= 33) {
+      const value = pendingElevation;
+      pendingElevation = null;
+      lastElevationSolve = now;
+      cancelPull();
+      state.elevation = value;
+      sync();
+      scheduleTipMap();
+    }
+  }
   function practice(open) {
     $("practice").hidden = !open;
     $("practiceButton").setAttribute("aria-expanded", String(open));
@@ -963,6 +1082,8 @@ export async function mountGame({
       (p) => p.id === $("preset").value,
     );
     try {
+      pendingAimEvent = null;
+      pendingElevation = null;
       state.shot = null;
       state.phase = "aim";
       state.tip = { x: p.tip?.[0] || 0, y: p.tip?.[1] || 0 };
@@ -1005,15 +1126,59 @@ export async function mountGame({
     renderer.setSize(innerWidth, innerHeight, false);
   }
   window.addEventListener("resize", resize);
+  perf.bind({
+    prepare() {
+      reset();
+      state.handedness = 1;
+      $("preset").value = "b-closed";
+      $("applyPreset").onclick();
+      practice(false);
+      $("reviewView").value = "eye";
+    },
+    ready: () => !busy() && !posturePending && headBlend >= 1,
+    begin(scenario) {
+      aim = null;
+      if (scenario === "aim") aim = { id: -99, x: 500, boundarySide: 0 };
+      if (scenario === "stroke") void strike(0.42);
+    },
+    input(scenario, t) {
+      if (scenario === "aim")
+        canvas.onpointermove({
+          pointerId: -99,
+          clientX: 500 + 12 * Math.sin(t * Math.PI * 4),
+        });
+      if (scenario === "elevation") {
+        const n = Math.round(5 + 10 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2)));
+        if (n !== Number($("elevation").value)) {
+          $("elevation").value = n;
+          $("elevation").oninput({ target: $("elevation") });
+        }
+      }
+    },
+    status: () => ({
+      phase: state.phase,
+      hit: state.hit,
+      trajectoryFrames: lastTrajectory?.frames.length || 0,
+      posturePending,
+    }),
+    end() {
+      if (pendingAimEvent) applyAimPointer(pendingAimEvent);
+      pendingAimEvent = null;
+      aim = null;
+    },
+  });
   resize();
   syncTip();
+  let shadowKey = "";
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.max(0, (now - lastTime) / 1000);
     lastTime = now;
     if (document.hidden) return;
-    playback.update(dt);
-    update(Math.min(dt, 0.1));
+    perf.beginFrame(now);
+    flushInputs(now);
+    perf.measure("playback", () => playback.update(dt));
+    perf.measure("update", () => update(Math.min(dt, 0.1)));
     const review = $("reviewView").value,
       g = geometry();
     if (review !== "eye" && g.bridge && !busy()) {
@@ -1029,6 +1194,26 @@ export async function mountGame({
       camera.lookAt(p.x, p.y, p.z);
       camera.updateProjectionMatrix();
     }
-    renderer.render(scene, camera);
+    const nextShadowKey = [
+      cue.visible,
+      cue.position.x,
+      cue.position.y,
+      cue.position.z,
+      ...cue.quaternion.toArray(),
+      hand.group.visible,
+      hand.group.position.x,
+      hand.group.position.y,
+      hand.group.position.z,
+      hand.group.rotation.y,
+      hand.group.scale.x,
+      hand.poseRevision,
+      ...balls.flatMap((b) => [b.position.x, b.position.y, b.position.z]),
+    ].join(",");
+    if (nextShadowKey !== shadowKey) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowKey = nextShadowKey;
+    }
+    perf.measure("render", () => renderer.render(scene, camera));
+    perf.endFrame();
   });
 }

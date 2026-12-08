@@ -1,3 +1,11 @@
+# Latest revision — 2026-12-09
+
+Removed rendered forearm/arm joints and elbow IK. Runtime uses the pre-authored hand pose library, a bounded latest-request posture worker, input coalescing, cached skin correction and frozen stroke skin. Closed thumb/index contact and high-angle wrist rotation were revised against the actual PoolDawg reference images. Physics equations and coefficients are unchanged; the contact module now imports pure cue-axis math without importing the hand subsystem.
+
+71 automated tests pass. Browser measurements compare original/updated, hand ON/OFF in four scenarios. The original 11.40 FPS aim and 23.64 FPS elevation cases now average approximately 60 FPS in the measured 60 Hz environment. See [the full methodology, raw data and remaining limits](BRIDGE_PERFORMANCE.md). Final Pages CI and public verification are recorded in TEST_RESULTS.md after deployment.
+
+The following phases describe the earlier development history.
+
 # Implementation progress
 
 ## Phase 1 — player and viewpoint
@@ -25,7 +33,7 @@ The hand is a lightweight procedural asset; photo-level skin anatomy and deforma
 - Fit friction, slate bounce, cushion and cue parameters to measured trajectories on a real carom table.
 - Add a compliant finite-contact tip solver for true secondary impulses and calibrated foul adjudication.
 - Validate reach/strength against people of the specified stature and improve joint-limit modeling.
-- Refine the licensed anatomical hand’s high-angle skin folds and increase the poses where its partial forearm exits the eye view cleanly.
+- Refine the licensed hand’s high-angle skin folds and wrist fade; arms and forearms are now removed.
 - Model cushion launch, exact sloped rail contact, shaft flex and lost-ball floor motion if those become required.
 
 These are specific remaining physical/visual limitations, not claims hidden by scripted ball motion. GitHub Pages remains the entire runtime; local files and a running PC are not required after deployment.

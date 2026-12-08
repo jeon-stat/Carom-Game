@@ -24,6 +24,11 @@ for (let i = 0; i < g.attributes.position.count; i++) {
     const j = g.attributes.skinIndex.array[i * 4 + k],
       w = g.attributes.skinWeight.array[i * 4 + k];
     if (j > 15 && w > 0) throw new Error("Unexpected forearm influence");
+    if (!w) {
+      joints.push(0);
+      data.push(0, 0, 0, 0);
+      continue;
+    }
     v.fromBufferAttribute(g.attributes.position, i)
       .applyMatrix4(mesh.bindMatrix)
       .applyMatrix4(mesh.skeleton.boneInverses[j]);

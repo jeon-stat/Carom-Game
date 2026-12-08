@@ -2,7 +2,6 @@ import { fingerNormal } from "./handSkeletonFrames.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/addons/GLTFLoader.js";
 import { handRigData } from "./handRigData.js";
-import { localToWorld } from "./posture.js";
 
 export class BridgeHand {
   static async create(scene, profile) {
@@ -32,14 +31,46 @@ export class BridgeHand {
       clearcoatRoughness: 0.5,
     });
     this.basePositions = this.mesh.geometry.attributes.position.array.slice();
-    this.forearmRim = [];
-    for (let i = 0; i < this.basePositions.length / 3; i++)
-      if (
-        this.basePositions[i * 3 + 2] <
-        handRigData.wristPlane - handRigData.forearmLength + 0.001
-      )
-        this.forearmRim.push(i);
+    const fade = new Float32Array(this.basePositions.length / 3);
+    for (let i = 0; i < fade.length; i++) {
+      const t = Math.max(
+        0,
+        Math.min(
+          1,
+          (this.basePositions[i * 3 + 2] - handRigData.wristPlane) / 0.026,
+        ),
+      );
+      fade[i] = t * t * (3 - 2 * t);
+    }
+    this.mesh.geometry.setAttribute(
+      "wristFade",
+      new THREE.BufferAttribute(fade, 1),
+    );
+    const fadeShader = (shader) => {
+      shader.vertexShader =
+        "attribute float wristFade; varying float vWristFade;\n" +
+        shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvWristFade=wristFade;",
+      );
+      shader.fragmentShader =
+        "varying float vWristFade;\n" + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <alphahash_fragment>",
+        "diffuseColor.a *= vWristFade;\n#include <alphahash_fragment>",
+      );
+    };
+    this.mesh.material.transparent = true;
+    this.mesh.material.alphaTest = 0.01;
+    this.mesh.material.onBeforeCompile = fadeShader;
+    this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      alphaHash: true,
+    });
+    this.mesh.customDepthMaterial.onBeforeCompile = fadeShader;
     this.mesh.material.side = THREE.FrontSide;
+    this.poseRevision = 0;
     this.initialized = false;
     this.diagnostics = null;
   }
@@ -52,10 +83,19 @@ export class BridgeHand {
     strokeOffset = 0,
   ) {
     this.group.visible = visible && !!bridge;
-    if (!bridge) return;
+    if (!bridge || !this.group.visible) return;
     const pose = bridge.pose,
       hand = pose.handedness || 1,
       mix = 1;
+    if (
+      this.group.position.x !==
+        bridge.anchor.x - direction.x * withdraw * 0.12 ||
+      this.group.position.y !== bridge.anchor.y + withdraw * 0.09 ||
+      this.group.position.z !==
+        bridge.anchor.z - direction.z * withdraw * 0.12 ||
+      this.group.rotation.y !== Math.atan2(direction.x, direction.z)
+    )
+      this.diagnostics = null;
     this.group.position.set(
       bridge.anchor.x - direction.x * withdraw * 0.12,
       bridge.anchor.y + withdraw * 0.09,
@@ -64,18 +104,20 @@ export class BridgeHand {
     this.group.rotation.y = Math.atan2(direction.x, direction.z);
     this.group.scale.set(-hand, 1, 1);
     this.strokeOffset = strokeOffset;
-    const poseKey = JSON.stringify([
-      strokeOffset,
-      pose,
-      bridge.body.elbow,
-      direction,
-      bridge.anchor,
-    ]);
-    if (poseKey === this.poseKey) {
+    const surfaceKey = bridge.skinSurfaceKey;
+    const envelope = bridge.strokeEnvelope || 0;
+    const poseKey = pose.cacheKey || pose;
+    if (
+      poseKey === this.poseKey &&
+      surfaceKey === this.surfaceKey &&
+      envelope === this.envelope
+    ) {
       this.group.updateMatrixWorld(true);
       return;
     }
     this.poseKey = poseKey;
+    this.surfaceKey = surfaceKey;
+    this.envelope = envelope;
     const wrist = new THREE.Vector3(
         pose.wrist.x * hand,
         pose.wrist.y,
@@ -111,25 +153,12 @@ export class BridgeHand {
         set(index, joints[i], joints[i + 1], normal);
       });
     });
-    const wristWorld = localToWorld(pose.wrist, bridge.anchor, direction),
-      r = { x: -direction.z, z: direction.x };
-    const endWorld = bridge.body.elbow || bridge.body.bridgeShoulder;
-    const delta = new THREE.Vector3(
-      (endWorld.x - wristWorld.x) * r.x * hand +
-        (endWorld.z - wristWorld.z) * r.z * hand,
-      endWorld.y - wristWorld.y,
-      (endWorld.x - wristWorld.x) * direction.x +
-        (endWorld.z - wristWorld.z) * direction.z,
-    ).normalize();
-    // Forearm's bind direction is -Z, so orient that axis toward the shoulder.
-    const qArm = new THREE.Quaternion()
-      .setFromUnitVectors(new THREE.Vector3(0, 0, -1), delta)
-      .premultiply(inverse);
-    this.bones[16].position.lerp(new THREE.Vector3(), mix);
-    this.bones[16].quaternion.slerp(qArm, mix);
     this.group.updateMatrixWorld(true);
     this.mesh.skeleton.update();
-    this.correctContact(bridge);
+    if (this.perf)
+      this.perf.measure("skinCorrection", () => this.correctContact(bridge));
+    else this.correctContact(bridge);
+    this.poseRevision++;
     this.initialized = true;
   }
   // Pose-space contact corrective, bounded to 5 mm of soft tissue. This
@@ -167,7 +196,7 @@ export class BridgeHand {
         radius =
           profile.cue.shaftRadius +
           ((profile.cue.buttRadius - profile.cue.shaftRadius) *
-            (s - this.strokeOffset)) /
+            (s + this.envelope)) /
             profile.cue.length;
       // A small contact patch on the thumb/index web receives the shaft.
       const nearSupport = Math.abs(s - bridge.length) < 0.085;
@@ -214,29 +243,8 @@ export class BridgeHand {
     this.contactCorrection = { maximum: max, limited };
     this.diagnostics = null;
   }
-  applyFirstPersonVisibility(camera) {
-    if (!this.group.visible) return;
-    // Report forearm-end exposure separately. A valid supported hand is never
-    // switched off; its eye and elbow must satisfy the physical stance solver.
-    camera.updateMatrixWorld(true);
-    this.group.updateMatrixWorld(true);
-    const point = new THREE.Vector3();
-    let cutVisible = false;
-    for (const vertex of this.forearmRim) {
-      this.mesh.getVertexPosition(vertex, point);
-      point.applyMatrix4(this.mesh.matrixWorld).project(camera);
-      if (
-        point.z > -1 &&
-        point.z < 1 &&
-        Math.abs(point.x) < 1.02 &&
-        Math.abs(point.y) < 1.02
-      ) {
-        cutVisible = true;
-        break;
-      }
-    }
-    this.visibilityReason = cutVisible ? "forearm-end-in-view" : "eye-view";
-    // Keep the real supported hand visible; never hide a valid pose to conceal its forearm.
+  applyFirstPersonVisibility() {
+    this.visibilityReason = "physical-eye · wrist-fade";
   }
   inspect(bridge, direction, balls, profile) {
     if (!bridge) return null;

@@ -1,0 +1,34 @@
+// At most one active job and one replaceable latest request. No unbounded queue.
+export class LatestJob {
+  constructor(worker, receive) {
+    this.worker = worker;
+    this.receive = receive;
+    this.active = null;
+    this.pending = null;
+    worker.onmessage = ({ data }) => {
+      this.active = null;
+      if (!this.pending) this.receive(data);
+      this.flush();
+    };
+    worker.onerror = () => {
+      const key = this.active?.key;
+      this.active = null;
+      this.receive({ key, error: "자세 계산을 완료하지 못했습니다." });
+      this.flush();
+    };
+  }
+  request(job) {
+    this.pending = job;
+    this.flush();
+  }
+  flush() {
+    if (this.active || !this.pending) return;
+    this.active = this.pending;
+    this.pending = null;
+    this.worker.postMessage(this.active);
+  }
+  dispose() {
+    this.worker.terminate();
+    this.active = this.pending = null;
+  }
+}

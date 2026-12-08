@@ -1,5 +1,4 @@
 import { bridgeContext } from "./bridgeContext.js";
-import { solveBridgeElbow } from "./armGeometry.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
 import { anatomicalHandPose } from "./anatomicalPose.js";
 import { createAimFrame, eyeFitsBody } from "./firstPersonRig.js";
@@ -22,11 +21,7 @@ export const mul = (a, k) => ({ x: a.x * k, y: (a.y || 0) * k, z: a.z * k });
 export const distance = (a, b) =>
   Math.hypot(a.x - b.x, (a.y || 0) - (b.y || 0), a.z - b.z);
 export const rightOf = (d) => ({ x: -d.z, y: 0, z: d.x });
-export const axisOf = (d, e) => ({
-  x: d.x * Math.cos((e * Math.PI) / 180),
-  y: -Math.sin((e * Math.PI) / 180),
-  z: d.z * Math.cos((e * Math.PI) / 180),
-});
+export { axisOf } from "./cueAxis.js";
 export function onTable(p, table, margin = 0) {
   return (
     Math.abs(p.x) < table.length / 2 + margin &&
@@ -242,8 +237,8 @@ function fitBody(
   cue,
   fixedFeet,
 ) {
-  const r = rightOf(d),
-    candidates = [];
+  const r = rightOf(d);
+  let best = null;
   for (const gripDistance of human.gripDistances) {
     if (gripDistance < human.gripMinimum || gripDistance > human.gripMaximum)
       continue;
@@ -311,7 +306,8 @@ function fitBody(
             lean * 0.3 +
             Math.abs(shift) * 0.3 +
             Math.abs(gripDistance - 1.12) * 0.2;
-          candidates.push({
+          if (best && score >= best.score) continue;
+          best = {
             feet,
             pelvis: { ...feet, y: human.hipHeight - table.height },
             perimeter: fixedFeet
@@ -327,38 +323,11 @@ function fitBody(
             gripReach,
             lean,
             score,
-          });
+          };
         }
     }
   }
-  let best = null;
-  // Arm penalties are nonnegative: this bound skips only bodies that cannot
-  // beat the best complete feasible stance. The result is the same exhaustive minimum.
-  for (const body of candidates
-    .sort((a, b) => a.score - b.score)
-    .slice(0, 64)) {
-    if (best && body.score >= best.score) break;
-    const arm = solveBridgeElbow(
-      bridge.wrist,
-      body.bridgeShoulder,
-      d,
-      table,
-      contact,
-      axis,
-      cue,
-      human,
-      bridge.frame,
-    );
-    if (!arm) continue;
-    const score = body.score + arm.score * 2;
-    if (!best || score < best.score)
-      best = {
-        ...body,
-        elbow: arm.elbow,
-        forearmClearance: arm.clearance,
-        score,
-      };
-  }
+  // Reach is a virtual body constraint; no rendered arm, elbow IK or arm collision.
   return best;
 }
 
@@ -374,6 +343,7 @@ export function solvePosture({
   previousType = null,
   style = "auto",
   fixedFeet = null,
+  validateSkin = true,
 }) {
   const tipFrame = createAimFrame(
       ball,
@@ -422,16 +392,7 @@ export function solvePosture({
       elevation,
       profile.table,
     );
-    const variants =
-      context.obstacles.length || context.corner || context.elevated
-        ? [
-            [0, 0],
-            [0.2, 0.1],
-            [-0.2, -0.1],
-            [0, -0.35],
-            [0, 0.35],
-          ]
-        : [[0, 0]];
+    const variants = [[0, 0]];
     for (const [wristRoll, fingerSpread] of variants) {
       const options = { ...context, wristRoll, fingerSpread };
       let pose = handPose(type, height, handedness, elevation, options);
@@ -462,15 +423,17 @@ export function solvePosture({
       };
       if (
         !handClear(candidate, balls, direction, profile.table) ||
-        !skinClearsBalls(
-          candidate,
-          balls,
-          direction,
-          profile.cue,
-          profile.table,
-        )
+        (validateSkin &&
+          !skinClearsBalls(
+            candidate,
+            balls,
+            direction,
+            profile.cue,
+            profile.table,
+          ))
       )
         continue;
+      if (!validateSkin) candidate.skinFollowLimit = Infinity;
       candidate.wrist = localToWorld(pose.wrist, anchor, direction);
       const body = fitBody(
         candidate,

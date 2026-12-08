@@ -1,43 +1,9 @@
 import { handRigData } from "./handRigData.js";
+import { poseData } from "./handPoseLibrary.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const add = (a, b) => a.map((v, i) => v + b[i]),
-  sub = (a, b) => a.map((v, i) => v - b[i]),
-  mul = (a, s) => a.map((v) => v * s);
-const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0),
-  norm = (a) => Math.hypot(...a),
-  unit = (a) => mul(a, 1 / (norm(a) || 1));
-const point = (a) => ({ x: a[0], y: a[1], z: a[2] });
-export function rotatePalm(p, tilt, roll) {
-  const y = p[1] * Math.cos(tilt) + p[2] * Math.sin(tilt),
-    z = -p[1] * Math.sin(tilt) + p[2] * Math.cos(tilt);
-  return [
-    p[0] * Math.cos(roll) - y * Math.sin(roll),
-    p[0] * Math.sin(roll) + y * Math.cos(roll),
-    z,
-  ];
-}
-// Three fixed anatomical links. No stretch: an unreachable target is approached
-// only to the real link limit and is not counted as a supported fingertip.
-export function fingerIK(root, lengths, tip, distalDirection, bend) {
-  const dir = unit(distalDirection),
-    dGoal = sub(tip, mul(dir, lengths[2])),
-    delta = sub(dGoal, root),
-    d = norm(delta),
-    axis = unit(delta);
-  const span = clamp(
-      d,
-      Math.abs(lengths[0] - lengths[1]) + 1e-6,
-      lengths[0] + lengths[1] - 1e-6,
-    ),
-    end = add(root, mul(axis, span));
-  let up = unit(sub(bend, mul(axis, dot(bend, axis))));
-  if (norm(up) < 0.5) up = [1, 0, 0];
-  const x = (lengths[0] ** 2 - lengths[1] ** 2 + span ** 2) / (2 * span),
-    h = Math.sqrt(Math.max(0, lengths[0] ** 2 - x * x));
-  const middle = add(add(root, mul(axis, x)), mul(up, h)),
-    tail = add(end, mul(dir, lengths[2]));
-  return [root, middle, end, tail];
-}
+const cache = new Map(),
+  stride = 71;
+// Seven situational families share authored grids. No runtime IK.
 export function anatomicalHandPose(
   type,
   height,
@@ -45,156 +11,114 @@ export function anatomicalHandPose(
   elevation = 0,
   options = {},
 ) {
-  const smooth = (a, b, x) => {
-    const t = clamp((x - a) / (b - a), 0, 1);
-    return t * t * (3 - 2 * t);
+  const rail = options.rail || type === "rail",
+    grid = rail ? (options.frozen ? 2 : 1) : 0;
+  const floors = options.fingerFloors || [0, 0, 0, 0, 0];
+  const key = [grid, height, handedness, elevation, ...floors].join(",");
+  if (cache.has(key)) return cache.get(key);
+  const h = clamp((height - 0.006) / 0.004, 0, 42),
+    e = clamp(elevation / 5, 0, 17),
+    h0 = Math.floor(h),
+    e0 = Math.floor(e),
+    h1 = Math.min(42, h0 + 1),
+    e1 = Math.min(17, e0 + 1);
+  const weights = new Map();
+  for (const floor of [0, ...floors]) {
+    if (weights.has(floor)) continue;
+    const f = clamp((floor + 0.037) / 0.037, 0, 2),
+      f0 = Math.floor(f),
+      f1 = Math.min(2, f0 + 1),
+      entries = [];
+    for (const [hi, hw] of [
+      [h0, 1 - (h - h0)],
+      [h1, h - h0],
+    ])
+      for (const [ei, ew] of [
+        [e0, 1 - (e - e0)],
+        [e1, e - e0],
+      ])
+        for (const [fi, fw] of [
+          [f0, 1 - (f - f0)],
+          [f1, f - f0],
+        ])
+          if (hw * ew * fw)
+            entries.push([
+              (((grid * 43 + hi) * 18 + ei) * 3 + fi) * stride,
+              hw * ew * fw,
+            ]);
+    weights.set(floor, entries);
+  }
+  const sample = (component, floor = 0) => {
+    let v = 0;
+    for (const [offset, weight] of weights.get(floor))
+      v += poseData[offset + component] * weight;
+    return v;
   };
-  // Raise the same metacarpals continuously; do not switch hand dimensions.
-  const amount = clamp((height - 0.035) / 0.1, 0, 1),
-    highBlend = smooth(0.045, 0.085, height);
-  const high = height > 0.055;
-  const rail = options.rail || type === "rail";
-  const masseBlend = smooth(45, 60, elevation),
-    lowRail = options.frozen ? 1 - smooth(0.02, 0.045, height) : 0;
-  const closure = rail
-    ? 0
-    : Math.max(1 - smooth(0.055, 0.09, height), masseBlend);
-  const closed = closure > 0;
-  const tilt = (((-1 + amount * 43) * Math.PI) / 180) * (1 - lowRail),
-    roll =
-      ((amount * (rail ? 43 : 43 + 21 * highBlend) * Math.PI) / 180) *
-        (1 - lowRail) +
-      (options.wristRoll || 0);
-  const theta = (elevation * Math.PI) / 180;
-  const ring = (x, y, z = 0) => [
-    x,
-    height + y * Math.cos(theta) - z * Math.sin(theta),
-    y * Math.sin(theta) + z * Math.cos(theta),
-  ];
-  const loopRadius = 0.028 - 0.0075 * masseBlend,
-    loopStart = ((-170 + 35 * masseBlend) * Math.PI) / 180,
-    loopAxial = amount * 0.035 * closure;
-  const loopPoints = [];
-  if (closed) {
-    let a = loopStart;
-    loopPoints.push(
-      ring(loopRadius * Math.cos(a), loopRadius * Math.sin(a), loopAxial),
-    );
-    for (const length of handRigData.fingers.index.lengths) {
-      a -= 2 * Math.asin(length / (2 * loopRadius));
-      loopPoints.push(
-        ring(loopRadius * Math.cos(a), loopRadius * Math.sin(a), loopAxial),
-      );
-    }
-  }
-  const openRoot = ring(-0.016, -0.007, -0.006).map(
-      (v, i) => v * (1 - lowRail) + [-0.016, 0.016, -0.006][i] * lowRail,
-    ),
-    indexRoot = closed
-      ? openRoot.map((v, i) => v * (1 - closure) + loopPoints[0][i] * closure)
-      : openRoot;
-  if (closed) {
-    const delta = sub(indexRoot, loopPoints[0]);
-    for (let i = 0; i < loopPoints.length; i++)
-      loopPoints[i] = add(loopPoints[i], delta);
-  }
-  const wrist = sub(
-    indexRoot,
-    rotatePalm(handRigData.fingers.index.points[0], tilt, roll),
-  );
-  const fingers = [],
-    names = ["index", "middle", "ring", "pinky", "thumb"];
-  for (let i = 0; i < 4; i++) {
-    const f = handRigData.fingers[names[i]],
-      root = add(wrist, rotatePalm(f.points[0], tilt, roll));
-    {
-      const padHeight =
-        (options.fingerFloors?.[i] || 0) +
-        0.004 * (1 - highBlend) +
-        0.001 * highBlend;
-      const total = f.lengths.reduce((s, v) => s + v, 0),
-        drop = Math.max(0, root[1] - padHeight),
-        spread =
-          -0.05 - i * 0.14 - masseBlend * 1.05 + (options.fingerSpread || 0);
-      const reach =
-        Math.sqrt(Math.max(0.000001, total * total - drop * drop)) *
-        (0.82 - 0.4 * highBlend) *
-        (options.frozen && i === 0 ? 0.72 : 1);
-      const tip = [
-        root[0] + reach * Math.sin(spread),
-        padHeight,
-        root[2] + reach * Math.cos(spread),
-      ];
-      const down = clamp(drop / total, 0.12, 0.92);
-      const openFinger = fingerIK(
-        root,
-        f.lengths,
-        tip,
-        unit(
-          add(
-            mul(
-              [
-                Math.sin(spread) * Math.sqrt(1 - down * down),
-                -down,
-                Math.cos(spread) * Math.sqrt(1 - down * down),
-              ],
-              1 - highBlend,
-            ),
-            mul(unit(sub(tip, root)), highBlend),
-          ),
-        ),
-        [0, 1, 0],
-      );
-      if (i === 0 && closed) {
-        // Blend link directions, never endpoint coordinates (no bone stretching).
-        const f = [root];
-        for (let j = 0; j < 3; j++) {
-          const a = unit(sub(openFinger[j + 1], openFinger[j])),
-            b = unit(sub(loopPoints[j + 1], loopPoints[j]));
-          const direction = unit(add(mul(a, 1 - closure), mul(b, closure)));
-          f.push(
-            add(f[j], mul(direction, handRigData.fingers.index.lengths[j])),
-          );
-        }
-        fingers.push(f);
-      } else fingers.push(openFinger);
-    }
-  }
-  const thumb = handRigData.fingers.thumb,
-    thumbRoot = add(wrist, rotatePalm(thumb.points[0], tilt, roll));
-  fingers.push(
-    fingerIK(
-      thumbRoot,
-      thumb.lengths,
-      ring(0.004, rail ? -0.01 : -0.016, -0.002).map(
-        (v, i) => v * (1 - lowRail) + [0.014, 0.01, -0.005][i] * lowRail,
+  const point = (x, y, z) => ({ x: x * handedness, y, z }),
+    w = [sample(0), sample(1), sample(2)],
+    q = [sample(3), sample(4), sample(5), sample(6)];
+  const n = Math.hypot(...q);
+  for (let i = 0; i < 4; i++) q[i] /= n;
+  const rotate = (v) => {
+    const [x, y, z, t] = q,
+      [a, b, c] = v,
+      ux = y * c - z * b,
+      uy = z * a - x * c,
+      uz = x * b - y * a;
+    return [
+      a + 2 * (t * ux + y * uz - z * uy),
+      b + 2 * (t * uy + z * ux - x * uz),
+      c + 2 * (t * uz + x * uy - y * ux),
+    ];
+  };
+  const names = ["index", "middle", "ring", "pinky", "thumb"];
+  const fingers = names.map((name, f) => {
+    const root = rotate(handRigData.fingers[name].points[0]).map(
+        (v, i) => v + w[i],
       ),
-      [-0.3, Math.sin(theta) * 0.25, 1],
-      [1, -0.8 * Math.cos(theta), -0.8 * Math.sin(theta)],
-    ),
-  );
-  const palm = add(wrist, rotatePalm([-0.013, 0, 0.063], tilt, roll));
-  const mirror = (p) => ({ x: p[0] * handedness, y: p[1], z: p[2] });
-  return {
-    palm: mirror(palm),
-    wrist: mirror(wrist),
-    fingers: fingers.map((f) => f.map(mirror)),
+      j = [root];
+    for (let k = 0; k < 3; k++) {
+      const at = 11 + f * 12 + k * 3,
+        delta = [0, 1, 2].map(
+          (i) => sample(at + 3 + i, floors[f]) - sample(at + i, floors[f]),
+        ),
+        len = Math.hypot(...delta) || 1;
+      j.push(
+        j[k].map(
+          (v, i) => v + (delta[i] / len) * handRigData.fingers[name].lengths[k],
+        ),
+      );
+    }
+    return j.map((v) => point(...v));
+  });
+  const closure = sample(7),
+    highBlend = sample(8),
+    theta = (elevation * Math.PI) / 180,
+    axial = clamp((height - 0.035) / 0.1, 0, 1) * 0.035 * closure;
+  const palm = rotate([-0.013, 0, 0.063]).map((v, i) => v + w[i]);
+  const pose = {
+    palm: point(...palm),
+    wrist: point(...w),
+    fingers,
     handedness,
     closure,
-    high,
+    high: height > 0.055,
     highBlend,
-    tilt,
-    roll,
-    palmRotation: [
-      -Math.sin(tilt / 2) * Math.cos(roll / 2),
-      -Math.sin(tilt / 2) * Math.sin(roll / 2),
-      Math.cos(tilt / 2) * Math.sin(roll / 2),
-      Math.cos(tilt / 2) * Math.cos(roll / 2),
-    ],
+    tilt: sample(9),
+    roll: sample(10),
+    palmRotation: q,
     channel: {
-      origin: point(ring(0, 0, loopAxial)),
+      origin: {
+        x: 0,
+        y: height - axial * Math.sin(theta),
+        z: axial * Math.cos(theta),
+      },
       axis: { x: 0, y: -Math.sin(theta), z: Math.cos(theta) },
     },
+    cacheKey: key,
     source: handRigData.source,
   };
+  if (cache.size >= 512) cache.delete(cache.keys().next().value);
+  cache.set(key, pose);
+  return pose;
 }

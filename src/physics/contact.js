@@ -1,5 +1,5 @@
 import { contactPoint } from "../shotGeometry.js";
-import { axisOf } from "../posture.js";
+import { axisOf } from "../cueAxis.js";
 import { strokeAt } from "../stroke.js";
 
 // Secondary finite contact intervals reconstructed from 0.25 ms samples plus

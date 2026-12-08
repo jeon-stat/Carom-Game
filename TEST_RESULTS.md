@@ -1,3 +1,13 @@
+# Latest verification — 2026-12-09
+
+- `npm test`: 71 passing tests, including all existing planar/spatial physics, fixed stance and cue-contact geometry regressions. Added hand-only asset, closed thumb/index pads, frozen skin during stroke and bounded worker-queue tests.
+- Actual browser: original and improved implementations, hand ON/OFF, idle/aim/elevation/shot. Identical 1280×720/DPR 1.5 setup, 8-second windows. Final improved hand ON averages approximately 60 FPS in every case; p99 18.0–19.4ms and maximum 19.8–20.8ms in that final sequence. Repeated runs and the OFF sequence also had larger scheduling gaps; these are recorded rather than omitted.
+- Real shot generation/playback: 977 trajectory frames; final standing observation and controls restored. No 50ms+ frame in the final improved comparison windows. Post-shot posture work occurs on the worker and does not freeze the frame callback.
+- Visual review: 68 genuine screenshots, 20 layouts in both hands, seven representative families from side/top as well as the player's eye. Real mouse aim, standing movement and returning to aim were checked. Physics accuracy was not reduced.
+- Full results, before/after images, methodology and limitations: [BRIDGE_PERFORMANCE.md](BRIDGE_PERFORMANCE.md), [raw benchmark JSON](docs/performance/bridge-benchmarks.json).
+
+The historical verification records follow. Their earlier test counts and forearm descriptions are not the current implementation.
+
 # Verification record — 2026-12-08
 
 ## Automated behavior and geometry

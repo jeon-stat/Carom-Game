@@ -3,7 +3,7 @@ import { handFrames } from "./handSkeletonFrames.js";
 // Evaluate the actual bind vertices, not expanded finger spheres. The same
 // segment frames drive BridgeHand; no visual or ball position is adjusted.
 const poseCache = new Map();
-function posedSkin(pose, elevation) {
+export function posedSkin(pose, elevation) {
   const h = pose.handedness || 1,
     values = [
       elevation,
@@ -59,6 +59,8 @@ export function skinClearsBalls(candidate, balls, d, cue, table) {
   );
   const points = posedSkin(candidate.pose, candidate.elevation);
   candidate.skinFollowLimit = Infinity;
+  let surfaceKey = "",
+    previousSurface = -1;
   for (let i = 0; i < points.length; i += 3) {
     const x = points[i] * h,
       y = points[i + 1],
@@ -66,6 +68,18 @@ export function skinClearsBalls(candidate, balls, d, cue, table) {
       wx = a.x - d.z * x + d.x * z,
       wy = a.y + y,
       wz = a.z + d.x * x + d.z * z;
+    const surface =
+      table &&
+      Math.abs(wx) <= table.length / 2 + table.railWidth &&
+      Math.abs(wz) <= table.width / 2 + table.railWidth
+        ? Math.abs(wx) >= table.length / 2 || Math.abs(wz) >= table.width / 2
+          ? 1
+          : 0
+        : 2;
+    if (surface !== previousSurface) {
+      surfaceKey += `${i}:${surface};`;
+      previousSurface = surface;
+    }
     if (
       table &&
       Math.abs(wx) <= table.length / 2 + table.railWidth &&
@@ -108,5 +122,6 @@ export function skinClearsBalls(candidate, balls, d, cue, table) {
         return false;
     }
   }
+  candidate.skinSurfaceKey = surfaceKey;
   return true;
 }

@@ -1,6 +1,6 @@
 // Offline conversion of the CC0 Innerscene/MakeHuman anatomical hand.
 // Input is data only. Re-centres the existing skin, preserves skin weights,
-// replaces the wrist cap with a connected, smoothly weighted partial forearm.
+// clips at the wrist; no arm geometry or arm joint is generated.
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "../../vendor/three.module.min.js";
 import { GLTFLoader } from "../../vendor/addons/GLTFLoader.js";
@@ -145,55 +145,7 @@ ring.sort(
   (a, b) =>
     Math.atan2(a.p[1] - cy, a.p[0] - cx) - Math.atan2(b.p[1] - cy, b.p[0] - cx),
 );
-const ringCount = ring.length,
-  rings = [];
-for (let level = 0; level <= 10; level++) {
-  const t = level / 10,
-    growth = 1 + 0.48 * t + 0.1 * Math.sin(Math.PI * t),
-    z = cut - 0.27 * t,
-    ids = [];
-  for (const v of ring) {
-    const angle = Math.atan2((v.p[1] - cy) / 0.018, (v.p[0] - cx) / 0.025),
-      smooth = Math.min(1, t * 5),
-      x = (v.p[0] - cx) * (1 - smooth) + 0.025 * Math.cos(angle) * smooth,
-      y = (v.p[1] - cy) * (1 - smooth) + 0.018 * Math.sin(angle) * smooth;
-    const q = {
-      p: [cx + x * growth, cy + y * (1 + 0.75 * t), z],
-      uv: [v.uv[0], v.uv[1] + t * 0.3],
-      j: [0, 16, 0, 0],
-      w: [1 - Math.min(1, t * 7), Math.min(1, t * 7), 0, 0],
-    };
-    ids.push(add(q));
-  }
-  rings.push(ids);
-  if (level)
-    for (let j = 0; j < ringCount; j++) {
-      const n = (j + 1) % ringCount;
-      indices.push(
-        rings[level - 1][j],
-        rings[level][j],
-        rings[level][n],
-        rings[level - 1][j],
-        rings[level][n],
-        rings[level - 1][n],
-      );
-    }
-}
-const cap = add({
-  p: [cx, cy, cut - 0.27],
-  uv: [0.5, 0.5],
-  j: [16, 0, 0, 0],
-  w: [1, 0, 0, 0],
-});
-for (let j = 0; j < ringCount; j++)
-  indices.push(cap, rings.at(-1)[(j + 1) % ringCount], rings.at(-1)[j]);
-frames.push({
-  name: "forearm",
-  head: [0, 0, 0],
-  tail: [0, 0, -0.27],
-  quaternion: [0, 0, 0, 1],
-  inverse: new T.Matrix4().toArray(),
-});
+const ringCount = ring.length;
 const geometry = new T.BufferGeometry();
 geometry.setAttribute(
   "position",
@@ -225,7 +177,7 @@ const gltf = {
     copyright: asset.asset.copyright,
   },
   scene: 0,
-  scenes: [{ nodes: [0, 17] }],
+  scenes: [{ nodes: [0, frames.length] }],
   nodes: frames.map((f, i) => ({
     name: f.name,
     translation: f.head,
@@ -249,7 +201,7 @@ const gltf = {
   buffers: [],
 };
 gltf.nodes.push({
-  name: "Anatomical hand with connected partial forearm",
+  name: "Anatomical hand, fingers to wrist",
   mesh: 0,
   skin: 0,
 });
@@ -317,7 +269,7 @@ gltf.skins[0].inverseBindMatrices = accessor(
   5126,
 );
 gltf.meshes.push({
-  name: "CC0 anatomical hand and continuous forearm",
+  name: "CC0 anatomical hand, fingers to wrist",
   primitives: [
     {
       attributes: {
@@ -377,7 +329,6 @@ const metadata = {
   handLength: 0.185,
   scale,
   fingers,
-  forearmLength: 0.27,
   wristPlane: cut,
   wristCenter: [cx, cy, cut],
   vertices: output.length,

@@ -1,5 +1,7 @@
 # Coupled shot feasibility
 
+> 2026-12-09 최신 변경: 팔·전완과 팔꿈치 IK를 제거하고 사전 정의 손 포즈·비동기 자세 탐색으로 교체했습니다. 아래의 팔/전완 관련 설명은 이전 구현 기록입니다. 현재 구조·FPS·스크린샷은 [BRIDGE_PERFORMANCE.md](BRIDGE_PERFORMANCE.md)를 보세요.
+
 ## Anthropometric assumptions
 
 assets/player-profile.json contains stature 1.70 m, standing eye height 1.59 m, shoulder height 1.39 m, shoulder width 0.37 m, arm reach 0.70 m, pelvis height 0.91 m, lean limit 0.38 m, hand dimensions, grip search, bridge thresholds and strength assumptions.
