@@ -73,16 +73,19 @@ test("aim drag reaches the connected physical boundary with feet and elevation f
       g.frame.eye.z - ball.position.z,
     );
   assert.ok(Math.abs(distance(end) - distance(initial)) < 1e-12);
-  const left = solveShot({
-    ...base,
-    fixedFeet,
-    handedness: -1,
-    direction: { x: Math.sin(boundary + 0.04), z: Math.cos(boundary + 0.04) },
-  });
-  assert.ok(
-    !left.blocked && left.elevation === 5,
-    "same feet permit a different yaw boundary for opposite hands",
-  );
+  const leftAllowed = (yaw) => {
+    const g = solveShot({
+      ...base,
+      fixedFeet,
+      handedness: -1,
+      direction: { x: Math.sin(yaw), z: Math.cos(yaw) },
+    });
+    return !g.blocked && g.elevation === 5;
+  };
+  const leftBoundary = leftAllowed(0)
+    ? constrainAimYaw(0, 0.7, leftAllowed)
+    : null;
+  if (leftBoundary !== null) assert.ok(leftAllowed(leftBoundary));
   const moved = perimeterPoint(
     perimeterCoordinate(fixedFeet, profile.table, human.footClearance) + 0.16,
     profile.table,

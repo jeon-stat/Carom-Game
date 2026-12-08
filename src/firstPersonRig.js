@@ -10,6 +10,12 @@ export function aimingEye(
   human,
   back = human.aimEyeDistance,
 ) {
+  const u = Math.max(0, Math.min(1, (elevation - 30) / 30)),
+    blend = u * u * (3 - 2 * u);
+  back +=
+    ((human.highAngleEyeDistance ?? human.aimEyeDistance) -
+      human.aimEyeDistance) *
+    blend;
   const t = (elevation * Math.PI) / 180,
     s = Math.sin(t),
     c = Math.cos(t),
@@ -30,11 +36,15 @@ export function eyeFitsBody(eye, shoulders, feet, human, table) {
   );
 }
 function aimingFocus(ball, direction, elevation, human, origin) {
-  const ahead = human.aimLookAhead * Math.cos((elevation * Math.PI) / 180) ** 2;
+  const eye = aimingEye(origin, direction, elevation, human),
+    v = { x: origin.x - eye.x, y: origin.y - eye.y, z: origin.z - eye.z };
+  const pitch =
+    Math.atan2(-v.y, Math.hypot(v.x, v.z)) -
+    ((human.gazeLeadDegrees ?? 7) * Math.PI) / 180;
   return {
-    x: origin.x + direction.x * ahead,
-    y: ball.radius,
-    z: origin.z + direction.z * ahead,
+    x: eye.x + direction.x * Math.cos(pitch),
+    y: eye.y - Math.sin(pitch),
+    z: eye.z + direction.z * Math.cos(pitch),
   };
 }
 export function aimDirection(direction) {

@@ -41,3 +41,7 @@ Stance changes walk along a perimeter instead of cutting across the table. Durin
 - Dr. Dave's [elevation](https://drdavepoolinfo.com/faq/cue/elevation/), [swerve](https://drdavepoolinfo.com/faq/swerve/factors/) and [contact time](https://drdavepoolinfo.com/faq/cue-tip/contact-time/) resources were reviewed. The FAQ landing page was blocked by site verification, so accessible specific pages were used.
 
 License details and the spatial model attribution are in THIRD_PARTY_NOTICES.md. Reference comparison is not a claim of agreement with a real table.
+
+## Current bridge revision · 2026-12-09
+
+`bridgeContext.js` names seven situations; `anatomicalPose.js` articulates one metric hand continuously. `handSkeletonFrames.js` is shared by rendering and exact hand-vertex candidate checks in `handSkinCollision.js`. CC0 bone-local data is compiled from the shipped GLB. Fixed feet, the standing/aim split, and frozen shot snapshots remain. Eye/arm candidates must physically clear one another. Normal controls stay unchanged; side/top cameras and cue travel inspection are developer-only. See BRIDGE_SYSTEM.md for current assumptions and limitations; older walking/stepping descriptions above are release history.

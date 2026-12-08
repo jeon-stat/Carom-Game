@@ -12,7 +12,7 @@ const profile = JSON.parse(
   human = JSON.parse(
     readFileSync(new URL("../assets/player-profile.json", import.meta.url)),
   );
-function scenario(id, handedness = 1) {
+function scenario(id, handedness = 1, enumerateAngles = false) {
   const p = presets.find((p) => p.id === id),
     balls = Object.entries(presetPositions(p)).map(([id, [x, z]]) => ({
       id,
@@ -31,6 +31,7 @@ function scenario(id, handedness = 1) {
     profile,
     human,
     handedness,
+    enumerateAngles,
   });
   return { p, balls, direction, tip, g };
 }
@@ -110,7 +111,7 @@ test("normal and massé presets run through the actual spatial engine, not fixtu
 
 test("every playable preset includes its selected angle in the displayed feasibility ranges", () => {
   for (const p of presets) {
-    const { g } = scenario(p.id);
+    const { g } = scenario(p.id, 1, true);
     if (!g.blocked)
       assert.ok(
         g.angleRanges.some(
@@ -139,7 +140,7 @@ test("next-shot ranges include a feasible short stroke after an actual opening s
     },
     tip = { x: 0, y: 0 };
   const options = { ball: balls[0], balls, direction, tip, profile, human };
-  const g = solveShot(options),
+  const g = solveShot({ ...options, enumerateAngles: false }),
     speed =
       profile.cue.minSpeed +
       (profile.cue.maxSpeed - profile.cue.minSpeed) * 0.42 ** 1.35;

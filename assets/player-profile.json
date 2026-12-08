@@ -19,7 +19,9 @@
   "maximumBackswing": 0.3,
   "maximumFollowThrough": 0.1,
   "maximumElevation": 80,
-  "bridgeLengths": [0.24, 0.2, 0.16, 0.12, 0.085],
+  "bridgeLengths": [
+    0.24, 0.22, 0.2, 0.18, 0.16, 0.14, 0.12, 0.1, 0.085, 0.07, 0.06
+  ],
   "sources": [
     "https://ntrs.nasa.gov/api/citations/19710016468/downloads/19710016468.pdf",
     "https://www.nasa.gov/reference/4-0-physical-characteristics-and-capabilities-vol-2/"
@@ -48,7 +50,7 @@
   },
   "minimumStrengthAngleFactor": 0.35,
   "backswingSeconds": 0.18,
-  "aimEyeDistance": 0.68,
+  "aimEyeDistance": 0.52,
   "eyeAboveCue": 0.115,
   "aimLookAhead": 0.65,
   "neckReach": 0.35,
@@ -58,5 +60,7 @@
   "aimFieldOfView": 58,
   "standingFieldOfView": 110,
   "standingDragMetresPerPixel": 0.004,
-  "aimDragRadiansPerPixel": 0.0006
+  "aimDragRadiansPerPixel": 0.0006,
+  "highAngleEyeDistance": 0.68,
+  "gazeLeadDegrees": 7
 }

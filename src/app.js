@@ -1,3 +1,5 @@
+import { bridgeLabels } from "./bridgeContext.js";
+import { bridgePresets } from "./bridgePresets.js";
 import { constrainAimYaw } from "./aimBoundary.js";
 import { standingView } from "./firstPersonRig.js";
 import { BilliardSound } from "./sound.js";
@@ -136,7 +138,12 @@ export async function mountGame({
       locked = busy(),
       standing = state.standing || state.space;
     shoot.disabled =
-      locked || standing || g.blocked || walking || headBlend < 1;
+      locked ||
+      standing ||
+      g.blocked ||
+      walking ||
+      headBlend < 1 ||
+      $("reviewView").value !== "eye";
     spin.disabled = locked;
     $("centerTip").disabled = locked;
     $("undoButton").disabled = locked || !history.length;
@@ -150,7 +157,6 @@ export async function mountGame({
       ? "좌우 드래그 · 당구대 둘레 자리 이동"
       : "좌우 드래그 · 현재 자리에서 정밀 조준";
     $("elevation").disabled = locked;
-    $("bridgeStyle").disabled = locked;
     $("applyPreset").disabled = locked;
     $("applyPositions").disabled = locked;
     $("angleValue").textContent =
@@ -173,7 +179,7 @@ export async function mountGame({
     $("handButton").disabled = locked;
     $("handButton").textContent = state.handedness === 1 ? "오른손" : "왼손";
     $("bridgeLabel").textContent = g.bridge
-      ? `${bridgeNames[g.bridge.type]} 브리지 · ${g.elevation.toFixed(1)}°`
+      ? `${bridgeLabels[g.bridge.kind] || bridgeNames[g.bridge.type]} 브리지 · ${g.elevation.toFixed(1)}°`
       : "자세를 바꿔 주세요";
     $("shootLabel").textContent = locked
       ? "타격 중"
@@ -260,7 +266,14 @@ export async function mountGame({
     syncTip();
   }
   async function strike(pull = 0.42) {
-    if (busy() || state.standing || state.space || walking || headBlend < 1)
+    if (
+      busy() ||
+      state.standing ||
+      state.space ||
+      walking ||
+      headBlend < 1 ||
+      $("reviewView").value !== "eye"
+    )
       return;
     const g = geometry();
     if (g.blocked) return;
@@ -393,6 +406,7 @@ export async function mountGame({
     pullPointer = null;
   canvas.onpointerdown = (e) => {
     if (
+      $("reviewView").value !== "eye" ||
       e.button !== 0 ||
       busy() ||
       state.phase === "pull" ||
@@ -658,6 +672,10 @@ export async function mountGame({
         withdraw = clamp(state.elapsed / 0.35, 0, 1);
       }
     }
+    if (!state.shot && $("reviewView").value !== "eye") {
+      const t = Number($("reviewStroke").value);
+      pull = t >= 0 ? t * g.maxBack : t * g.maxFollow;
+    }
     const wasReady = headBlend >= 1;
     headBlend = observing || walking ? 0 : Math.min(1, headBlend + dt * 3);
     const aimingReady = headBlend >= 1;
@@ -732,7 +750,16 @@ export async function mountGame({
         fov: camera.fov,
         blocked: g.blocked,
         reason: g.reason,
-        bridge: g.bridge?.type,
+        bridge: g.bridge?.kind,
+        poseFamily: g.bridge?.type,
+        bridgeHeight: g.bridge?.height,
+        bridgeLength: g.bridge?.length,
+        bridgeSupport: g.bridge?.support,
+        bridgeReason: g.bridge?.reason,
+        skinFollowLimit: g.bridge?.skinFollowLimit,
+        wristRoll: g.bridge?.wristRoll,
+        visibility: hand.visibilityReason,
+        reviewView: $("reviewView").value,
         elevation: g.elevation,
         angleRanges: g.angleRanges,
         feet,
@@ -858,11 +885,6 @@ export async function mountGame({
     sync();
     scheduleTipMap();
   };
-  $("bridgeStyle").onchange = (e) => {
-    state.style = e.target.value;
-    sync();
-    scheduleTipMap();
-  };
   function practice(open) {
     $("practice").hidden = !open;
     $("practiceButton").setAttribute("aria-expanded", String(open));
@@ -870,7 +892,7 @@ export async function mountGame({
   }
   $("practiceButton").onclick = () => practice($("practice").hidden);
   $("closePractice").onclick = () => practice(false);
-  for (const p of presets) {
+  for (const p of [...presets, ...bridgePresets]) {
     const option = document.createElement("option");
     option.value = p.id;
     option.textContent = p.name;
@@ -937,7 +959,9 @@ export async function mountGame({
   }
   $("applyPreset").onclick = () => {
     if (busy()) return;
-    const p = presets.find((p) => p.id === $("preset").value);
+    const p = [...presets, ...bridgePresets].find(
+      (p) => p.id === $("preset").value,
+    );
     try {
       state.shot = null;
       state.phase = "aim";
@@ -970,6 +994,11 @@ export async function mountGame({
       $("placementError").textContent = e.message;
     }
   };
+  $("reviewView").onchange = () => {
+    sync();
+    if ($("reviewView").value !== "eye")
+      message("개발자 검토 시점 · 타격과 조준 입력 정지");
+  };
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -985,6 +1014,21 @@ export async function mountGame({
     if (document.hidden) return;
     playback.update(dt);
     update(Math.min(dt, 0.1));
+    const review = $("reviewView").value,
+      g = geometry();
+    if (review !== "eye" && g.bridge && !busy()) {
+      const p = g.bridge.support,
+        d = g.frame.direction,
+        r = { x: -d.z, z: d.x };
+      camera.position.set(
+        p.x + (review === "side" ? r.x * 0.65 : 0),
+        p.y + (review === "side" ? 0.15 : 0.6),
+        p.z + (review === "side" ? r.z * 0.65 : 0.001),
+      );
+      camera.fov = 46;
+      camera.lookAt(p.x, p.y, p.z);
+      camera.updateProjectionMatrix();
+    }
     renderer.render(scene, camera);
   });
 }

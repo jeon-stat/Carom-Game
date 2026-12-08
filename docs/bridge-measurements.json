@@ -1,0 +1,1482 @@
+[
+  {
+    "id": "b-closed",
+    "hand": "left",
+    "bridge": "CLOSED_BRIDGE",
+    "elevation": 5,
+    "bridgeHeight": 0.0456,
+    "bridgeLength": 0.14,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.0453,
+      "z": -0.5164
+    },
+    "bridgeReason": "천 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.8791,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.2,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.1933,
+      "z": -0.8886
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.116,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0.0005,
+    "minBallClearance": 0.0934,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-closed",
+    "hand": "right",
+    "bridge": "CLOSED_BRIDGE",
+    "elevation": 5,
+    "bridgeHeight": 0.0456,
+    "bridgeLength": 0.14,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.0453,
+      "z": -0.5164
+    },
+    "bridgeReason": "천 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.8791,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": 0.2,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.1933,
+      "z": -0.8886
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.116,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0.0005,
+    "minBallClearance": 0.0934,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-combined",
+    "hand": "left",
+    "bridge": "RAIL_BRIDGE",
+    "elevation": 37,
+    "bridgeHeight": 0.1085,
+    "bridgeLength": 0.16,
+    "bridgeSupport": {
+      "x": -0.25,
+      "y": 0.1455,
+      "z": -0.7323
+    },
+    "bridgeReason": "프레임 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 1.0131,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.19,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.25,
+      "y": 0.4673,
+      "z": -0.9683
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.14,
+    "maxFollow": 0.07,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.0666,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-combined",
+    "hand": "right",
+    "bridge": "RAIL_BRIDGE",
+    "elevation": 37,
+    "bridgeHeight": 0.1085,
+    "bridgeLength": 0.16,
+    "bridgeSupport": {
+      "x": -0.25,
+      "y": 0.1455,
+      "z": -0.7323
+    },
+    "bridgeReason": "프레임 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 1.0131,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.31,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.25,
+      "y": 0.4673,
+      "z": -0.9683
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.14,
+    "maxFollow": 0.07,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.0666,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-corner-frozen",
+    "hand": "left",
+    "bridge": "CORNER_BRIDGE",
+    "elevation": 18,
+    "bridgeHeight": 0.0589,
+    "bridgeLength": 0.18,
+    "bridgeSupport": {
+      "x": -1.531,
+      "y": 0.0959,
+      "z": -0.821
+    },
+    "bridgeReason": "프레임 지지면 · 두 쿠션 제한 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.5964,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -1.7345,
+      "y": 0.3103,
+      "z": -1.0245
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.16,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.1364,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-corner-frozen",
+    "hand": "right",
+    "bridge": "CORNER_BRIDGE",
+    "elevation": 18,
+    "bridgeHeight": 0.0589,
+    "bridgeLength": 0.18,
+    "bridgeSupport": {
+      "x": -1.531,
+      "y": 0.0959,
+      "z": -0.821
+    },
+    "bridgeReason": "프레임 지지면 · 두 쿠션 제한 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.5964,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -1.7345,
+      "y": 0.3103,
+      "z": -1.0245
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.16,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.1364,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-corner",
+    "hand": "left",
+    "bridge": "CORNER_BRIDGE",
+    "elevation": 12,
+    "bridgeHeight": 0.0417,
+    "bridgeLength": 0.2,
+    "bridgeSupport": {
+      "x": -1.5096,
+      "y": 0.0787,
+      "z": -0.7996
+    },
+    "bridgeReason": "프레임 지지면 · 두 쿠션 제한 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3589,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -1.714,
+      "y": 0.2577,
+      "z": -1.004
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.18,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.1449,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-corner-masse",
+    "hand": "left",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 70,
+    "bridgeHeight": 0.1518,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -1.3515,
+      "y": 0.1189,
+      "z": -0.6139
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.0732,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.5862,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -1.4238,
+      "y": 0.7362,
+      "z": -0.6862
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.3,
+      "y": 0
+    },
+    "maxBack": 0.044,
+    "maxFollow": 0.054,
+    "minSurfaceClearance": 0.0008,
+    "minBallClearance": 0.0302,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-corner-masse",
+    "hand": "right",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 70,
+    "bridgeHeight": 0.1518,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -1.3515,
+      "y": 0.1189,
+      "z": -0.6139
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.0732,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.8487
+    },
+    "eye": {
+      "x": -1.4238,
+      "y": 0.7362,
+      "z": -0.6862
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.3,
+      "y": 0
+    },
+    "maxBack": 0.044,
+    "maxFollow": 0.054,
+    "minSurfaceClearance": 0.0008,
+    "minBallClearance": 0.0197,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-corner",
+    "hand": "right",
+    "bridge": "CORNER_BRIDGE",
+    "elevation": 12,
+    "bridgeHeight": 0.0417,
+    "bridgeLength": 0.2,
+    "bridgeSupport": {
+      "x": -1.5096,
+      "y": 0.0787,
+      "z": -0.7996
+    },
+    "bridgeReason": "프레임 지지면 · 두 쿠션 제한 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3589,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -1.714,
+      "y": 0.2577,
+      "z": -1.004
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.18,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.1449,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-frozen-long",
+    "hand": "left",
+    "bridge": "FROZEN_RAIL_BRIDGE",
+    "elevation": 24,
+    "bridgeHeight": 0.0551,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -0.3,
+      "y": 0.0921,
+      "z": -0.817
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.8417,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.38,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.3,
+      "y": 0.3598,
+      "z": -1.1356
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.068,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.075,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-frozen-long",
+    "hand": "right",
+    "bridge": "FROZEN_RAIL_BRIDGE",
+    "elevation": 24,
+    "bridgeHeight": 0.0551,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -0.3,
+      "y": 0.0921,
+      "z": -0.817
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.8417,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.22,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.3,
+      "y": 0.3598,
+      "z": -1.1356
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.068,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.075,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-frozen-short",
+    "hand": "left",
+    "bridge": "FROZEN_RAIL_BRIDGE",
+    "elevation": 24,
+    "bridgeHeight": 0.0551,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -1.527,
+      "y": 0.0921,
+      "z": 0
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.8417,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": 0.08
+    },
+    "eye": {
+      "x": -1.8456,
+      "y": 0.3598,
+      "z": 0
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.068,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.075,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-frozen-short",
+    "hand": "right",
+    "bridge": "FROZEN_RAIL_BRIDGE",
+    "elevation": 24,
+    "bridgeHeight": 0.0551,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -1.527,
+      "y": 0.0921,
+      "z": 0
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.8417,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.08
+    },
+    "eye": {
+      "x": -1.8456,
+      "y": 0.3598,
+      "z": 0
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.068,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.075,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-frozen-top",
+    "hand": "left",
+    "bridge": "FROZEN_RAIL_BRIDGE",
+    "elevation": 7,
+    "bridgeHeight": 0.0281,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -0.3,
+      "y": 0.0651,
+      "z": -0.8234
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 1.2697,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.5,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.3,
+      "y": 0.228,
+      "z": -1.2064
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0.4
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.0677,
+    "minCueClearance": 0.003
+  },
+  {
+    "id": "b-frozen-top",
+    "hand": "right",
+    "bridge": "FROZEN_RAIL_BRIDGE",
+    "elevation": 7,
+    "bridgeHeight": 0.0281,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -0.3,
+      "y": 0.0651,
+      "z": -0.8234
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 1.2697,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.1,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.3,
+      "y": 0.228,
+      "z": -1.2064
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0.4
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.0677,
+    "minCueClearance": 0.003
+  },
+  {
+    "id": "b-high-15",
+    "hand": "left",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 15,
+    "bridgeHeight": 0.0801,
+    "bridgeLength": 0.16,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.0793,
+      "z": -0.5313
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 1.1139,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.2844,
+      "z": -0.8522
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.136,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0.0003,
+    "minBallClearance": 0.1332,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-high-15",
+    "hand": "right",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 15,
+    "bridgeHeight": 0.0801,
+    "bridgeLength": 0.16,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.0793,
+      "z": -0.5313
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 1.1139,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": 0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.2844,
+      "z": -0.8522
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.136,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0.0003,
+    "minBallClearance": 0.1332,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-high-24",
+    "hand": "left",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 24,
+    "bridgeHeight": 0.1246,
+    "bridgeLength": 0.2,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1246,
+      "z": -0.5608
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.4413,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": 0.22,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.3598,
+      "z": -0.8064
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.18,
+    "maxFollow": 0.088,
+    "minSurfaceClearance": 0.001,
+    "minBallClearance": 0.1805,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-high-24",
+    "hand": "right",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 24,
+    "bridgeHeight": 0.1246,
+    "bridgeLength": 0.2,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1246,
+      "z": -0.5608
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.4413,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.22,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.3598,
+      "z": -0.8064
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.18,
+    "maxFollow": 0.088,
+    "minSurfaceClearance": 0.001,
+    "minBallClearance": 0.1805,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-high-30",
+    "hand": "left",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 30,
+    "bridgeHeight": 0.1261,
+    "bridgeLength": 0.16,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1261,
+      "z": -0.5152
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.4431,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": -0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.4057,
+      "z": -0.7695
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.14,
+    "maxFollow": 0.078,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.1365,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-high-30",
+    "hand": "right",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 30,
+    "bridgeHeight": 0.1261,
+    "bridgeLength": 0.16,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1261,
+      "z": -0.5152
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.4431,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": 0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.4057,
+      "z": -0.7695
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.14,
+    "maxFollow": 0.078,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.1365,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-45",
+    "hand": "left",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 45,
+    "bridgeHeight": 0.1214,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -0.0145,
+      "y": 0.1214,
+      "z": -0.4406
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.5369,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": -0.2145,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0145,
+      "y": 0.5562,
+      "z": -0.7128
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.35,
+      "y": 0
+    },
+    "maxBack": 0.08,
+    "maxFollow": 0.06,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.0672,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-45",
+    "hand": "right",
+    "bridge": "ELEVATED_BRIDGE",
+    "elevation": 45,
+    "bridgeHeight": 0.1214,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -0.0145,
+      "y": 0.1214,
+      "z": -0.4406
+    },
+    "bridgeReason": "천 지지면 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.5369,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": 0.1855,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0145,
+      "y": 0.5562,
+      "z": -0.7128
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.35,
+      "y": 0
+    },
+    "maxBack": 0.08,
+    "maxFollow": 0.06,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.063,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-60",
+    "hand": "left",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 60,
+    "bridgeHeight": 0.159,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -0.0145,
+      "y": 0.1287,
+      "z": -0.5766
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.0972,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": 0.0455,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0145,
+      "y": 0.7015,
+      "z": -0.7745
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.35,
+      "y": 0
+    },
+    "maxBack": 0.064,
+    "maxFollow": 0.054,
+    "minSurfaceClearance": 0.0009,
+    "minBallClearance": 0.0505,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-60",
+    "hand": "right",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 60,
+    "bridgeHeight": 0.159,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": -0.0145,
+      "y": 0.1287,
+      "z": -0.5766
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.0972,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": -0.0745,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0145,
+      "y": 0.7015,
+      "z": -0.7745
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.35,
+      "y": 0
+    },
+    "maxBack": 0.064,
+    "maxFollow": 0.054,
+    "minSurfaceClearance": 0.0009,
+    "minBallClearance": 0.0417,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-70",
+    "hand": "left",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 70,
+    "bridgeHeight": 0.1512,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -0.0145,
+      "y": 0.1183,
+      "z": -0.5519
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.0732,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": 0.2055,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0145,
+      "y": 0.7355,
+      "z": -0.6541
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.35,
+      "y": 0
+    },
+    "maxBack": 0.044,
+    "maxFollow": 0.052,
+    "minSurfaceClearance": 0.0008,
+    "minBallClearance": 0.031,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-70",
+    "hand": "right",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 70,
+    "bridgeHeight": 0.1512,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -0.0145,
+      "y": 0.1183,
+      "z": -0.5519
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.0732,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.2345,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0145,
+      "y": 0.7355,
+      "z": -0.6541
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.35,
+      "y": 0
+    },
+    "maxBack": 0.044,
+    "maxFollow": 0.052,
+    "minSurfaceClearance": 0.0008,
+    "minBallClearance": 0.0189,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-80",
+    "hand": "left",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 80,
+    "bridgeHeight": 0.1582,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -0.0103,
+      "y": 0.1238,
+      "z": -0.5364
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.009,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.0903,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0103,
+      "y": 0.7494,
+      "z": -0.5299
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.25,
+      "y": 0
+    },
+    "maxBack": 0.044,
+    "maxFollow": 0.008,
+    "minSurfaceClearance": 0.0009,
+    "minBallClearance": 0.0164,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-masse-80",
+    "hand": "right",
+    "bridge": "MASSE_BRIDGE",
+    "elevation": 80,
+    "bridgeHeight": 0.1582,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": -0.0103,
+      "y": 0.1238,
+      "z": -0.5364
+    },
+    "bridgeReason": "천 지지면 · 고각 손끝 지지 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.125,
+    "wristRoll": -0.2,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.0703,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.0103,
+      "y": 0.7494,
+      "z": -0.5299
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0.25,
+      "y": 0
+    },
+    "maxBack": 0.044,
+    "maxFollow": 0.052,
+    "minSurfaceClearance": 0.0009,
+    "minBallClearance": 0.007,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-over-25",
+    "hand": "left",
+    "bridge": "OVER_BALL_BRIDGE",
+    "elevation": 25,
+    "bridgeHeight": 0.1283,
+    "bridgeLength": 0.2,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1283,
+      "z": -0.6091
+    },
+    "bridgeReason": "천 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3704,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": 0.22,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.3677,
+      "z": -0.8505
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.18,
+    "maxFollow": 0.086,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.063,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-over-25",
+    "hand": "right",
+    "bridge": "OVER_BALL_BRIDGE",
+    "elevation": 25,
+    "bridgeHeight": 0.1283,
+    "bridgeLength": 0.2,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1283,
+      "z": -0.6091
+    },
+    "bridgeReason": "천 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3704,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.22,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.3677,
+      "z": -0.8505
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.18,
+    "maxFollow": 0.086,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.063,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-over-37",
+    "hand": "left",
+    "bridge": "OVER_BALL_BRIDGE",
+    "elevation": 37,
+    "bridgeHeight": 0.1215,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1215,
+      "z": -0.5204
+    },
+    "bridgeReason": "천 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.5575,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": -0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.4673,
+      "z": -0.7883
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.07,
+    "minSurfaceClearance": 0.001,
+    "minBallClearance": 0.0084,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-over-37",
+    "hand": "right",
+    "bridge": "OVER_BALL_BRIDGE",
+    "elevation": 37,
+    "bridgeHeight": 0.1215,
+    "bridgeLength": 0.12,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1215,
+      "z": -0.5204
+    },
+    "bridgeReason": "천 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.5575,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": 0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.4673,
+      "z": -0.7883
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.1,
+    "maxFollow": 0.07,
+    "minSurfaceClearance": 0.001,
+    "minBallClearance": 0.0084,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-over-45",
+    "hand": "left",
+    "bridge": "OVER_BALL_BRIDGE",
+    "elevation": 45,
+    "bridgeHeight": 0.1232,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1232,
+      "z": -0.4925
+    },
+    "bridgeReason": "천 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.4902,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": -0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.5581,
+      "z": -0.7647
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.08,
+    "maxFollow": 0.064,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.0083,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-over-45",
+    "hand": "right",
+    "bridge": "OVER_BALL_BRIDGE",
+    "elevation": 45,
+    "bridgeHeight": 0.1232,
+    "bridgeLength": 0.1,
+    "bridgeSupport": {
+      "x": 0,
+      "y": 0.1232,
+      "z": -0.4925
+    },
+    "bridgeReason": "천 지지면 · 뒤 공 회피 · 높은 지지점 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.4902,
+    "wristRoll": 0,
+    "visibility": "forearm-end-in-view",
+    "feet": {
+      "x": 0.08,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": 0,
+      "y": 0.5581,
+      "z": -0.7647
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.08,
+    "maxFollow": 0.064,
+    "minSurfaceClearance": 0.0012,
+    "minBallClearance": 0.0083,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-rail-long",
+    "hand": "left",
+    "bridge": "RAIL_BRIDGE",
+    "elevation": 10,
+    "bridgeHeight": 0.0234,
+    "bridgeLength": 0.14,
+    "bridgeSupport": {
+      "x": -0.2,
+      "y": 0.0604,
+      "z": -0.7882
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3378,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -0.4,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.2,
+      "y": 0.2396,
+      "z": -1.1424
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.12,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.0835,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-rail-long",
+    "hand": "right",
+    "bridge": "RAIL_BRIDGE",
+    "elevation": 10,
+    "bridgeHeight": 0.0234,
+    "bridgeLength": 0.14,
+    "bridgeSupport": {
+      "x": -0.2,
+      "y": 0.0604,
+      "z": -0.7882
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3378,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": 0,
+      "y": -0.75,
+      "z": -0.995
+    },
+    "eye": {
+      "x": -0.2,
+      "y": 0.2396,
+      "z": -1.1424
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.12,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.0835,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-rail-short",
+    "hand": "left",
+    "bridge": "RAIL_BRIDGE",
+    "elevation": 10,
+    "bridgeHeight": 0.0234,
+    "bridgeLength": 0.14,
+    "bridgeSupport": {
+      "x": -1.4982,
+      "y": 0.0604,
+      "z": 0
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3378,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": 0.2
+    },
+    "eye": {
+      "x": -1.8524,
+      "y": 0.2396,
+      "z": 0
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.12,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.0835,
+    "minCueClearance": 0.0001
+  },
+  {
+    "id": "b-rail-short",
+    "hand": "right",
+    "bridge": "RAIL_BRIDGE",
+    "elevation": 10,
+    "bridgeHeight": 0.0234,
+    "bridgeLength": 0.14,
+    "bridgeSupport": {
+      "x": -1.4982,
+      "y": 0.0604,
+      "z": 0
+    },
+    "bridgeReason": "프레임 지지면 · 양팔 도달/스트로크 검사 통과",
+    "skinFollowLimit": 0.3378,
+    "wristRoll": 0,
+    "visibility": "eye-view",
+    "feet": {
+      "x": -1.705,
+      "y": -0.75,
+      "z": -0.2
+    },
+    "eye": {
+      "x": -1.8524,
+      "y": 0.2396,
+      "z": 0
+    },
+    "fov": 58,
+    "tip": {
+      "x": 0,
+      "y": 0
+    },
+    "maxBack": 0.12,
+    "maxFollow": 0.1,
+    "minSurfaceClearance": 0,
+    "minBallClearance": 0.0835,
+    "minCueClearance": 0.0001
+  }
+]

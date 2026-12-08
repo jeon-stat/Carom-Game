@@ -57,3 +57,5 @@ also retained in the derivative GLB. CC0 legal text: `licenses/hand-CC0-1.0.txt`
 
 `tailuge/billiards` (GPL-3.0) was inspected as a reference only. None of its source
 or assets is copied, vendored or imported into this project.
+
+`src/handCollisionData.js` is also derived from the same CC0 hand: bone-local weighted samples of 6,768 hand vertices, compiled by `tools/assets/compile-hand-collision.mjs`. It contains data only; no additional third-party implementation is incorporated.

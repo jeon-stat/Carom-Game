@@ -37,3 +37,7 @@ The tip map is sampled at 0.1R spacing; dark cells are unavailable at the curren
 - Conservative rectangular rail volume; cue shaft flex and detailed rounded tip/rail deformation are absent.
 - Near-object foul risk/report uses the estimated contact model in PHYSICS.md. It is a separate result from physical pose feasibility.
 - The diagnostic view visualizes the modeled volumes, not a guarantee that a measured human body fits them.
+
+## 브리지 개선 · 2026-12-09
+
+현재 자동 선택은 [BRIDGE_SYSTEM.md](BRIDGE_SYSTEM.md)의 7가지 상황을 사용합니다. 일반 오픈은 선택하지 않습니다. 후보에 실제 손 스킨 정점 검사를 추가했고 프레임별 손끝 지지·회전된 손바닥·머리/팔 간격·최소 스트로크를 검사합니다. 전진 시 샤프트 굵기에 따른 피부 여유로 팔로우스루를 제한합니다. 신체/피부 보정은 추정 모델이며 공 운동 커널은 변경하지 않았습니다.

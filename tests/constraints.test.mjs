@@ -24,6 +24,7 @@ const solve = (b, extra = {}) =>
     tip: { x: 0, y: 0 },
     profile,
     human,
+    enumerateAngles: false,
     ...extra,
   });
 test("a supported normal shot has physical and comfortable speed bounds", () => {

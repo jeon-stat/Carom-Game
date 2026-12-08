@@ -234,6 +234,30 @@ export function solveShot({
     style,
     fixedFeet,
   });
+  if (!p.blocked) {
+    const ready = p.candidates.filter((candidate) => {
+      const v = {
+        x: candidate.support.x - c.x,
+        y: candidate.support.y - c.y,
+        z: candidate.support.z - c.z,
+      };
+      return (
+        -(v.x * a.x + v.y * a.y + v.z * a.z) >
+          human.minimumTipAheadOfBridge + 0.002 &&
+        candidate.skinFollowLimit >= 0.002 &&
+        bodySweepClear(candidate, a, 0.002, 0.002, human)
+      );
+    });
+    const rank = (candidate) =>
+      candidate.score -
+      Math.min(0.18, candidate.length - human.minimumTipAheadOfBridge) * 0.2;
+    ready.sort((u, v) => rank(u) - rank(v));
+    p.bridge = ready[0] || null;
+    p.blocked = !p.bridge;
+    if (p.blocked)
+      p.reason =
+        "손 지지는 가능하지만 그립/브리지에서 스트로크 공간을 확보할 수 없습니다.";
+  }
   if (!sweep.clear || p.blocked)
     return {
       ...p,
@@ -269,7 +293,7 @@ export function solveShot({
     human.maximumBackswing,
     supportLength - human.minimumTipAheadOfBridge,
   );
-  for (let b = 0.002; b <= supportedBack + 0.0001; b += 0.002) {
+  for (let b = 0.002; b <= supportedBack + 1e-9; b += 0.002) {
     if (
       !bodySweepClear(p.bridge, a, b, 0, human) ||
       !cueSweepClear(c, a, balls, ball.id, profile, b, 0).clear
@@ -277,7 +301,11 @@ export function solveShot({
       break;
     maxBack = b;
   }
-  for (let f = 0.002; f <= human.maximumFollowThrough + 0.0001; f += 0.002) {
+  for (
+    let f = 0.002;
+    f <= Math.min(human.maximumFollowThrough, p.bridge.skinFollowLimit) + 1e-9;
+    f += 0.002
+  ) {
     if (
       !bodySweepClear(p.bridge, a, maxBack, f, human) ||
       !cueSweepClear(c, a, balls, ball.id, profile, maxBack, f).clear
@@ -285,7 +313,11 @@ export function solveShot({
       break;
     maxFollow = f;
   }
-  const stability = human.bridgeStability[p.bridge.type];
+  const stability = Math.min(
+    human.bridgeStability[p.bridge.type],
+    p.bridge.context?.elevated ? human.bridgeStability.raised : 1,
+  );
+  p.bridge.reason += " · 양팔 도달/스트로크 검사 통과";
   const angleFactor = Math.max(
     human.minimumStrengthAngleFactor,
     Math.cos((elevation * Math.PI) / 180),

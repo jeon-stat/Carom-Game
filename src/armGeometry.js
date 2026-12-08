@@ -53,6 +53,7 @@ export function solveBridgeElbow(
   cueAxis,
   cue,
   human,
+  frame,
 ) {
   const w = xyz(wrist),
     delta = sub(xyz(shoulder), w),
@@ -66,6 +67,11 @@ export function solveBridgeElbow(
     down = unit(add([0, -1, 0], scale(axis, axis[1]))),
     side = unit(cross(axis, down)),
     centre = add(w, scale(axis, along));
+  if (d > fore + upper + 1e-6 || d < Math.abs(fore - upper)) return null;
+  const eye = frame && xyz(frame.eye),
+    f = frame && unit(sub(xyz(frame.focus), eye));
+  const gazeRight = f && unit(cross(f, [0, 1, 0])),
+    gazeUp = f && unit(cross(gazeRight, f));
   let best = null;
   for (let i = 0; i < 24; i++) {
     const angle = (i * Math.PI) / 12,
@@ -74,7 +80,26 @@ export function solveBridgeElbow(
         scale(side, Math.sin(angle) * radius),
       );
     if (e[1] < -0.2) continue;
-    let clear = clearance(w, e, table, fore);
+    let clear = Infinity;
+    if (eye) {
+      // The gaze can never pass through the real forearm or upper arm.
+      for (const [a, b, r] of [
+        [w, e, 0.035],
+        [e, xyz(shoulder), 0.04],
+      ]) {
+        const v = sub(b, a),
+          n = sub(eye, a),
+          t = Math.max(0, Math.min(1, dot(n, v) / (dot(v, v) || 1))),
+          nearest = add(a, scale(v, t));
+        clear = Math.min(
+          clear,
+          norm(sub(eye, nearest)) - human.headRadius - r - 0.005,
+        );
+      }
+    }
+    if (clear < -0.0005) continue;
+    clear = Math.min(clear, clearance(w, e, table, fore));
+    if (clear < -0.0005) continue;
     if (contact && cueAxis) {
       const origin = xyz(contact),
         a = xyz(cueAxis),
@@ -97,7 +122,17 @@ export function solveBridgeElbow(
     }
     if (clear < -0.0005) continue;
     const lateral = (e[0] - w[0]) * -direction.z + (e[2] - w[2]) * direction.x,
-      score = Math.abs(e[1] - 0.02) * 0.2 + Math.abs(lateral) * 1.5;
+      end = add(w, scale(sub(e, w), 0.27 / fore)),
+      v = eye && sub(end, eye),
+      depth = v && dot(v, f),
+      exposed =
+        depth > 0 &&
+        Math.abs(dot(v, gazeRight)) < depth * 0.99 + 0.05 &&
+        Math.abs(dot(v, gazeUp)) < depth * 0.55 + 0.05,
+      score =
+        Math.abs(e[1] - 0.02) * 0.8 +
+        Math.abs(lateral) * 0.45 +
+        (exposed ? 1.5 : 0);
     if (!best || score < best.score)
       best = { elbow: { x: e[0], y: e[1], z: e[2] }, clearance: clear, score };
   }

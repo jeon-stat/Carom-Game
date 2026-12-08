@@ -1,3 +1,4 @@
+import { fingerNormal } from "./handSkeletonFrames.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/addons/GLTFLoader.js";
 import { handRigData } from "./handRigData.js";
@@ -104,28 +105,9 @@ export class BridgeHand {
         (p) => new THREE.Vector3(p.x * hand, p.y, p.z),
       );
       handRigData.fingers[name].indices.forEach((index, i) => {
-        let normal =
-          name === "thumb"
-            ? new THREE.Vector3(0.45, 1, 0).applyQuaternion(qPalm)
-            : up;
-        if (name === "index" && bridge.type === "closed") {
-          const channel = new THREE.Vector3(
-              pose.channel.origin.x * hand,
-              pose.channel.origin.y,
-              pose.channel.origin.z,
-            ),
-            a = new THREE.Vector3(
-              pose.channel.axis.x,
-              pose.channel.axis.y,
-              pose.channel.axis.z,
-            );
-          normal = joints[i]
-            .clone()
-            .add(joints[i + 1])
-            .multiplyScalar(0.5)
-            .sub(channel);
-          normal.addScaledVector(a, -normal.dot(a)).normalize();
-        }
+        const normal = new THREE.Vector3(
+          ...fingerNormal(pose, bridge.elevation, f, i),
+        );
         set(index, joints[i], joints[i + 1], normal);
       });
     });
@@ -204,7 +186,7 @@ export class BridgeHand {
         Math.abs(target.z) <= profile.table.width / 2 + profile.table.railWidth
       ) {
         const floor = rail ? profile.table.cushionHeight : 0;
-        if (target.y < floor && target.y > floor - 0.0031)
+        if (target.y < floor && target.y > floor - 0.004)
           target.y = floor + 0.0001;
       }
       const deformation = target.distanceTo(point);
@@ -234,8 +216,8 @@ export class BridgeHand {
   }
   applyFirstPersonVisibility(camera) {
     if (!this.group.visible) return;
-    // Never expose an amputated end or move the eye to conceal it. Some rail /
-    // high poses render the cue alone; the supported hand remains in geometry.
+    // Report forearm-end exposure separately. A valid supported hand is never
+    // switched off; its eye and elbow must satisfy the physical stance solver.
     camera.updateMatrixWorld(true);
     this.group.updateMatrixWorld(true);
     const point = new THREE.Vector3();
@@ -254,7 +236,7 @@ export class BridgeHand {
       }
     }
     this.visibilityReason = cutVisible ? "forearm-end-in-view" : "eye-view";
-    if (cutVisible) this.group.visible = false;
+    // Keep the real supported hand visible; never hide a valid pose to conceal its forearm.
   }
   inspect(bridge, direction, balls, profile) {
     if (!bridge) return null;
@@ -264,6 +246,7 @@ export class BridgeHand {
       minBall = Infinity,
       minCue = Infinity,
       worstCue = null,
+      worstBall = null,
       worstSurface = null;
     const at = new THREE.Vector3(),
       a = new THREE.Vector3(
@@ -297,13 +280,26 @@ export class BridgeHand {
           };
         }
       }
-      for (const b of balls)
-        minBall = Math.min(
-          minBall,
+      for (const b of balls) {
+        const gap =
           at.distanceTo(
             new THREE.Vector3(b.position.x, b.radius, b.position.z),
-          ) - b.radius,
-        );
+          ) - b.radius;
+        if (gap < minBall) {
+          minBall = gap;
+          worstBall = {
+            ball: b.id,
+            vertex: i,
+            point: at.toArray(),
+            joints: Array.from(
+              this.mesh.geometry.attributes.skinIndex.array.slice(
+                i * 4,
+                i * 4 + 4,
+              ),
+            ),
+          };
+        }
+      }
       const delta = at.clone().sub(a),
         s = -delta.dot(axis);
       if (s >= 0.02 && s <= profile.cue.length) {
@@ -333,6 +329,7 @@ export class BridgeHand {
       minBallClearance: minBall,
       minCueClearance: minCue,
       worstCue,
+      worstBall,
       worstSurface,
       vertices: this.mesh.geometry.attributes.position.count,
       correction: this.contactCorrection,

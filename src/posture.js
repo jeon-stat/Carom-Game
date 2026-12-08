@@ -1,4 +1,6 @@
+import { bridgeContext } from "./bridgeContext.js";
 import { solveBridgeElbow } from "./armGeometry.js";
+import { skinClearsBalls } from "./handSkinCollision.js";
 import { anatomicalHandPose } from "./anatomicalPose.js";
 import { createAimFrame, eyeFitsBody } from "./firstPersonRig.js";
 import { clamp } from "./shotGeometry.js";
@@ -39,8 +41,14 @@ export function surfaceHeight(p, table) {
 
 // A shared articulated pose supplies both rendered geometry and collision volumes.
 // Coordinates: +z toward the ball, +x player's right, +y above the support.
-export function handPose(type, height, handedness = 1, elevation = 0) {
-  return anatomicalHandPose(type, height, handedness, elevation);
+export function handPose(
+  type,
+  height,
+  handedness = 1,
+  elevation = 0,
+  options = {},
+) {
+  return anatomicalHandPose(type, height, handedness, elevation, options);
 }
 
 export function handVolumes(pose) {
@@ -49,11 +57,13 @@ export function handVolumes(pose) {
     { a: pose.wrist, b: pose.palm, r: 0.025, flat: true },
   ];
   for (const finger of pose.fingers)
+    result.push({ a: pose.palm, b: finger[0], r: 0.014, web: true });
+  for (const finger of pose.fingers)
     for (let i = 0; i < 3; i++)
       result.push({
         a: finger[i],
         b: finger[i + 1],
-        r: i === 0 ? 0.009 : 0.007,
+        r: 0.009,
         tip: i === 2,
       });
   return result;
@@ -77,11 +87,27 @@ export function pointSegmentDistance(p, a, b) {
   );
   return distance(p, add(a, mul(v, t)));
 }
+function orientPalm(v, pose, inverse = false) {
+  const h = pose.handedness || 1,
+    p = [v[0] * h, v[1], v[2]],
+    q = pose.palmRotation,
+    sign = inverse ? -1 : 1;
+  const a = [q[0] * sign, q[1] * sign, q[2] * sign],
+    cross = (u, v) => [
+      u[1] * v[2] - u[2] * v[1],
+      u[2] * v[0] - u[0] * v[2],
+      u[0] * v[1] - u[1] * v[0],
+    ],
+    c = cross(a, p),
+    d = cross(a, c),
+    r = p.map((x, i) => x + 2 * (q[3] * c[i] + d[i]));
+  return [r[0] * h, r[1], r[2]];
+}
 export function handClear(candidate, balls, d, table) {
   const volumes = handVolumes(candidate.pose);
   const right = rightOf(d);
   for (const [center, radii] of [
-    [candidate.pose.palm, [0.036, 0.014, 0.044]],
+    [candidate.pose.palm, [0.043, 0.018, 0.05]],
     [candidate.pose.wrist, [0.026, 0.013, 0.028]],
   ]) {
     for (const ball of balls) {
@@ -92,7 +118,32 @@ export function handClear(candidate, balls, d, table) {
         ball.radius - candidate.anchor.y - center.y,
         dx * d.x + dz * d.z - center.z,
       ];
-      if (ellipsoidDistance(p, radii) < ball.radius + 0.002) return false;
+      if (
+        ellipsoidDistance(orientPalm(p, candidate.pose, true), radii) <
+        ball.radius + 0.002
+      )
+        return false;
+    }
+  }
+  for (const [center, rx, rz] of [
+    [candidate.pose.palm, 0.029, 0.035],
+    [candidate.pose.wrist, 0.02, 0.022],
+  ]) {
+    for (const sample of [
+      [-rx, 0, 0],
+      [rx, 0, 0],
+      [0, -0.01, 0],
+      [0, 0, -rz],
+      [0, 0, rz],
+    ]) {
+      const q = orientPalm(sample, candidate.pose),
+        p = localToWorld(
+          { x: center.x + q[0], y: center.y + q[1], z: center.z + q[2] },
+          candidate.anchor,
+          d,
+        ),
+        floor = surfaceHeight(p, table);
+      if (floor !== null && p.y < floor - 0.003) return false;
     }
   }
   for (const v of volumes) {
@@ -122,7 +173,7 @@ export function handClear(candidate, balls, d, table) {
         h = surfaceHeight(p, table);
       return (
         h !== null &&
-        (["raised", "masse"].includes(candidate.type)
+        (candidate.pose.high
           ? Math.abs(p.y - 0.001 - h) < 0.003
           : Math.abs(p.y - 0.008 - h) < 0.008)
       );
@@ -280,31 +331,35 @@ function fitBody(
         }
     }
   }
-  const choices = candidates
+  let best = null;
+  // Arm penalties are nonnegative: this bound skips only bodies that cannot
+  // beat the best complete feasible stance. The result is the same exhaustive minimum.
+  for (const body of candidates
     .sort((a, b) => a.score - b.score)
-    .slice(0, 24)
-    .map((body) => {
-      const arm = solveBridgeElbow(
-        bridge.wrist,
-        body.bridgeShoulder,
-        d,
-        table,
-        contact,
-        axis,
-        cue,
-        human,
-      );
-      return arm
-        ? {
-            ...body,
-            elbow: arm.elbow,
-            forearmClearance: arm.clearance,
-            score: body.score + arm.score * 2,
-          }
-        : null;
-    })
-    .filter(Boolean);
-  return choices.sort((a, b) => a.score - b.score)[0] || null;
+    .slice(0, 64)) {
+    if (best && body.score >= best.score) break;
+    const arm = solveBridgeElbow(
+      bridge.wrist,
+      body.bridgeShoulder,
+      d,
+      table,
+      contact,
+      axis,
+      cue,
+      human,
+      bridge.frame,
+    );
+    if (!arm) continue;
+    const score = body.score + arm.score * 2;
+    if (!best || score < best.score)
+      best = {
+        ...body,
+        elbow: arm.elbow,
+        forearmClearance: arm.clearance,
+        score,
+      };
+  }
+  return best;
 }
 
 export function solvePosture({
@@ -346,52 +401,100 @@ export function solvePosture({
             ? "raised"
             : length < human.compactBridgeLength
               ? "compact"
-              : style === "closed"
-                ? "closed"
-                : "open";
+              : "closed";
     if (
-      height < human.minimumBridgeHeight ||
+      height <
+        (ground > 0
+          ? profile.cue.shaftRadius + 0.0015
+          : human.minimumBridgeHeight) ||
       height > human.maximumBridgeHeight ||
       (type === "masse" && height < 0.045)
     )
       continue;
     if (type === "masse" && length > 0.16) continue;
     const anchor = { x: support.x, y: ground, z: support.z };
-    const pose = handPose(type, height, handedness, elevation);
-    const candidate = {
-      type,
-      frame: tipFrame,
-      table: profile.table,
-      length,
-      anchor,
-      height,
-      pose,
-      support: localToWorld(pose.channel.origin, anchor, direction),
-      elevation,
-      contact,
-      axis,
-    };
-    if (!handClear(candidate, balls, direction, profile.table)) continue;
-    candidate.wrist = localToWorld(pose.wrist, anchor, direction);
-    const body = fitBody(
-      candidate,
-      contact,
-      axis,
+    const context = bridgeContext(
+      ball,
+      balls,
+      support,
       direction,
-      handedness,
+      height,
+      elevation,
       profile.table,
-      human,
-      profile.cue,
-      fixedFeet,
     );
-    if (!body) continue;
-    candidate.body = body;
-    candidate.score =
-      body.score +
-      Math.abs(length - 0.2) * 2 +
-      (type === previousType ? -0.07 : 0) +
-      (type === "compact" ? 0.12 : 0);
-    candidates.push(candidate);
+    const variants =
+      context.obstacles.length || context.corner || context.elevated
+        ? [
+            [0, 0],
+            [0.2, 0.1],
+            [-0.2, -0.1],
+            [0, -0.35],
+            [0, 0.35],
+          ]
+        : [[0, 0]];
+    for (const [wristRoll, fingerSpread] of variants) {
+      const options = { ...context, wristRoll, fingerSpread };
+      let pose = handPose(type, height, handedness, elevation, options);
+      // A rail boundary can place individual supporting fingers on different surfaces.
+      for (let pass = 0; pass < 2; pass++) {
+        options.fingerFloors = pose.fingers.map((f) => {
+          const p = localToWorld(f[3], anchor, direction),
+            floor = surfaceHeight(p, profile.table);
+          return floor === null ? 0 : floor - ground;
+        });
+        pose = handPose(type, height, handedness, elevation, options);
+      }
+      const candidate = {
+        type,
+        kind: context.kind,
+        context,
+        reason: context.reason,
+        frame: tipFrame,
+        table: profile.table,
+        length,
+        anchor,
+        height,
+        pose,
+        support: localToWorld(pose.channel.origin, anchor, direction),
+        elevation,
+        contact,
+        axis,
+      };
+      if (
+        !handClear(candidate, balls, direction, profile.table) ||
+        !skinClearsBalls(
+          candidate,
+          balls,
+          direction,
+          profile.cue,
+          profile.table,
+        )
+      )
+        continue;
+      candidate.wrist = localToWorld(pose.wrist, anchor, direction);
+      const body = fitBody(
+        candidate,
+        contact,
+        axis,
+        direction,
+        handedness,
+        profile.table,
+        human,
+        profile.cue,
+        fixedFeet,
+      );
+      if (!body) continue;
+      candidate.body = body;
+      candidate.score =
+        body.score +
+        Math.abs(length - 0.2) * 2 +
+        (type === previousType ? -0.07 : 0) +
+        (type === "compact" ? 0.12 : 0) +
+        Math.abs(wristRoll) * 10 +
+        Math.abs(fingerSpread) * 10;
+      candidate.wristRoll = wristRoll;
+      candidates.push(candidate);
+    }
   }
   candidates.sort((a, b) => a.score - b.score);
   const selected = candidates[0] || null;

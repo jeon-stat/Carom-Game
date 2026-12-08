@@ -33,6 +33,7 @@ function scenario(p, handedness = 1, style = "auto") {
     human,
     handedness,
     style,
+    enumerateAngles: false,
   });
   const result = { g, balls, direction, tip };
   scenarios.set(key, result);

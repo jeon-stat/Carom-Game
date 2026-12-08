@@ -68,11 +68,7 @@
         <label for="preset">테스트 배치</label
         ><select id="preset"></select>
         <button id="applyPreset">배치 적용</button>
-        <label for="bridgeStyle">일반 브리지</label
-        ><select id="bridgeStyle">
-          <option value="auto">자동 · 오픈</option>
-          <option value="closed">클로즈드</option>
-        </select>
+        <p>기본 클로즈드 · 특수 브리지는 지지면과 장애물에 맞춰 자동 선택</p>
         <details>
           <summary>공 직접 배치 · 단위 m</summary>
           <div id="ballEditor"></div>
@@ -85,6 +81,21 @@
         <label class="debug-toggle"
           ><input id="debugToggle" type="checkbox" /> 기하·물리 진단 표시</label
         >
+        <label for="reviewView">개발자 손 검토 시점</label
+        ><select id="reviewView">
+          <option value="eye">플레이어 눈</option>
+          <option value="side">측면 · 검토 전용</option>
+          <option value="top">상단 · 검토 전용</option>
+        </select>
+        <label for="reviewStroke">검토용 큐 이동 · 타격 없음</label
+        ><input
+          id="reviewStroke"
+          type="range"
+          min="-1"
+          max="1"
+          step=".05"
+          value="0"
+        />
         <details id="diagnosticDetails">
           <summary>수치 진단</summary>
           <pre id="diagnostics"></pre>
