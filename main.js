@@ -2,1110 +2,783 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.m
 import { buildShotRequest } from "./shotRequestBuilder.js";
 import { PooltoolPhysicsClient } from "./pooltoolPhysicsClient.js";
 import { TrajectoryPlayer } from "./trajectoryPlayer.js";
+import {
+  clamp,
+  constrainTip,
+  distanceToRail,
+  resolveShotGeometry,
+  speedFromPull,
+} from "./shotGeometry.js";
 
-const canvas = document.getElementById("scene");
-const statusText = document.getElementById("statusText");
-const resetButton = document.getElementById("resetButton");
-const controlsDrawer = document.getElementById("controlsDrawer");
-const controlsToggle = document.getElementById("controlsToggle");
-const controlsHandle = controlsDrawer.querySelector(".controls-handle");
-const viewToggle = document.getElementById("viewToggle");
-const zoomOutButton = document.getElementById("zoomOutButton");
-const zoomInButton = document.getElementById("zoomInButton");
-const shootButton = document.getElementById("shootButton");
-const powerSlider = document.getElementById("powerSlider");
-const powerValue = document.getElementById("powerValue");
-const aimPad = document.getElementById("aimPad");
-const aimThumb = document.getElementById("aimThumb");
-const spinPad = document.getElementById("spinPad");
-const spinThumb = document.getElementById("spinThumb");
-const spinXValue = document.getElementById("spinXValue");
-const spinYValue = document.getElementById("spinYValue");
-
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const $ = (id) => document.getElementById(id);
+const canvas = $("scene"),
+  status = $("statusText"),
+  shoot = $("shootButton"),
+  spinPad = $("spinPad");
+const profile = await fetch("./physics-profile.json").then((response) =>
+  response.json(),
+);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x09131a, 9, 22);
-
-const cameraRig = new THREE.Group();
-scene.add(cameraRig);
-
-const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
-cameraRig.add(camera);
-
-const ambientLight = new THREE.HemisphereLight(0xa7d7ff, 0x1a120d, 1.2);
-scene.add(ambientLight);
-
-const spot = new THREE.SpotLight(0xfff4de, 2.3, 30, Math.PI / 5, 0.35, 1);
-spot.position.set(0, 6.5, 2.4);
-spot.castShadow = true;
-spot.shadow.mapSize.set(2048, 2048);
-spot.shadow.bias = -0.0002;
-scene.add(spot);
-scene.add(spot.target);
-spot.target.position.set(0, 0, 0);
-
-const directional = new THREE.DirectionalLight(0xffffff, 1.2);
-directional.position.set(-4, 8, 5);
-directional.castShadow = true;
-directional.shadow.mapSize.set(2048, 2048);
-directional.shadow.bias = -0.00015;
-scene.add(directional);
-scene.add(directional.target);
-directional.target.position.set(0, 0, 0);
-
-const room = new THREE.Mesh(
-  new THREE.BoxGeometry(26, 12, 26),
-  new THREE.MeshStandardMaterial({
-    color: 0x0b1217,
-    side: THREE.BackSide,
-    roughness: 1
-  })
+scene.background = new THREE.Color(0x101b22);
+scene.fog = new THREE.Fog(0x101b22, 7, 18);
+const camera = new THREE.PerspectiveCamera(
+  profile.camera.fieldOfView,
+  1,
+  0.015,
+  40,
 );
-room.position.y = 5;
-scene.add(room);
-
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(18, 64),
-  new THREE.MeshStandardMaterial({
-    color: 0x0d171d,
-    roughness: 1
-  })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.82;
-floor.receiveShadow = true;
-scene.add(floor);
-
-const table = {
-  playWidth: 2.36,
-  playHeight: 1.12,
-  cushionHeight: 0.052,
-  clothY: 0,
-  railOuter: 0.12,
-  railInner: 0.095,
-  railTop: 0.032,
-  frameHeight: 0.17
+const world = new THREE.Group();
+scene.add(world);
+const floorY = -profile.table.height;
+const ambient = new THREE.HemisphereLight(0xcce1eb, 0x35302a, 1.6);
+scene.add(ambient);
+const light = new THREE.DirectionalLight(0xfff4df, 3.2);
+light.position.set(0.3, 5, 1.3);
+light.castShadow = true;
+light.shadow.mapSize.set(2048, 2048);
+light.shadow.camera.left = -4;
+light.shadow.camera.right = 4;
+light.shadow.camera.top = 3;
+light.shadow.camera.bottom = -3;
+light.shadow.normalBias = 0.015;
+light.shadow.bias = -0.0001;
+scene.add(light);
+const fill = new THREE.DirectionalLight(0x98b5ca, 1);
+fill.position.set(-3, 2, -3);
+scene.add(fill);
+const materials = {
+  cloth: new THREE.MeshStandardMaterial({ color: 0x237d8d, roughness: 0.95 }),
+  cushion: new THREE.MeshStandardMaterial({ color: 0x1b6879, roughness: 0.86 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x5a3a28, roughness: 0.45 }),
+  frame: new THREE.MeshStandardMaterial({
+    color: 0x1a242a,
+    metalness: 0.3,
+    roughness: 0.42,
+  }),
+  metal: new THREE.MeshStandardMaterial({
+    color: 0xb8aaa0,
+    metalness: 0.7,
+    roughness: 0.35,
+  }),
 };
-
-const worldGroup = new THREE.Group();
-scene.add(worldGroup);
-
-const woodMaterial = new THREE.MeshStandardMaterial({
-  color: 0x41261c,
-  roughness: 0.62,
-  metalness: 0.05
-});
-
-const clothMaterial = new THREE.MeshStandardMaterial({
-  color: 0x1567d2,
-  roughness: 0.95,
-  metalness: 0.02,
-  side: THREE.DoubleSide
-});
-
-const cushionMaterial = new THREE.MeshStandardMaterial({
-  color: 0x1679ee,
-  roughness: 0.82,
-  metalness: 0.03
-});
-
-const pointMaterial = new THREE.MeshStandardMaterial({
-  color: 0xf5f5f2,
-  roughness: 0.18,
-  metalness: 0.2
-});
-
-buildTable();
-
-const cueGroup = new THREE.Group();
-scene.add(cueGroup);
-
-const cueStick = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.0052, 0.012, 1.12, 18, 1, false),
-  new THREE.MeshStandardMaterial({
-    color: 0xc9ab74,
-    roughness: 0.54
-  })
-);
-cueStick.rotation.z = Math.PI / 2;
-cueStick.position.set(-7.4, 0, 0);
-cueStick.castShadow = true;
-cueGroup.add(cueStick);
-
-const cueTip = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.0058, 0.0068, 0.03, 16),
-  new THREE.MeshStandardMaterial({ color: 0xe7f2ff, roughness: 0.4 })
-);
-cueTip.rotation.z = Math.PI / 2;
-cueTip.position.set(0.02, 0, 0);
-cueGroup.add(cueTip);
-
-const cueMarker = new THREE.Mesh(
-  new THREE.RingGeometry(0.013, 0.019, 40),
-  new THREE.MeshBasicMaterial({ color: 0xff4c43, side: THREE.DoubleSide, transparent: true, opacity: 0.98 })
-);
-cueMarker.visible = true;
-scene.add(cueMarker);
-
-const cueHeadGap = 0.16;
-const cuePullbackDistance = 0.48;
-const cueStrikeDuration = 0.16;
-const cueStrikeHitTime = 0.9;
-const cueTipOffsetLimit = 0.3;
-const cueStickStretch = 5.2;
-const cueCameraBackDistance = 2.35;
-const cueCameraHeight = 0.64;
-const cueCameraSideOffset = 0;
-const cueCameraLookAhead = 0.95;
-const cueDistanceMin = 1.25;
-const cueDistanceMax = 3.6;
-const eyeDistanceMin = 1.85;
-const eyeDistanceMax = 6.25;
-const eyeDistanceStep = 0.24;
-const ballRadius = 0.03275;
-const ballMass = 0.17;
-
-const ballLookup = new Map();
-const balls = [];
-const pooltoolClient = new PooltoolPhysicsClient();
-let activeShotRequest = null;
-let activeShotController = null;
-let activeShotToken = 0;
-let requestAnimationFrameId = 0;
-const trajectoryPlayer = new TrajectoryPlayer(ballLookup, {
-  onComplete: handleTrajectoryComplete
-});
-
-window.pooltoolClient = pooltoolClient;
-window.trajectoryPlayer = trajectoryPlayer;
-window.billiardsBalls = balls;
-
-const state = {
-  yaw: 1.05,
-  pitch: 0.1,
-  eyeYaw: 1.05,
-  eyePitch: 0.35,
-  eyeDistance: 3.6,
-  cueCameraDistance: cueCameraBackDistance,
-  cueLift: 0.08,
-  cuePull: 0.21,
-  power: Number(powerSlider.value),
-  spin: new THREE.Vector2(0, 0),
-  viewMode: "cue",
-  shotInFlight: false,
-  cueStrikeActive: false,
-  cueStrikeProgress: 1,
-  cueStrikeHit: false,
-  cameraFrozen: false,
-  cameraFreezeOrigin: new THREE.Vector3(),
-  aimDirection: new THREE.Vector3(0, 0, 1),
-  pendingTrajectory: null,
-  pendingShotToken: 0,
-  aimPadPointerId: null,
-  spinPadPointerId: null,
-  canvasGestureStartX: 0,
-  canvasGestureStartY: 0,
-  canvasGestureStartTime: 0,
-  canvasGestureStartYaw: 0,
-  canvasGestureStartPitch: 0,
-  canvasGestureStartEyeYaw: 0,
-  canvasGestureStartEyePitch: 0,
-  canvasGestureMoved: false
-};
-
-powerValue.textContent = `${state.power.toFixed(2)} m/s`;
-window.__gameState = state;
-
-const tmpVec2 = new THREE.Vector2();
-
-const ballDefs = [
-  {
-    name: "white",
-    color: 0xf6f2de,
-    stripeColor: 0xd43834,
-    stripeHighlight: 0xffb2a3,
-    stripeTilt: -0.22,
-    position: new THREE.Vector3(-0.58, ballRadius, 0),
-    isCueBall: true
-  },
-  {
-    name: "red",
-    color: 0xb32026,
-    stripeColor: 0xf8efe2,
-    stripeHighlight: 0xffffff,
-    stripeTilt: 0.12,
-    position: new THREE.Vector3(0.5, ballRadius, 0),
-    isCueBall: false
-  }
-];
-
-for (const def of ballDefs) {
-  balls.push(createBall(def));
+function box(x, y, z, material, px, py, pz) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), material);
+  mesh.position.set(px, py, pz);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  world.add(mesh);
+  return mesh;
 }
-
-resetBalls();
-
-setupAimPad();
-setupSpinPad();
-setupCanvasGestures();
-
-powerSlider.addEventListener("input", () => {
-  state.power = Number(powerSlider.value);
-  powerValue.textContent = `${state.power.toFixed(2)} m/s`;
-});
-
-resetButton.addEventListener("click", resetBalls);
-viewToggle.addEventListener("click", () => {
-  state.viewMode = state.viewMode === "cue" ? "eye" : "cue";
-  syncViewToggle();
-  syncModeControls();
-});
-zoomOutButton.addEventListener("click", () => adjustEyeDistance(eyeDistanceStep));
-zoomInButton.addEventListener("click", () => adjustEyeDistance(-eyeDistanceStep));
-shootButton.addEventListener("click", handleShootInput);
-shootButton.addEventListener("pointerup", handleShootInput);
-shootButton.addEventListener("touchend", handleShootInput, { passive: false });
-controlsToggle.addEventListener("click", () => setControlsOpen(controlsDrawer.dataset.open !== "true"));
-controlsHandle.addEventListener("click", () => setControlsOpen(controlsDrawer.dataset.open !== "true"));
-canvas.addEventListener("wheel", handleCanvasWheel, { passive: false });
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Tab") {
-    event.preventDefault();
-    state.viewMode = state.viewMode === "cue" ? "eye" : "cue";
-    syncViewToggle();
-    syncModeControls();
-  }
-});
-window.addEventListener("resize", onResize);
-window.triggerShot = handleShootInput;
-window.triggerReset = resetBalls;
-
-syncViewToggle();
-syncModeControls();
-onResize();
-
-let lastTime = performance.now();
-renderer.setAnimationLoop(() => {
-  const now = performance.now();
-  const dt = Math.min((now - lastTime) / 1000, 0.03);
-  lastTime = now;
-
-  updatePhysics(dt);
-  updateCueAndCamera(dt);
-  renderer.render(scene, camera);
-});
-
+function buildRoom() {
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(28, 28),
+    new THREE.MeshStandardMaterial({ color: 0x202c31, roughness: 0.92 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = floorY;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  // Quiet floor joints establish human scale without filling the player's view.
+  const grid = new THREE.GridHelper(24, 24, 0x304047, 0x26343a);
+  grid.position.y = floorY + 0.001;
+  scene.add(grid);
+  box(
+    14,
+    3.8,
+    0.15,
+    new THREE.MeshStandardMaterial({ color: 0x1b2c34, roughness: 1 }),
+    0,
+    1.1,
+    -5.5,
+  );
+  const panelMat = new THREE.MeshStandardMaterial({
+    color: 0x283c43,
+    roughness: 0.85,
+  });
+  for (let i = -5; i <= 5; i++)
+    box(0.025, 2.4, 0.04, panelMat, i * 0.65, 0.9, -5.39);
+}
 function buildTable() {
-  const tableRoot = new THREE.Group();
-  worldGroup.add(tableRoot);
-
-  const bed = new THREE.Mesh(
-    new THREE.BoxGeometry(table.playWidth + 0.08, 0.025, table.playHeight + 0.08),
-    woodMaterial
-  );
-  bed.position.y = -0.06;
-  bed.receiveShadow = true;
-  tableRoot.add(bed);
-
-  const cloth = new THREE.Mesh(
-    new THREE.PlaneGeometry(table.playWidth, table.playHeight),
-    clothMaterial
-  );
+  const { length: l, width: w, railWidth: r, cushionHeight: h } = profile.table;
+  box(l + 2 * r, 0.18, w + 2 * r, materials.frame, 0, -0.14, 0);
+  box(l + 0.04, 0.035, w + 0.04, materials.cloth, 0, -0.0195, 0);
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(l, w), materials.cloth);
   cloth.rotation.x = -Math.PI / 2;
-  cloth.position.y = table.clothY;
+  cloth.position.y = 0;
   cloth.receiveShadow = true;
-  tableRoot.add(cloth);
-
-  const bumperHeight = 0.048;
-  const bumperThickness = 0.11;
-  const bumperInset = 0.012;
-  const longBumperGeom = new THREE.BoxGeometry(table.playWidth + bumperThickness * 0.25, bumperHeight, bumperThickness);
-  const shortBumperGeom = new THREE.BoxGeometry(bumperThickness, bumperHeight, table.playHeight + bumperThickness * 0.25);
-
-  const northBumper = new THREE.Mesh(longBumperGeom, cushionMaterial);
-  northBumper.position.set(0, bumperHeight / 2, -table.playHeight / 2 - bumperThickness / 2 + bumperInset);
-  northBumper.castShadow = true;
-  northBumper.receiveShadow = true;
-  tableRoot.add(northBumper);
-
-  const southBumper = northBumper.clone();
-  southBumper.position.z *= -1;
-  tableRoot.add(southBumper);
-
-  const eastBumper = new THREE.Mesh(shortBumperGeom, cushionMaterial);
-  eastBumper.position.set(table.playWidth / 2 + bumperThickness / 2 - bumperInset, bumperHeight / 2, 0);
-  eastBumper.castShadow = true;
-  eastBumper.receiveShadow = true;
-  tableRoot.add(eastBumper);
-
-  const westBumper = eastBumper.clone();
-  westBumper.position.x *= -1;
-  tableRoot.add(westBumper);
-
-  const pointGeometry = new THREE.CylinderGeometry(0.008, 0.008, 0.004, 20);
-  const pointOffsetsX = [-1.08, -0.54, 0, 0.54, 1.08];
-  const pointOffsetsZ = [-0.52, 0, 0.52];
-
-  for (const x of pointOffsetsX) {
-    for (const side of [-1, 1]) {
-      if (x === 0 && side === 1) {
-        continue;
-      }
-      const point = new THREE.Mesh(pointGeometry, pointMaterial);
-      point.rotation.x = Math.PI / 2;
-      point.position.set(
-        THREE.MathUtils.clamp(x, -1.18, 1.18),
-        table.cushionHeight + 0.025,
-        side * (table.playHeight / 2 + table.railOuter - 0.018)
-      );
-      worldGroup.add(point);
-    }
-  }
-
-  for (const z of pointOffsetsZ) {
-    for (const side of [-1, 1]) {
-      const point = new THREE.Mesh(pointGeometry, pointMaterial);
-      point.rotation.z = Math.PI / 2;
-      point.position.set(
-        side * (table.playWidth / 2 + table.railOuter - 0.018),
-        table.cushionHeight + 0.025,
-        THREE.MathUtils.clamp(z, -0.58, 0.58)
-      );
-      worldGroup.add(point);
-    }
-  }
-}
-
-function makeBallTexture(baseColor, stripeColor, stripeHighlight, stripeTilt = 0) {
-  const size = 512;
-  const textureCanvas = document.createElement("canvas");
-  textureCanvas.width = size;
-  textureCanvas.height = size;
-  const ctx = textureCanvas.getContext("2d");
-
-  const base = `#${baseColor.toString(16).padStart(6, "0")}`;
-  const stripe = `#${stripeColor.toString(16).padStart(6, "0")}`;
-  const highlight = `#${stripeHighlight.toString(16).padStart(6, "0")}`;
-
-  const gradient = ctx.createRadialGradient(size * 0.32, size * 0.26, size * 0.08, size * 0.5, size * 0.5, size * 0.5);
-  gradient.addColorStop(0, "#ffffff");
-  gradient.addColorStop(0.18, base);
-  gradient.addColorStop(0.75, base);
-  gradient.addColorStop(1, "#000000");
-
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size * 0.5 - 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size * 0.5 - 2, 0, Math.PI * 2);
-  ctx.clip();
-
-  ctx.translate(size / 2, size / 2);
-  ctx.rotate(stripeTilt);
-  ctx.translate(-size / 2, -size / 2);
-
-  const drawHelixRibbon = (offsetX, width, color, alpha) => {
-    ctx.beginPath();
-    ctx.moveTo(size * (0.2 + offsetX), size * 0.05);
-    ctx.bezierCurveTo(
-      size * (0.05 + offsetX), size * 0.18,
-      size * (0.48 + offsetX), size * 0.38,
-      size * (0.38 + offsetX), size * 0.52
+  world.add(cloth);
+  // Cushion nose at exactly x/z = the physical playable boundary, height 37 mm.
+  function cushion(length, axis, side) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, h);
+    shape.lineTo(0.045, h + 0.003);
+    shape.lineTo(0.055, 0.003);
+    shape.lineTo(0.022, 0.003);
+    shape.closePath();
+    const mesh = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false }),
+      materials.cushion,
     );
-    ctx.bezierCurveTo(
-      size * (0.29 + offsetX), size * 0.66,
-      size * (0.74 + offsetX), size * 0.82,
-      size * (0.58 + offsetX), size * 0.96
+    if (axis === "z") {
+      mesh.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      mesh.position.set(side > 0 ? length / 2 : -length / 2, 0, (side * w) / 2);
+    } else {
+      mesh.rotation.y = side > 0 ? 0 : Math.PI;
+      mesh.position.set((side * l) / 2, 0, side > 0 ? -length / 2 : length / 2);
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    world.add(mesh);
+  }
+  cushion(l, "z", 1);
+  cushion(l, "z", -1);
+  cushion(w, "x", 1);
+  cushion(w, "x", -1);
+  for (const side of [-1, 1]) {
+    box(
+      l + 2 * r,
+      h + 0.025,
+      r - 0.05,
+      materials.wood,
+      0,
+      (h + 0.025) / 2 - 0.025,
+      side * (w / 2 + 0.05 + (r - 0.05) / 2),
     );
-    ctx.lineWidth = width;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = alpha;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  };
-
-  drawHelixRibbon(0, size * 0.18, stripe, 0.96);
-  drawHelixRibbon(0.018, size * 0.07, highlight, 0.92);
-  drawHelixRibbon(-0.05, size * 0.085, "rgba(255,255,255,0.2)", 0.42);
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-
-  const sheen = ctx.createRadialGradient(size * 0.36, size * 0.26, size * 0.02, size * 0.32, size * 0.22, size * 0.22);
-  sheen.addColorStop(0, "rgba(255,255,255,0.95)");
-  sheen.addColorStop(0.35, "rgba(255,255,255,0.28)");
-  sheen.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = sheen;
-  ctx.beginPath();
-  ctx.arc(size * 0.33, size * 0.24, size * 0.18, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  const texture = new THREE.CanvasTexture(textureCanvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
+    box(
+      r - 0.05,
+      h + 0.025,
+      w + 0.1,
+      materials.wood,
+      side * (l / 2 + 0.05 + (r - 0.05) / 2),
+      (h + 0.025) / 2 - 0.025,
+      0,
+    );
+  }
+  for (const x of [-l * 0.33, l * 0.33])
+    for (const z of [-w * 0.33, w * 0.33]) {
+      box(
+        0.16,
+        profile.table.height - 0.22,
+        0.16,
+        materials.frame,
+        x,
+        (-profile.table.height - 0.22) / 2,
+        z,
+      );
+      box(0.2, 0.035, 0.2, materials.metal, x, floorY + 0.0175, z);
+    }
+  const diamondMat = new THREE.MeshStandardMaterial({
+    color: 0xe4d1ad,
+    roughness: 0.35,
+  });
+  for (let i = 1; i < 8; i++)
+    for (const side of [-1, 1]) {
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0055, 10, 8),
+        diamondMat,
+      );
+      marker.scale.y = 0.25;
+      marker.position.set(
+        -l / 2 + (l * i) / 8,
+        h + 0.001,
+        side * (w / 2 + r * 0.64),
+      );
+      world.add(marker);
+    }
+  for (let i = 1; i < 4; i++)
+    for (const side of [-1, 1]) {
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0055, 10, 8),
+        diamondMat,
+      );
+      marker.scale.y = 0.25;
+      marker.position.set(
+        side * (l / 2 + r * 0.64),
+        h + 0.001,
+        -w / 2 + (w * i) / 4,
+      );
+      world.add(marker);
+    }
 }
-
-function setControlsOpen(open) {
-  controlsDrawer.dataset.open = open ? "true" : "false";
-  controlsToggle.textContent = open ? "Close" : "Controls";
-}
-
-function createBall({ name, color, stripeColor, stripeHighlight, stripeTilt, position, isCueBall = false }) {
-  const group = new THREE.Group();
-  const map = makeBallTexture(color, stripeColor, stripeHighlight, stripeTilt);
+buildRoom();
+buildTable();
+const balls = [],
+  ballLookup = new Map();
+function createBall(id, color, x, z, dots) {
+  const radius = profile.ball.radius;
   const body = new THREE.Mesh(
-    new THREE.SphereGeometry(ballRadius, 48, 48),
-    new THREE.MeshStandardMaterial({
-      color,
-      map,
-      emissive: new THREE.Color(color).multiplyScalar(0.06),
-      emissiveIntensity: 1,
-      roughness: 0.14,
-      metalness: 0.02
-    })
+    new THREE.SphereGeometry(radius, 48, 32),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.18, metalness: 0.03 }),
   );
   body.castShadow = true;
   body.receiveShadow = true;
-  group.add(body);
-
-  const marker = new THREE.Mesh(
-    new THREE.CircleGeometry(ballRadius * 0.12, 24),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
-  );
-  marker.position.set(ballRadius * 0.72, ballRadius * 0.12, 0);
-  marker.lookAt(marker.position.clone().add(new THREE.Vector3(1, 0, 0)));
-  body.add(marker);
-
-  group.position.copy(position);
-  scene.add(group);
-
+  if (dots)
+    for (const axis of [
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(-1, 0, 0),
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, -1, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 0, -1),
+    ]) {
+      const dot = new THREE.Mesh(
+        new THREE.CircleGeometry(radius * 0.1, 16),
+        new THREE.MeshStandardMaterial({ color: 0xb83a2c, roughness: 0.2 }),
+      );
+      dot.position.copy(axis.clone().multiplyScalar(radius + 0.0001));
+      dot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+      body.add(dot);
+    }
+  const mesh = new THREE.Group();
+  mesh.add(body);
+  scene.add(mesh);
   const ball = {
-    id: name,
-    ballId: name,
-    name,
-    mesh: group,
+    id,
     body,
-    marker,
-    radius: ballRadius,
-    mass: ballMass,
-    homePosition: position.clone(),
-    position: position.clone(),
+    mesh,
+    radius,
+    mass: profile.ball.mass,
+    position: new THREE.Vector3(x, radius, z),
+    home: new THREE.Vector3(x, radius, z),
     velocity: new THREE.Vector3(),
     angularVelocity: new THREE.Vector3(),
-    isCueBall,
-    isPocketed: false,
-    visible: true,
-    syncTransform() {
-      this.mesh.position.copy(this.position);
-      this.mesh.visible = !this.isPocketed && this.visible;
-    }
   };
-
-  ball.syncTransform();
-  ballLookup.set(ball.id, ball);
-  return ball;
+  mesh.position.copy(ball.position);
+  balls.push(ball);
+  ballLookup.set(id, ball);
 }
-
-function resetBalls() {
-  cancelActiveShot();
-  trajectoryPlayer.stop();
-  state.shotInFlight = false;
-  state.cueStrikeActive = false;
-  state.cueStrikeProgress = 1;
-  state.cueStrikeHit = false;
-  state.cameraFrozen = false;
-  state.pendingTrajectory = null;
-  state.pendingShotToken = 0;
-  state.cuePull = 0.21;
-  state.spin.set(0, 0);
-  state.viewMode = "cue";
-  state.yaw = 1.05;
-  state.pitch = 0.02;
-  state.eyeYaw = 1.05;
-  state.eyePitch = 0.35;
-  state.eyeDistance = 3.6;
-  state.cueCameraDistance = cueCameraBackDistance;
-  syncViewToggle();
-  syncModeControls();
-  syncSpinThumb();
-  for (const ball of balls) {
-    ball.position.copy(ball.homePosition);
-    ball.velocity.set(0, 0, 0);
-    ball.angularVelocity.set(0, 0, 0);
-    ball.isPocketed = false;
-    ball.visible = true;
-    ball.mesh.visible = true;
-    ball.syncTransform();
-    ball.body.rotation.set(0, 0, 0);
-  }
-  statusText.textContent = "Ready to shoot.";
-}
-
-function syncViewToggle() {
-  viewToggle.textContent = state.viewMode === "cue" ? "CUE" : "EYE";
-}
-
-function syncModeControls() {
-  const eyeMode = state.viewMode === "eye";
-  const shotEnabled = state.viewMode === "cue" && !isShotBusy();
-
-  shootButton.disabled = !shotEnabled;
-  shootButton.classList.toggle("is-disabled", !shotEnabled);
-  shootButton.setAttribute("aria-disabled", String(!shotEnabled));
-
-  zoomOutButton.disabled = !eyeMode;
-  zoomOutButton.classList.toggle("is-disabled", !eyeMode);
-  zoomOutButton.setAttribute("aria-disabled", String(!eyeMode));
-
-  zoomInButton.disabled = !eyeMode;
-  zoomInButton.classList.toggle("is-disabled", !eyeMode);
-  zoomInButton.setAttribute("aria-disabled", String(!eyeMode));
-}
-
-function adjustEyeDistance(delta) {
-  if (state.viewMode !== "eye") {
-    return;
-  }
-
-  state.eyeDistance = THREE.MathUtils.clamp(state.eyeDistance + delta, eyeDistanceMin, eyeDistanceMax);
-}
-
-function adjustCueDistance(delta) {
-  if (state.viewMode !== "cue") {
-    return;
-  }
-
-  state.cueCameraDistance = THREE.MathUtils.clamp(state.cueCameraDistance + delta, cueDistanceMin, cueDistanceMax);
-}
-
-function handleCanvasWheel(event) {
-  if (state.viewMode !== "eye") {
-    return;
-  }
-
-  event.preventDefault();
-  const direction = Math.sign(event.deltaY);
-  if (direction === 0) {
-    return;
-  }
-
-  adjustEyeDistance(direction > 0 ? eyeDistanceStep : -eyeDistanceStep);
-}
-
-function setupAimPad() {
-  aimPad.addEventListener("pointerdown", (event) => {
-    state.aimPadPointerId = event.pointerId;
-    aimPad.setPointerCapture(event.pointerId);
-    updateAimFromPointer(event);
-  });
-
-  aimPad.addEventListener("pointermove", (event) => {
-    if (state.aimPadPointerId !== event.pointerId) {
-      return;
-    }
-    updateAimFromPointer(event);
-  });
-
-  const release = (event) => {
-    if (state.aimPadPointerId !== event.pointerId) {
-      return;
-    }
-    state.aimPadPointerId = null;
-    aimThumb.style.left = "50%";
-    aimThumb.style.top = "50%";
-  };
-
-  aimPad.addEventListener("pointerup", release);
-  aimPad.addEventListener("pointercancel", release);
-}
-
-function updateAimFromPointer(event) {
-  const rect = aimPad.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  const y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-  state.yaw -= x * 0.03;
-  state.pitch = THREE.MathUtils.clamp(state.pitch - y * 0.012, -1.15, 0.55);
-  state.cueLift = THREE.MathUtils.clamp((state.pitch + 0.05) * 0.45, 0.015, 0.26);
-  aimThumb.style.left = `${THREE.MathUtils.clamp((x * 0.35 + 0.5) * 100, 15, 85)}%`;
-  aimThumb.style.top = `${THREE.MathUtils.clamp((y * 0.35 + 0.5) * 100, 15, 85)}%`;
-}
-
-function setupSpinPad() {
-  spinPad.addEventListener("pointerdown", (event) => {
-    state.spinPadPointerId = event.pointerId;
-    spinPad.setPointerCapture(event.pointerId);
-    updateSpinFromPointer(event);
-  });
-
-  spinPad.addEventListener("pointermove", (event) => {
-    if (state.spinPadPointerId !== event.pointerId) {
-      return;
-    }
-    updateSpinFromPointer(event);
-  });
-
-  const release = (event) => {
-    if (state.spinPadPointerId !== event.pointerId) {
-      return;
-    }
-    state.spinPadPointerId = null;
-  };
-
-  spinPad.addEventListener("pointerup", release);
-  spinPad.addEventListener("pointercancel", release);
-}
-
-function updateSpinFromPointer(event) {
-  const rect = spinPad.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  const dx = (event.clientX - cx) / (rect.width * 0.36);
-  const dy = (event.clientY - cy) / (rect.height * 0.36);
-  tmpVec2.set(dx, dy);
-  if (tmpVec2.length() > 1) {
-    tmpVec2.normalize();
-  }
-
-  state.spin.set(
-    THREE.MathUtils.clamp(tmpVec2.x, -1, 1),
-    THREE.MathUtils.clamp(-tmpVec2.y, -1, 1)
+createBall("white", 0xfff4dc, -0.72, -0.18, true);
+createBall("yellow", 0xe7b72d, 0.82, -0.28, true);
+createBall("red", 0xb32227, 0.32, 0.12, false);
+const cueBall = ballLookup.get("white");
+const cue = new THREE.Group();
+scene.add(cue);
+function cueSegment(length, tipRadius, buttRadius, color, front) {
+  const mesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(tipRadius, buttRadius, length, 24),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.33 }),
   );
-  syncSpinThumb();
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.z = -(front + length / 2);
+  mesh.castShadow = true;
+  cue.add(mesh);
 }
-
-function syncSpinThumb() {
-  spinThumb.style.left = `${50 + state.spin.x * 28}%`;
-  spinThumb.style.top = `${50 - state.spin.y * 28}%`;
-  spinXValue.textContent = state.spin.x.toFixed(2);
-  spinYValue.textContent = state.spin.y.toFixed(2);
+const shaft = profile.cue.shaftRadius,
+  butt = profile.cue.buttRadius;
+cueSegment(0.004, shaft, shaft, 0x537d8e, 0);
+cueSegment(0.018, shaft, shaft, 0xeae3cd, 0.004);
+cueSegment(0.9, shaft, butt * 0.73, 0xd6b985, 0.022);
+cueSegment(profile.cue.length - 0.922, butt * 0.73, butt, 0x3c2622, 0.922);
+const client = new PooltoolPhysicsClient();
+const player = new TrajectoryPlayer(ballLookup, { onComplete: finishShot });
+const initialYaw = Math.atan2(
+  0.32 - cueBall.position.x,
+  0.12 - cueBall.position.z,
+);
+const state = {
+  phase: "aim",
+  ready: false,
+  yaw: initialYaw,
+  viewYaw: initialYaw,
+  standing: false,
+  spaceView: false,
+  tip: { x: 0, y: 0 },
+  pull: 0.42,
+  shot: null,
+  stroke: 0,
+  hit: false,
+  token: 0,
+  error: false,
+};
+let controller = null,
+  history = [],
+  lastTime = performance.now(),
+  cameraInitialized = false;
+const cameraTarget = new THREE.Vector3(),
+  lookTarget = new THREE.Vector3();
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const forward = () => ({ x: Math.sin(state.yaw), z: Math.cos(state.yaw) });
+const busy = () => ["calculating", "stroke", "playing"].includes(state.phase);
+function message(text, kind = "info") {
+  status.textContent = text;
+  status.dataset.kind = kind;
+  state.error = kind === "error";
 }
-
-function shootCueBall() {
-  if (state.viewMode !== "cue" || isShotBusy()) {
-    return;
-  }
-
-  state.cameraFrozen = true;
-  state.cameraFreezeOrigin.copy((ballLookup.get("white") ?? balls[0]).position);
-  state.cueStrikeActive = true;
-  state.cueStrikeProgress = 0;
-  state.cueStrikeHit = false;
-  state.shotInFlight = true;
-  state.pendingTrajectory = null;
-  state.pendingShotToken = ++activeShotToken;
-  statusText.textContent = "Sending shot to pooltool...";
+function syncControls() {
+  const locked = busy();
+  shoot.disabled =
+    !state.ready ||
+    locked ||
+    state.standing ||
+    state.spaceView ||
+    geometry().blocked;
+  spinPad.disabled = locked;
+  $("centerTip").disabled = locked;
+  $("undoButton").disabled = locked || !history.length;
+  $("viewButton").disabled =
+    state.phase === "calculating" || state.phase === "stroke";
+  const standing = state.standing || state.spaceView;
+  $("viewButton").setAttribute("aria-pressed", String(standing));
+  $("viewButton").textContent = standing ? "조준 자세" : "배치 보기";
+  $("shootLabel").textContent =
+    state.phase === "calculating"
+      ? "계산 중…"
+      : state.phase === "playing" || state.phase === "stroke"
+        ? "타격 중"
+        : !state.ready
+          ? "연결 대기"
+          : standing
+            ? "조준 자세로"
+            : state.phase === "pull"
+              ? "놓으면 타격"
+              : "당겨서 치기";
+  $("powerLabel").textContent =
+    state.phase === "pull"
+      ? `${Math.round(state.pull * 100)}% · 오른쪽으로 밀면 취소`
+      : "← 당겨서 힘 조절";
+  $("powerFill").style.width =
+    `${state.phase === "pull" ? state.pull * 100 : 0}%`;
 }
-
-function handleShootInput(event) {
-  if (event) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  shootCueBall();
+function geometry() {
+  return resolveShotGeometry(cueBall, forward(), state.tip, profile, balls);
 }
-
-function isShotBusy() {
-  return state.shotInFlight || state.cueStrikeActive || trajectoryPlayer.isPlaying || Boolean(state.pendingTrajectory);
+function syncTip() {
+  $("spinThumb").style.left = `${50 + state.tip.x * 50}%`;
+  $("spinThumb").style.top = `${50 - state.tip.y * 50}%`;
+  const words = [];
+  if (Math.abs(state.tip.y) > 0.08)
+    words.push(state.tip.y > 0 ? "상단" : "하단");
+  if (Math.abs(state.tip.x) > 0.08)
+    words.push(state.tip.x > 0 ? "오른쪽" : "왼쪽");
+  $("tipLabel").textContent = words.length
+    ? words.join(" ") + " 당점"
+    : "중앙 당점";
+  spinPad.setAttribute(
+    "aria-label",
+    `당점 선택: ${$("tipLabel").textContent}. 방향키로 이동, Home으로 중앙`,
+  );
+  if (state.ready && !busy() && !state.error) showAimStatus();
+  syncControls();
 }
-
-function cancelActiveShot() {
-  if (activeShotController) {
-    activeShotController.abort();
-    activeShotController = null;
-  }
-
-  activeShotRequest = null;
+function showAimStatus() {
+  message(
+    geometry().blocked
+      ? "큐가 쿠션이나 공에 걸립니다. 방향 또는 당점을 바꿔 주세요."
+      : "흰 공을 조준하세요.",
+  );
 }
-
-function buildCurrentShotRequest() {
-  const whiteBall = ballLookup.get("white") ?? balls[0];
-  const requestBalls = balls.map((ball) => ({
-    ballId: ball.id,
-    position: {
-      x: ball.position.x,
-      y: ball.position.y,
-      z: ball.position.z
-    },
-    velocity: {
-      x: 0,
-      y: 0,
-      z: 0
-    },
-    angularVelocity: {
-      x: 0,
-      y: 0,
-      z: 0
-    },
-    radius: ball.radius,
-    mass: ball.mass,
-    isCueBall: ball.isCueBall
-  }));
-
-  return buildShotRequest({
-    cueBallId: whiteBall?.id ?? "white",
-    cueDirection: state.aimDirection,
-    power: THREE.MathUtils.clamp(state.power, 0.25, 6),
-    tipOffset: state.spin,
-    elevation: getCueElevationDegrees(),
-    balls: requestBalls,
-    table: {
-      tableType: "billiard",
-      length: table.playWidth,
-      width: table.playHeight,
-      height: 0.708,
-      pocketRadius: 0
-    },
-    sampleDeltaTime: 0.01,
-    maxSimulationTime: 12,
-    gameType: "four-ball",
-    pocketless: true
-  });
-}
-
-function getCueElevationDegrees() {
-  const elevationRadians = state.cueLift * 0.9;
-  return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(elevationRadians), 0, 18);
-}
-
-async function strikeCueBall() {
-  if (state.viewMode !== "cue" || !state.shotInFlight) {
-    return;
-  }
-
-  const shotToken = state.pendingShotToken;
-  const request = buildCurrentShotRequest();
-  activeShotRequest = request;
-  const controller = new AbortController();
-  activeShotController = controller;
-
+async function connect() {
+  state.ready = false;
+  $("retryButton").hidden = true;
+  message("물리 엔진을 준비하고 있습니다…");
+  syncControls();
   try {
-    const response = await pooltoolClient.simulateShot(request, { signal: controller.signal });
-    if (state.pendingShotToken !== shotToken) {
-      return;
-    }
-
-    state.pendingTrajectory = response;
-    tryStartTrajectoryPlayback();
+    const health = await client.health();
+    if (health.profileId !== profile.id)
+      throw new Error("게임과 물리 서버의 버전이 다릅니다. 새로고침해 주세요.");
+    state.ready = true;
+    showAimStatus();
   } catch (error) {
-    if (controller.signal.aborted) {
-      return;
-    }
-
-    console.error("pooltool shot failed:", error);
-    statusText.textContent = error instanceof Error ? error.message : "Pooltool simulation failed.";
-    state.shotInFlight = false;
-    state.cueStrikeActive = false;
-    state.cueStrikeHit = false;
-    state.cameraFrozen = false;
-    state.pendingTrajectory = null;
-    syncModeControls();
-  } finally {
-    if (activeShotController === controller) {
-      activeShotController = null;
-    }
+    message(error.message, "error");
+    $("retryButton").hidden = false;
   }
+  syncControls();
 }
-
-function tryStartTrajectoryPlayback() {
-  if (!state.pendingTrajectory || !state.cueStrikeHit || trajectoryPlayer.isPlaying) {
-    return;
-  }
-
-  const trajectory = state.pendingTrajectory;
-  state.pendingTrajectory = null;
-  statusText.textContent = "Replaying pooltool trajectory...";
-  trajectoryPlayer.play(trajectory, {
-    onComplete: () => handleTrajectoryComplete(trajectory)
-  });
+function snapshot() {
+  return balls.map((ball) => ({
+    id: ball.id,
+    position: ball.position.toArray(),
+    rotation: ball.body.quaternion.toArray(),
+  }));
 }
-
-function handleTrajectoryComplete(trajectory) {
-  applyFinalBalls(trajectory?.finalBalls ?? []);
-  state.shotInFlight = false;
-  state.cueStrikeActive = false;
-  state.cueStrikeHit = false;
-  state.cameraFrozen = false;
-  state.pendingTrajectory = null;
-  state.pendingShotToken = 0;
-  activeShotRequest = null;
-  statusText.textContent = "Ready to shoot.";
-  syncModeControls();
-}
-
-function applyFinalBalls(finalBalls) {
-  const finalMap = new Map((finalBalls ?? []).map((ball) => [ball.id, ball]));
-  for (const ball of balls) {
-    const finalBall = finalMap.get(ball.id);
-    if (finalBall) {
-      ball.position.set(finalBall.x, ball.radius, finalBall.z);
-      ball.mesh.position.copy(ball.position);
-      ball.mesh.visible = true;
-    }
-
+function restore(data) {
+  for (const saved of data) {
+    const ball = ballLookup.get(saved.id);
+    ball.position.fromArray(saved.position);
+    ball.mesh.position.copy(ball.position);
+    ball.body.quaternion.fromArray(saved.rotation);
     ball.velocity.set(0, 0, 0);
     ball.angularVelocity.set(0, 0, 0);
-    ball.syncTransform();
   }
 }
-
-function setupCanvasGestures() {
-  const activePointers = new Map();
-  let primaryPointerId = null;
-  let pinchStartDistance = 0;
-  let pinchStartEyeDistance = state.eyeDistance;
-  let pinchStartCueDistance = state.cueCameraDistance;
-
-  const getPinchDistance = () => {
-    const pointers = [...activePointers.values()];
-    if (pointers.length < 2) {
-      return 0;
-    }
-
-    return Math.hypot(
-      pointers[0].x - pointers[1].x,
-      pointers[0].y - pointers[1].y
-    );
+function reset() {
+  state.token++;
+  controller?.abort();
+  controller = null;
+  player.stop();
+  state.phase = "aim";
+  state.shot = null;
+  state.standing = false;
+  state.spaceView = false;
+  state.tip = { x: 0, y: 0 };
+  state.yaw = initialYaw;
+  state.viewYaw = initialYaw;
+  history = [];
+  for (const ball of balls) {
+    ball.position.copy(ball.home);
+    ball.mesh.position.copy(ball.position);
+    ball.body.quaternion.identity();
+    ball.velocity.set(0, 0, 0);
+    ball.angularVelocity.set(0, 0, 0);
+  }
+  if (state.ready) showAimStatus();
+  syncTip();
+}
+async function strike(pull = 0.42) {
+  if (!state.ready || busy() || state.standing || state.spaceView) return;
+  const shotGeometry = geometry();
+  if (shotGeometry.blocked) {
+    showAimStatus();
+    return;
+  }
+  const direction = forward(),
+    token = ++state.token,
+    before = snapshot();
+  state.pull = clamp(pull, 0.02, 1);
+  state.phase = "calculating";
+  state.shot = {
+    geometry: shotGeometry,
+    direction,
+    origin: cueBall.position.clone(),
+    pull: 0.035 + state.pull * 0.28,
+    request: null,
+    trajectory: null,
   };
-
-  canvas.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "mouse" && event.button !== 0) {
-      return;
-    }
-
-    activePointers.set(event.pointerId, {
-      x: event.clientX,
-      y: event.clientY,
-      startX: event.clientX,
-      startY: event.clientY
+  const request = buildShotRequest({
+    cueDirection: direction,
+    power: speedFromPull(state.pull, profile),
+    tipOffset: state.tip,
+    elevation: shotGeometry.elevation,
+    balls,
+    table: profile.table,
+    profileId: profile.id,
+  });
+  state.shot.request = request;
+  controller = new AbortController();
+  message("타구를 준비하고 있습니다…");
+  syncControls();
+  try {
+    const trajectory = await client.simulateShot(request, {
+      signal: controller.signal,
     });
-
-    if (primaryPointerId === null) {
-      primaryPointerId = event.pointerId;
-      state.canvasGestureStartX = event.clientX;
-      state.canvasGestureStartY = event.clientY;
-      state.canvasGestureStartTime = performance.now();
-      state.canvasGestureStartYaw = state.yaw;
-      state.canvasGestureStartPitch = state.pitch;
-      state.canvasGestureStartEyeYaw = state.eyeYaw;
-      state.canvasGestureStartEyePitch = state.eyePitch;
-      state.canvasGestureMoved = false;
+    if (token !== state.token) return;
+    // Prepare all playback data before the cue touches the ball.
+    player.prepare(trajectory);
+    state.shot.trajectory = trajectory;
+    history.push(before);
+    state.stroke = 0;
+    state.hit = false;
+    state.phase = "stroke";
+    state.shot.duration = clamp(
+      0.28 / Math.sqrt(request.cue.speed),
+      0.12,
+      0.35,
+    );
+    message("");
+  } catch (error) {
+    if (token !== state.token) return;
+    state.phase = "aim";
+    state.shot = null;
+    message(error.message, "error");
+  } finally {
+    if (token === state.token) {
+      controller = null;
+      syncControls();
     }
-
-    if (activePointers.size === 2) {
-      pinchStartDistance = getPinchDistance();
-      pinchStartEyeDistance = state.eyeDistance;
-      pinchStartCueDistance = state.cueCameraDistance;
-    }
-
-    canvas.setPointerCapture(event.pointerId);
-  });
-
-  canvas.addEventListener("pointermove", (event) => {
-    const pointer = activePointers.get(event.pointerId);
-    if (!pointer) {
-      return;
-    }
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
-
-    if (activePointers.size >= 2) {
-      const pinchDistance = getPinchDistance();
-      if (pinchStartDistance <= 0 || pinchDistance <= 0) {
-        return;
-      }
-
-      const zoomRatio = pinchStartDistance / pinchDistance;
-      if (state.viewMode === "cue") {
-        state.cueCameraDistance = THREE.MathUtils.clamp(
-          pinchStartCueDistance * zoomRatio,
-          cueDistanceMin,
-          cueDistanceMax
-        );
-      } else {
-        state.eyeDistance = THREE.MathUtils.clamp(
-          pinchStartEyeDistance * zoomRatio,
-          eyeDistanceMin,
-          eyeDistanceMax
-        );
-      }
-
-      state.canvasGestureMoved = true;
-      return;
-    }
-
-    if (event.pointerId !== primaryPointerId) {
-      return;
-    }
-
-    const dx = event.clientX - state.canvasGestureStartX;
-    const dy = event.clientY - state.canvasGestureStartY;
-    if (!state.canvasGestureMoved && Math.hypot(dx, dy) > 6) {
-      state.canvasGestureMoved = true;
-    }
-
-    if (state.viewMode === "cue") {
-      state.yaw = state.canvasGestureStartYaw - dx * 0.0052;
-      state.pitch = THREE.MathUtils.clamp(state.canvasGestureStartPitch + dy * 0.0036, -1.15, 0.65);
-      state.cueLift = THREE.MathUtils.clamp((state.pitch + 0.05) * 0.45, 0.015, 0.26);
-      return;
-    }
-
-    state.eyeYaw = state.canvasGestureStartEyeYaw - dx * 0.0052;
-    state.eyePitch = THREE.MathUtils.clamp(state.canvasGestureStartEyePitch + dy * 0.0036, -0.1, 1.05);
-  });
-
-  const finishGesture = (event) => {
-    if (!activePointers.has(event.pointerId)) {
-      return;
-    }
-    const wasPrimary = event.pointerId === primaryPointerId;
-    activePointers.delete(event.pointerId);
-    if (wasPrimary) {
-      primaryPointerId = null;
-      state.canvasGestureMoved = false;
-    }
-
-    if (activePointers.size < 2) {
-      pinchStartDistance = 0;
-      pinchStartEyeDistance = state.eyeDistance;
-      pinchStartCueDistance = state.cueCameraDistance;
-    }
-
-    if (canvas.hasPointerCapture(event.pointerId)) {
-      canvas.releasePointerCapture(event.pointerId);
-    }
+  }
+}
+function finishShot() {
+  state.phase = "aim";
+  state.shot = null;
+  state.hit = false;
+  state.standing = false;
+  state.spaceView = false;
+  for (const ball of balls) {
+    ball.velocity.set(0, 0, 0);
+    ball.angularVelocity.set(0, 0, 0);
+  }
+  showAimStatus();
+  syncControls();
+}
+function cancelPull() {
+  if (state.phase === "pull") {
+    state.phase = "aim";
+    syncControls();
+  }
+}
+$("resetButton").addEventListener("click", reset);
+$("undoButton").addEventListener("click", () => {
+  if (!busy() && history.length) {
+    restore(history.pop());
+    showAimStatus();
+    syncControls();
+  }
+});
+$("retryButton").addEventListener("click", connect);
+$("centerTip").addEventListener("click", () => {
+  state.tip = { x: 0, y: 0 };
+  syncTip();
+});
+$("viewButton").addEventListener("click", () => {
+  cancelPull();
+  state.standing = !state.standing;
+  state.viewYaw = state.yaw;
+  syncControls();
+});
+function help(open) {
+  $("help").hidden = !open;
+  $("helpButton").setAttribute("aria-expanded", String(open));
+}
+$("helpButton").addEventListener("click", () => help($("help").hidden));
+$("closeHelp").addEventListener("click", () => help(false));
+let aimPointer = null;
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || busy() || state.phase === "pull") return;
+  aimPointer = {
+    id: event.pointerId,
+    x: event.clientX,
+    yaw: state.standing || state.spaceView ? state.viewYaw : state.yaw,
   };
-
-  canvas.addEventListener("pointerup", finishGesture);
-  canvas.addEventListener("pointercancel", finishGesture);
-}
-
-function updateCueAndCamera(dt) {
-  const cueBall = ballLookup.get("white") ?? balls[0];
-  const up = new THREE.Vector3(0, 1, 0);
-  const cameraOrigin = state.cameraFrozen ? state.cameraFreezeOrigin : cueBall.position;
-  const cueTipOffset = getCueTipOffset();
-
-  let cameraEye;
-  let cameraFocus;
-  let shotForward;
-  let cueVisible = true;
-  let cueTipPoint = cueBall.position.clone();
-  let contactPoint = cueBall.position.clone();
-
-  if (state.viewMode === "cue") {
-    const baseForward = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw)).normalize();
-    const baseRight = new THREE.Vector3(baseForward.z, 0, -baseForward.x).normalize();
-
-    const contactOffset = baseRight.clone().multiplyScalar(cueTipOffset.x * ballRadius)
-      .add(up.clone().multiplyScalar(cueTipOffset.y * ballRadius));
-
-    contactPoint = cueBall.position.clone()
-      .add(baseForward.clone().multiplyScalar(-ballRadius - cueHeadGap))
-      .add(contactOffset);
-
-    cueTipPoint = contactPoint.clone();
-    if (state.cueStrikeActive) {
-      state.cueStrikeProgress = Math.min(state.cueStrikeProgress + dt / cueStrikeDuration, 1);
-      const eased = 1 - Math.pow(1 - state.cueStrikeProgress, 3);
-      const pullback = THREE.MathUtils.lerp(cuePullbackDistance, 0, eased);
-      cueTipPoint = contactPoint.clone().add(baseForward.clone().multiplyScalar(-pullback));
-
-      if (!state.cueStrikeHit && state.cueStrikeProgress >= cueStrikeHitTime) {
-        state.cueStrikeHit = true;
-        statusText.textContent = "Waiting for pooltool...";
-        void strikeCueBall();
-        tryStartTrajectoryPlayback();
-      }
-
-      if (state.cueStrikeProgress >= 1) {
-        state.cueStrikeActive = false;
-      }
-    }
-
-    const cueCameraLift = THREE.MathUtils.clamp(cueCameraHeight + state.pitch * 0.82, 0.045, 0.72);
-    cameraEye = cameraOrigin.clone()
-      .add(baseForward.clone().multiplyScalar(-state.cueCameraDistance))
-      .add(up.clone().multiplyScalar(cueCameraLift))
-      .add(baseRight.clone().multiplyScalar(cueCameraSideOffset));
-    cameraFocus = cueBall.position.clone()
-      .add(up.clone().multiplyScalar(0.03))
-      .add(baseForward.clone().multiplyScalar(cueCameraLookAhead));
-    shotForward = baseForward.clone();
-
-    cueVisible = !state.cueStrikeActive && !areBallsMoving();
-    cueMarker.visible = cueVisible;
-    cueMarker.position.copy(contactPoint);
-    cueMarker.lookAt(cueBall.position);
-
-    const cueToCamera = cameraEye.clone().sub(cueTipPoint).normalize();
-    cueGroup.scale.set(cueStickStretch, 1, 1);
-    cueGroup.position.copy(cueTipPoint.clone().add(cueToCamera.multiplyScalar(1.15)));
-    cueGroup.rotation.set(0, Math.atan2(shotForward.x, shotForward.z) + Math.PI / 2, state.cueLift * 0.9);
-    cueGroup.visible = !state.cueStrikeActive && !areBallsMoving();
-  } else {
-    const orbitX = Math.sin(state.eyeYaw) * Math.cos(state.eyePitch);
-    const orbitY = Math.sin(state.eyePitch);
-    const orbitZ = Math.cos(state.eyeYaw) * Math.cos(state.eyePitch);
-    const orbitDir = new THREE.Vector3(orbitX, orbitY, orbitZ).normalize();
-    cameraEye = cueBall.position.clone().add(orbitDir.multiplyScalar(state.eyeDistance));
-    cameraFocus = cueBall.position.clone();
-    shotForward = cameraFocus.clone().sub(cameraEye);
-    shotForward.y = 0;
-    if (shotForward.lengthSq() < 1e-6) {
-      shotForward.set(0, 0, 1);
-    } else {
-      shotForward.normalize();
-    }
-    cueVisible = false;
-    cueMarker.visible = false;
-    cueGroup.visible = false;
-  }
-
-  state.aimDirection.copy(shotForward);
-  cameraRig.position.copy(cameraEye);
-  camera.lookAt(cameraFocus);
-  syncModeControls();
-
-  if (!areBallsMoving() && !state.cueStrikeActive && !state.pendingTrajectory && !trajectoryPlayer.isPlaying) {
-    if (!state.shotInFlight) {
-      statusText.textContent = "Ready to shoot.";
-    }
-  }
-}
-
-function getCueTipOffset() {
-  return new THREE.Vector2(
-    THREE.MathUtils.clamp(state.spin.x, -1, 1) * cueTipOffsetLimit,
-    THREE.MathUtils.clamp(state.spin.y, -1, 1) * cueTipOffsetLimit
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (aimPointer?.id !== event.pointerId) return;
+  const yaw = aimPointer.yaw - (event.clientX - aimPointer.x) * 0.0035;
+  if (state.standing || state.spaceView) state.viewYaw = yaw;
+  else state.yaw = yaw;
+  if (state.ready && !state.error) showAimStatus();
+  syncControls();
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  canvas.addEventListener(type, (event) => {
+    if (aimPointer?.id === event.pointerId) aimPointer = null;
+  });
+let tipPointer = null;
+function tipFromEvent(event) {
+  const rect = spinPad.getBoundingClientRect();
+  state.tip = constrainTip(
+    (event.clientX - rect.left - rect.width / 2) / (rect.width / 2),
+    -(event.clientY - rect.top - rect.height / 2) / (rect.height / 2),
+    profile.cue.maxTipOffset,
   );
+  syncTip();
 }
-
-function updatePhysics(dt) {
-  trajectoryPlayer.update(dt);
-  if (state.cueStrikeHit) {
-    tryStartTrajectoryPlayback();
+spinPad.addEventListener("pointerdown", (event) => {
+  if (busy()) return;
+  tipPointer = event.pointerId;
+  spinPad.setPointerCapture(event.pointerId);
+  tipFromEvent(event);
+});
+spinPad.addEventListener("pointermove", (event) => {
+  if (tipPointer === event.pointerId) tipFromEvent(event);
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  spinPad.addEventListener(type, () => (tipPointer = null));
+spinPad.addEventListener("keydown", (event) => {
+  if (busy()) return;
+  const deltas = {
+    ArrowLeft: [-0.025, 0],
+    ArrowRight: [0.025, 0],
+    ArrowUp: [0, 0.025],
+    ArrowDown: [0, -0.025],
+  };
+  if (event.key === "Home") {
+    event.preventDefault();
+    state.tip = { x: 0, y: 0 };
+    syncTip();
   }
+  if (deltas[event.key]) {
+    event.preventDefault();
+    const [x, y] = deltas[event.key];
+    state.tip = constrainTip(
+      state.tip.x + x,
+      state.tip.y + y,
+      profile.cue.maxTipOffset,
+    );
+    syncTip();
+  }
+});
+let pullPointer = null;
+shoot.addEventListener("pointerdown", (event) => {
+  if (shoot.disabled || event.button !== 0) return;
+  pullPointer = { id: event.pointerId, x: event.clientX, cancel: false };
+  state.phase = "pull";
+  state.pull = 0.42;
+  shoot.setPointerCapture(event.pointerId);
+  syncControls();
+});
+shoot.addEventListener("pointermove", (event) => {
+  if (pullPointer?.id !== event.pointerId) return;
+  const delta = pullPointer.x - event.clientX;
+  pullPointer.cancel = delta < -45;
+  state.pull = delta > 8 ? clamp(delta / 150, 0.02, 1) : 0.42;
+  syncControls();
+  if (pullPointer.cancel) $("shootLabel").textContent = "놓으면 취소";
+});
+shoot.addEventListener("pointerup", (event) => {
+  if (pullPointer?.id !== event.pointerId) return;
+  const cancel = pullPointer.cancel,
+    pull = state.pull;
+  pullPointer = null;
+  state.phase = "aim";
+  if (cancel) syncControls();
+  else void strike(pull);
+});
+for (const type of ["pointercancel", "lostpointercapture"])
+  shoot.addEventListener(type, () => {
+    pullPointer = null;
+    cancelPull();
+  });
+shoot.addEventListener("click", (event) => {
+  if (event.detail === 0) void strike(0.42);
+});
+window.addEventListener("keydown", (event) => {
+  if (event.target === spinPad) return;
+  if (event.key === "Escape") {
+    pullPointer = null;
+    cancelPull();
+    help(false);
+    return;
+  }
+  if (event.code === "Space" && !busy()) {
+    event.preventDefault();
+    if (!event.repeat) {
+      cancelPull();
+      state.spaceView = true;
+      state.viewYaw = state.yaw;
+      syncControls();
+    }
+    return;
+  }
+  if (
+    event.key === "Enter" &&
+    (event.target === canvas || event.target === document.body)
+  ) {
+    event.preventDefault();
+    void strike(0.42);
+    return;
+  }
+  if (
+    (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+    !busy() &&
+    state.phase !== "pull"
+  ) {
+    event.preventDefault();
+    state.yaw +=
+      (event.key === "ArrowLeft" ? 1 : -1) *
+      (event.shiftKey ? 0.00025 : 0.0015);
+    if (state.ready && !state.error) showAimStatus();
+    syncControls();
+  }
+});
+window.addEventListener("keyup", (event) => {
+  if (event.code === "Space") {
+    state.spaceView = false;
+    syncControls();
+  }
+});
+window.addEventListener("blur", () => {
+  aimPointer = null;
+  pullPointer = null;
+  cancelPull();
+  state.spaceView = false;
+  syncControls();
+});
+document.addEventListener("visibilitychange", () => {
+  lastTime = performance.now();
+});
+function updateCue(dt) {
+  let geom = geometry(),
+    direction = forward(),
+    pull = 0.025 + (state.phase === "pull" ? state.pull * 0.28 : 0);
+  if (state.shot) {
+    geom = state.shot.geometry;
+    direction = state.shot.direction;
+    pull = state.shot.pull;
+  }
+  if (state.phase === "stroke") {
+    const shot = state.shot;
+    state.stroke = Math.min(1, state.stroke + dt / shot.duration);
+    const travel = state.stroke ** 2 * (shot.pull + 0.075);
+    pull = shot.pull - travel;
+    if (!state.hit && pull <= 0) {
+      state.hit = true;
+      // play() applies the first frame at cue contact, never during server wait.
+      player.start();
+    }
+    if (state.stroke >= 1) state.phase = "playing";
+  }
+  const theta = (geom.elevation * Math.PI) / 180;
+  const axis = new THREE.Vector3(
+    direction.x * Math.cos(theta),
+    -Math.sin(theta),
+    direction.z * Math.cos(theta),
+  );
+  cue.position
+    .set(geom.contact.x, geom.contact.y, geom.contact.z)
+    .addScaledVector(axis, -pull);
+  cue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+  cue.visible =
+    !(state.standing || state.spaceView) && state.phase !== "playing";
 }
-
-function areBallsMoving() {
-  return state.shotInFlight || state.cueStrikeActive || trajectoryPlayer.isPlaying || Boolean(state.pendingTrajectory);
+function updateCamera(dt) {
+  const standing = state.standing || state.spaceView;
+  const origin = state.shot?.origin ?? cueBall.position;
+  const yaw = standing
+    ? state.viewYaw
+    : state.shot
+      ? Math.atan2(state.shot.direction.x, state.shot.direction.z)
+      : state.yaw;
+  const dir = { x: Math.sin(yaw), z: Math.cos(yaw) },
+    back = { x: -dir.x, z: -dir.z };
+  const edge = distanceToRail(origin, back, profile.table);
+  const distance = standing
+    ? edge + 0.5
+    : Math.max(profile.camera.aimBackDistance, edge - 0.38);
+  const height = standing
+    ? profile.camera.standingEyeHeight - profile.table.height
+    : profile.camera.aimEyeAboveCloth;
+  cameraTarget.set(
+    origin.x - dir.x * distance,
+    height,
+    origin.z - dir.z * distance,
+  );
+  const focus = new THREE.Vector3(
+    origin.x + dir.x * (standing ? 0.25 : 0.72),
+    profile.ball.radius,
+    origin.z + dir.z * (standing ? 0.25 : 0.72),
+  );
+  const mix = cameraInitialized && !reducedMotion ? 1 - Math.exp(-dt * 9) : 1;
+  camera.position.lerp(cameraTarget, mix);
+  lookTarget.lerp(focus, mix);
+  camera.lookAt(lookTarget);
+  cameraInitialized = true;
 }
-
-function onResize() {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  camera.aspect = width / height;
+function resize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  // Keep the same vertical FOV, preventing a wide-angle distortion on mobile.
   camera.updateProjectionMatrix();
-  renderer.setSize(width, height, false);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
 }
+window.addEventListener("resize", resize);
+resize();
+syncTip();
+void connect();
+renderer.setAnimationLoop(() => {
+  const now = performance.now(),
+    dt = Math.max(0, (now - lastTime) / 1000);
+  lastTime = now;
+  if (document.hidden) return;
+  // Use elapsed wall time. A slow frame must not slow the physical trajectory.
+  player.update(dt);
+  updateCue(Math.min(dt, 0.1));
+  updateCamera(Math.min(dt, 0.1));
+  renderer.render(scene, camera);
+});

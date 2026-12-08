@@ -1,174 +1,146 @@
-function cloneBallSample(sample) {
-  return {
-    id: sample.id,
-    x: Number(sample.x ?? 0),
-    z: Number(sample.z ?? 0),
-    vx: Number(sample.vx ?? 0),
-    vz: Number(sample.vz ?? 0),
-    wx: Number(sample.wx ?? 0),
-    wy: Number(sample.wy ?? 0),
-    wz: Number(sample.wz ?? 0)
-  };
+// Quaternion operations use world-space angular velocity, in radians/second.
+function multiply(a, b) {
+  const [x, y, z, w] = a,
+    [u, v, s, t] = b;
+  return [
+    w * u + x * t + y * s - z * v,
+    w * v - x * s + y * t + z * u,
+    w * s + x * v - y * u + z * t,
+    w * t - x * u - y * v - z * s,
+  ];
 }
-
-export class TrajectoryPlayer {
-  constructor(ballLookup, { onComplete } = {}) {
-    this.ballLookup = ballLookup;
-    this.onComplete = onComplete ?? null;
-    this.isPlaying = false;
-    this.elapsed = 0;
-    this.duration = 0;
-    this.frames = [];
-    this.frameMaps = [];
-    this.finalBalls = [];
-    this.cursor = 0;
-    this.activeTrajectory = null;
+export function advanceRotation(q, omega, dt) {
+  const speed = Math.hypot(...omega);
+  if (speed < 1e-12 || dt <= 0) return [...q];
+  const half = (speed * dt) / 2,
+    scale = Math.sin(half) / speed;
+  const result = multiply(
+    [omega[0] * scale, omega[1] * scale, omega[2] * scale, Math.cos(half)],
+    q,
+  );
+  const length = Math.hypot(...result);
+  return result.map((value) => value / length);
+}
+function slerp(a, b, t) {
+  let dot = a.reduce((sum, value, i) => sum + value * b[i], 0);
+  if (dot < 0) {
+    b = b.map((value) => -value);
+    dot = -dot;
   }
-
+  if (dot > 0.9995) {
+    const q = a.map((value, i) => value + (b[i] - value) * t);
+    const n = Math.hypot(...q);
+    return q.map((v) => v / n);
+  }
+  const theta = Math.acos(Math.min(1, dot)),
+    sin = Math.sin(theta);
+  return a.map(
+    (value, i) =>
+      (value * Math.sin((1 - t) * theta) + b[i] * Math.sin(t * theta)) / sin,
+  );
+}
+function sampleCopy(sample) {
+  const result = { id: sample.id };
+  for (const key of ["x", "y", "z", "vx", "vy", "vz", "wx", "wy", "wz"])
+    result[key] = sample[key] == null ? undefined : Number(sample[key]);
+  return result;
+}
+export class TrajectoryPlayer {
+  constructor(ballLookup, { onComplete, onEvent } = {}) {
+    this.ballLookup = ballLookup;
+    this.onComplete = onComplete;
+    this.onEvent = onEvent;
+    this.stop();
+  }
   stop() {
     this.isPlaying = false;
     this.elapsed = 0;
     this.duration = 0;
     this.frames = [];
-    this.frameMaps = [];
-    this.finalBalls = [];
     this.cursor = 0;
     this.activeTrajectory = null;
   }
-
-  play(trajectory, { onComplete } = {}) {
-    if (!trajectory || !Array.isArray(trajectory.frames) || trajectory.frames.length === 0) {
-      throw new Error("TrajectoryPlayer requires at least one frame.");
-    }
-
-    this.stop();
-    this.activeTrajectory = trajectory;
-    this.onComplete = onComplete ?? this.onComplete;
-    this.frames = trajectory.frames.map((frame) => ({
-      t: Number(frame.t ?? 0),
-      balls: Array.isArray(frame.balls) ? frame.balls.map(cloneBallSample) : []
-    }));
-    this.frameMaps = this.frames.map((frame) => new Map(frame.balls.map((ball) => [ball.id, ball])));
-    this.finalBalls = Array.isArray(trajectory.finalBalls) ? trajectory.finalBalls.map(cloneBallSample) : [];
-    this.duration = Number(this.frames[this.frames.length - 1].t ?? 0);
-    this.elapsed = 0;
-    this.cursor = 0;
+  play(trajectory) {
+    this.prepare(trajectory);
+    this.start();
+  }
+  start() {
     this.isPlaying = true;
-
     this.applyFrame(0);
   }
-
-  update(dt) {
-    if (!this.isPlaying || this.frames.length === 0) {
-      return false;
-    }
-
-    this.elapsed += Math.max(0, Number(dt ?? 0));
-    const time = Math.min(this.elapsed, this.duration);
-    this.applyFrame(time);
-
-    if (this.elapsed >= this.duration) {
-      this.finish();
-      return true;
-    }
-
-    return true;
-  }
-
-  applyFinalBalls() {
-    for (const finalBall of this.finalBalls) {
-      const ball = this.ballLookup.get(finalBall.id);
-      if (!ball) {
-        continue;
-      }
-
-      ball.position.set(finalBall.x, ball.radius, finalBall.z);
-      ball.mesh.position.copy(ball.position);
-      ball.mesh.visible = true;
-    }
-  }
-
-  finish() {
-    if (!this.isPlaying) {
-      return;
-    }
-
-    this.isPlaying = false;
-    this.applyFinalBalls();
-    const callback = this.onComplete;
-    const trajectory = this.activeTrajectory;
+  prepare(trajectory) {
+    if (!trajectory?.frames?.length)
+      throw new Error("타구 궤적이 비어 있습니다.");
     this.stop();
-    if (typeof callback === "function") {
-      callback(trajectory);
+    this.activeTrajectory = trajectory;
+    const rotations = new Map();
+    for (const [id, ball] of this.ballLookup) {
+      const q = ball.body?.quaternion ?? ball.mesh.quaternion;
+      rotations.set(id, [q.x, q.y, q.z, q.w]);
+    }
+    let previous = null;
+    this.frames = trajectory.frames.map((frame) => {
+      if (!Number.isFinite(frame.t) || (previous && frame.t <= previous.t))
+        throw new Error("궤적 시간 순서가 올바르지 않습니다.");
+      const samples = new Map();
+      for (const raw of frame.balls) {
+        const sample = sampleCopy(raw);
+        if (![sample.x, sample.z].every(Number.isFinite))
+          throw new Error("공 위치가 올바르지 않습니다.");
+        const before = previous?.samples.get(sample.id);
+        let q = rotations.get(sample.id) ?? [0, 0, 0, 1];
+        if (before) {
+          // Left-hand velocity is valid up to the next event. Event times are
+          // retained by the server, so a collision never rotates across a bend.
+          q = advanceRotation(
+            q,
+            [before.wx ?? 0, before.wy ?? 0, before.wz ?? 0],
+            frame.t - previous.t,
+          );
+        }
+        rotations.set(sample.id, q);
+        sample.q = q;
+        samples.set(sample.id, sample);
+      }
+      previous = { t: frame.t, samples };
+      return previous;
+    });
+    this.duration = this.frames.at(-1).t;
+  }
+  update(dt) {
+    if (!this.isPlaying) return;
+    this.elapsed = Math.min(this.duration, this.elapsed + Math.max(0, dt));
+    this.applyFrame(this.elapsed);
+    if (this.elapsed >= this.duration) {
+      const trajectory = this.activeTrajectory;
+      this.isPlaying = false;
+      // The last frame is authoritative; do not apply another coordinate conversion.
+      this.onComplete?.(trajectory);
     }
   }
-
   applyFrame(time) {
-    if (this.frames.length === 0) {
-      return;
-    }
-
-    if (time <= this.frames[0].t) {
-      this.applySamples(this.frameMaps[0]);
-      return;
-    }
-
-    while (this.cursor < this.frames.length - 2 && this.frames[this.cursor + 1].t < time) {
+    while (
+      this.cursor < this.frames.length - 2 &&
+      this.frames[this.cursor + 1].t <= time
+    )
       this.cursor++;
+    const a = this.frames[this.cursor],
+      b = this.frames[Math.min(this.cursor + 1, this.frames.length - 1)];
+    const alpha =
+      b.t === a.t ? 1 : Math.max(0, Math.min(1, (time - a.t) / (b.t - a.t)));
+    for (const [id, ball] of this.ballLookup) {
+      const lhs = a.samples.get(id),
+        rhs = b.samples.get(id);
+      if (!lhs || !rhs) continue;
+      const lerp = (key, fallback = 0) =>
+        (lhs[key] ?? fallback) +
+        ((rhs[key] ?? fallback) - (lhs[key] ?? fallback)) * alpha;
+      ball.position.set(lerp("x"), lerp("y", ball.radius), lerp("z"));
+      ball.mesh.position.copy(ball.position);
+      ball.velocity?.set(lerp("vx"), lerp("vy"), lerp("vz"));
+      ball.angularVelocity?.set(lerp("wx"), lerp("wy"), lerp("wz"));
+      const q = slerp(lhs.q, rhs.q, alpha);
+      (ball.body?.quaternion ?? ball.mesh.quaternion).set(...q);
     }
-
-    const frameA = this.frames[this.cursor];
-    const frameB = this.frames[Math.min(this.cursor + 1, this.frames.length - 1)];
-    const mapA = this.frameMaps[this.cursor];
-    const mapB = this.frameMaps[Math.min(this.cursor + 1, this.frameMaps.length - 1)];
-
-    if (!frameA || !frameB || frameA.t === frameB.t) {
-      this.applySamples(mapB ?? mapA);
-      return;
-    }
-
-    const alpha = Math.min(1, Math.max(0, (time - frameA.t) / (frameB.t - frameA.t)));
-    for (const [ballId, ball] of this.ballLookup.entries()) {
-      const sampleA = mapA.get(ballId);
-      const sampleB = mapB.get(ballId);
-      const sample = sampleA && sampleB ? this.interpolateSamples(sampleA, sampleB, alpha) : (sampleB ?? sampleA);
-      if (!sample) {
-        ball.mesh.visible = false;
-        continue;
-      }
-
-      this.applySample(ball, sample);
-    }
-  }
-
-  applySamples(sampleMap) {
-    for (const [ballId, ball] of this.ballLookup.entries()) {
-      const sample = sampleMap?.get(ballId);
-      if (!sample) {
-        ball.mesh.visible = false;
-        continue;
-      }
-
-      this.applySample(ball, sample);
-    }
-  }
-
-  applySample(ball, sample) {
-    ball.position.set(sample.x, ball.radius, sample.z);
-    ball.mesh.position.copy(ball.position);
-    ball.mesh.visible = true;
-  }
-
-  interpolateSamples(lhs, rhs, alpha) {
-    return {
-      id: lhs.id,
-      x: lhs.x + (rhs.x - lhs.x) * alpha,
-      z: lhs.z + (rhs.z - lhs.z) * alpha,
-      vx: lhs.vx + (rhs.vx - lhs.vx) * alpha,
-      vz: lhs.vz + (rhs.vz - lhs.vz) * alpha,
-      wx: lhs.wx + (rhs.wx - lhs.wx) * alpha,
-      wy: lhs.wy + (rhs.wy - lhs.wy) * alpha,
-      wz: lhs.wz + (rhs.wz - lhs.wz) * alpha
-    };
   }
 }

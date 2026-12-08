@@ -1,80 +1,90 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
   <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
-    >
-    <title>Web Carom Prototype</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="./styles.css">
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101b22" />
+    <title>CAROM · 1인칭 당구</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div id="app">
-      <canvas id="scene"></canvas>
-
-      <div class="hud top">
+    <main id="app">
+      <canvas
+        id="scene"
+        tabindex="0"
+        aria-label="당구대. 드래그로 조준하고 방향키로 미세 조정합니다."
+      ></canvas>
+      <header class="topbar">
         <div class="brand">
-          <strong>Carom Prototype</strong>
-          <span id="statusText">Ready to shoot.</span>
-          <span id="buildStamp" class="build-stamp">Updated __BUILD_STAMP__</span>
+          <strong>CAROM<span> / </span></strong><span>자유 연습</span>
         </div>
-        <button id="resetButton" class="hud-button">Reset</button>
-      </div>
-
-      <div class="hud center">
-        <div class="crosshair"></div>
-      </div>
-
-      <div class="floating-actions">
-        <button id="controlsToggle" class="hud-button compact">Controls</button>
-        <button id="viewToggle" class="hud-button compact">CUE</button>
-        <button id="zoomOutButton" class="hud-button compact" aria-label="Zoom out">-</button>
-        <button id="zoomInButton" class="hud-button compact" aria-label="Zoom in">+</button>
-        <button id="shootButton" class="shoot-fab">Shoot</button>
-      </div>
-
-      <div id="controlsDrawer" class="controls-drawer" data-open="false">
-        <div class="controls-handle">
-          <span>Shot Controls</span>
-          <span class="handle-hint">Drag to open or close</span>
+        <div class="top-actions">
+          <button id="undoButton" disabled>한 수 전</button>
+          <button id="resetButton">새 배치</button>
+          <button id="helpButton" aria-expanded="false" aria-controls="help">
+            도움말
+          </button>
         </div>
-        <div class="controls-grid">
-          <div class="panel left">
-            <div class="panel-title">Aim / Direction</div>
-            <div id="aimPad" class="touch-pad">
-              <div class="touch-label">Drag to adjust aim</div>
-              <div id="aimThumb" class="thumb"></div>
-            </div>
-          </div>
-
-          <div class="panel middle">
-            <div class="panel-title">Spin</div>
-            <div id="spinPad" class="spin-pad">
-              <div class="spin-ring"></div>
-              <div id="spinThumb" class="spin-thumb"></div>
-            </div>
-            <div class="spin-readout">
-              <span>X <strong id="spinXValue">0.00</strong></span>
-              <span>Y <strong id="spinYValue">0.00</strong></span>
-            </div>
-          </div>
-
-          <div class="panel right">
-            <div class="panel-title">Power</div>
-            <div class="power-wrap">
-              <input id="powerSlider" class="power-slider" type="range" min="0.25" max="6" step="0.01" value="2">
-              <div class="power-readout">
-                Power <strong id="powerValue">2.00 m/s</strong>
-              </div>
-            </div>
-            <div class="drawer-tip">Use the left pad to control aim.</div>
+      </header>
+      <div class="status-wrap">
+        <p id="statusText" role="status" aria-live="polite">
+          물리 엔진을 준비하고 있습니다…
+        </p>
+        <button id="retryButton" hidden>다시 연결</button>
+      </div>
+      <aside id="help" hidden>
+        <strong>조준하고, 당점을 고르고, 당겨서 치세요.</strong>
+        <p>
+          화면 드래그 · 조준<br />작은 수구 · 당점 선택<br />타격 버튼을
+          왼쪽으로 당겼다가 놓기 · 힘과 타격
+        </p>
+        <p>
+          방향키 · 미세 조준 / Shift · 더 천천히<br />Space 누르기 · 일어서서
+          배치 보기<br />Enter · 보통 힘으로 치기 / Esc · 타격 취소
+        </p>
+        <p>
+          쿠션 가까이에서는 큐가 자동으로 살짝 들립니다. 큐가 공에 걸리면
+          방향이나 당점을 바꿔 주세요.
+        </p>
+        <button id="closeHelp">알겠습니다</button>
+      </aside>
+      <footer class="shot-bar">
+        <div class="tip-control">
+          <button
+            id="spinPad"
+            aria-label="당점 선택. 방향키로 이동, Home으로 중앙"
+            title="당점 선택"
+          >
+            <span class="safe-area"></span
+            ><span class="ball-axis horizontal"></span
+            ><span class="ball-axis vertical"></span
+            ><span id="spinThumb"></span>
+          </button>
+          <div class="tip-caption">
+            <span id="tipLabel">중앙 당점</span
+            ><button id="centerTip" aria-label="당점 중앙으로">중앙으로</button>
           </div>
         </div>
-      </div>
-    </div>
-
+        <div class="action-control">
+          <button id="viewButton" aria-pressed="false">배치 보기</button>
+          <button
+            id="shootButton"
+            disabled
+            aria-label="타격. 왼쪽으로 당긴 뒤 놓으면 칩니다. Enter로도 칠 수 있습니다."
+          >
+            <span id="powerFill"></span><span id="shootLabel">준비 중</span
+            ><span id="powerLabel">← 당겨서 힘 조절</span>
+          </button>
+        </div>
+      </footer>
+      <p class="aim-hint" id="aimHint">드래그로 조준 · 방향키로 미세 조정</p>
+      <noscript>이 게임을 실행하려면 JavaScript가 필요합니다.</noscript>
+    </main>
+    <script src="./runtime-config.js"></script>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

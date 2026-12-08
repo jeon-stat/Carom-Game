@@ -50,21 +50,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def find_free_port(preferred_port: int) -> int:
+def find_free_port(preferred_port: int, host: str = DEFAULT_HOST) -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            probe.bind((DEFAULT_HOST, preferred_port))
+            probe.bind((host, preferred_port))
         except OSError:
-            probe.bind((DEFAULT_HOST, 0))
+            probe.bind((host, 0))
             return int(probe.getsockname()[1])
         return preferred_port
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    bind_port = find_free_port(args.port)
-    base_url = f"http://{args.host}:{bind_port}"
+    bind_port = find_free_port(args.port, args.host)
+    browser_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
+    base_url = f"http://{browser_host}:{bind_port}"
     health_url = f"{base_url}/health"
 
     if bind_port != args.port:
