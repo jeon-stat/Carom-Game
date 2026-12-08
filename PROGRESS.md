@@ -29,3 +29,7 @@ The hand is a lightweight procedural asset; photo-level skin anatomy and deforma
 - Model cushion launch, exact sloped rail contact, shaft flex and lost-ball floor motion if those become required.
 
 These are specific remaining physical/visual limitations, not claims hidden by scripted ball motion. GitHub Pages remains the entire runtime; local files and a running PC are not required after deployment.
+
+## Release verification
+
+Code release `94b4021` passed [independent numerical CI and Pages deployment](https://github.com/jeon-stat/Carom-Game/actions/runs/48013301967). The public page was played directly. A subsequent short-backswing feasibility-map boundary correction has its own regression tests; see TEST_RESULTS.md. The production architecture remains static Pages only.

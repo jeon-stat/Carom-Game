@@ -107,3 +107,63 @@ test("normal and massé presets run through the actual spatial engine, not fixtu
     assert.ok(r.finalBalls.every((b) => Math.hypot(b.vx, b.vy, b.vz) < 1e-8));
   }
 });
+
+test("every playable preset includes its selected angle in the displayed feasibility ranges", () => {
+  for (const p of presets) {
+    const { g } = scenario(p.id);
+    if (!g.blocked)
+      assert.ok(
+        g.angleRanges.some(
+          ([lo, hi]) => g.elevation >= lo && g.elevation <= hi,
+        ),
+        p.id,
+      );
+  }
+});
+
+test("next-shot ranges include a feasible short stroke after an actual opening shot", () => {
+  const balls = [
+    ["white", -0.72, -0.18],
+    ["yellow", 0.82, -0.28],
+    ["red", 0.32, 0.12],
+    ["red2", 0.65, 0.34],
+  ].map(([id, x, z]) => ({
+    id,
+    radius: profile.ball.radius,
+    mass: profile.ball.mass,
+    position: { x, y: profile.ball.radius, z },
+  }));
+  const direction = {
+      x: 1.04 / Math.hypot(1.04, 0.3),
+      z: 0.3 / Math.hypot(1.04, 0.3),
+    },
+    tip = { x: 0, y: 0 };
+  const options = { ball: balls[0], balls, direction, tip, profile, human };
+  const g = solveShot(options),
+    speed =
+      profile.cue.minSpeed +
+      (profile.cue.maxSpeed - profile.cue.minSpeed) * 0.42 ** 1.35;
+  const q = buildShotRequest({
+    cueDirection: direction,
+    power: speed,
+    tipOffset: tip,
+    elevation: g.elevation,
+    balls,
+    profileId: profile.id,
+  });
+  q.dimensionality = 3;
+  q.stroke = makeStroke(speed, g, human);
+  const result = simulateShot(q, profile);
+  const next = balls.map((b) => ({
+    ...b,
+    position: result.finalBalls.find((p) => p.id === b.id),
+  }));
+  const nextGeometry = solveShot({ ...options, ball: next[0], balls: next });
+  assert.ok(!nextGeometry.blocked);
+  assert.ok(
+    nextGeometry.angleRanges.some(
+      ([lo, hi]) =>
+        nextGeometry.elevation >= lo && nextGeometry.elevation <= hi,
+    ),
+  );
+});

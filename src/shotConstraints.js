@@ -215,8 +215,8 @@ export function solveShot({
     };
   if (!computeRange) {
     const clear =
-      bodySweepClear(p.bridge, a, 0.004, 0.002, human) &&
-      cueSweepClear(c, a, balls, ball.id, profile, 0.004, 0.002).clear;
+      bodySweepClear(p.bridge, a, 0.002, 0.002, human) &&
+      cueSweepClear(c, a, balls, ball.id, profile, 0.002, 0.002).clear;
     return { ...p, blocked: !clear, minElevation, maxElevation };
   }
   let maxBack = 0,

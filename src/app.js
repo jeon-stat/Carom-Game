@@ -175,8 +175,8 @@ export async function mountGame({
     $("powerLabel").textContent =
       state.phase === "pull"
         ? `${Math.round(state.pull * 100)}% · 오른쪽으로 밀면 취소`
-        : `최대 ${Math.round(limitPull(1) * 100)}% · ← 당기기`;
-    $("powerLimit").style.left = `${limitPull(1) * 100}%`;
+        : `최대 ${Math.round((g.blocked ? 0 : limitPull(1)) * 100)}% · ← 당기기`;
+    $("powerLimit").style.left = `${(g.blocked ? 0 : limitPull(1)) * 100}%`;
     $("comfortableLimit").style.left =
       `${Math.max(0, ((Math.max(profile.cue.minSpeed, g.comfortableSpeed || 0) - profile.cue.minSpeed) / (profile.cue.maxSpeed - profile.cue.minSpeed)) ** (1 / 1.35)) * 100}%`;
     if (!locked)

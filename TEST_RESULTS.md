@@ -2,7 +2,7 @@
 
 ## Automated behavior and geometry
 
-`npm test`: 54 tests. Coverage includes original cue sign/rotation/playback regressions; quartic CCD; draw/follow and spin; energy and bounded motion; ground feet and two-arm reach; handed eye/stance changes; compact/rail/raised/massé supports; full tapered cue sweep; exact chosen tip speed at contact; constrained stroke length; all 20 reproducible four-ball layouts; right-hand blocked/left-hand possible layout; thin legal close cut vs estimated double contact; spatial ballistic/slate/rail/sphere motion, mirrored massé, angle/power effects, miscue onset and finite four-ball spatial trajectories.
+`npm test`: 56 tests. Coverage includes original cue sign/rotation/playback regressions; quartic CCD; draw/follow and spin; energy and bounded motion; ground feet and two-arm reach; handed eye/stance changes; compact/rail/raised/massé supports; full tapered cue sweep; exact chosen tip speed at contact; constrained stroke length; all 20 reproducible four-ball layouts; right-hand blocked/left-hand possible layout; thin legal close cut vs estimated double contact; spatial ballistic/slate/rail/sphere motion, mirrored massé, angle/power effects, miscue onset and finite four-ball spatial trajectories.
 
 Test fixtures are initial conditions. The scenarios call the real solver; they do not substitute prerecorded trajectories. Assertions about reach are relative to the configured model. Contact tests assert the explicit estimated report, not a calibrated foul verdict.
 
@@ -14,7 +14,13 @@ The last successful production reference artifact ([run 48005226277](https://git
 - 8 complete planar shots: maximum endpoint error 0.0000145171064016236 m (about 0.015 mm).
 - Exact draw first 0.5 s: maximum component error 0.0000010000000010279564.
 
-The current CI generator additionally covers cue angles up to 80° and four high-angle planar shot projections, for 12 complete shots total. A fresh CI result is required before Pages deploys. These are planar reference comparisons, not validation of spatial flight or double-hit forces.
+Fresh independent comparison on [run 48013301967](https://github.com/jeon-stat/Carom-Game/actions/runs/48013301967) passed before deployment of code commit `94b4021`:
+
+- 120 kernel comparisons, including cue angles up to 80°: maximum component error below 1.6e-13.
+- 12 complete planar shots, including four added high-angle projections: maximum endpoint error 0.0000145171064016236 m.
+- Exact draw segment: maximum component error 0.0000010000000010279564.
+
+These are planar reference comparisons, not validation of spatial flight or double-hit forces. Pages CI regenerates the reference and requires it to pass for every deployed code revision.
 
 ## Browser observations
 
@@ -33,3 +39,11 @@ The actual local game was run in the browser with the real module worker:
 ## Limits of these results
 
 No measured real-table data has been fitted. Ballistic/slate/airborne behavior is tested against equations and invariants, not a complete independent spatial simulator. The hand is procedural, not a scanned or photorealistic asset. Ni-kkŭ/push detection does not apply secondary impulses; actual post-foul dynamics and exact rule adjudication remain unverified. A model passing these tests is not identical to real billiards.
+
+## Public Pages verification
+
+The deployed [game](https://jeon-stat.github.io/Carom-Game/) was opened independently of the local preview. A real opening shot moved all simulated ball states through the worker/playback, returned controls when stopped and remained in observation mode. Backward stepping worked. The console contained no errors. Local preview is not needed by this public page.
+
+During this check, an available very short backswing was omitted from the angle map because the fast map used a 4 mm minimum while the actual solver used 2 mm. Both now use 2 mm. Added tests check every playable preset and the next shot after the real opening sequence for consistency between the chosen angle and its displayed range. This is a display/feasibility boundary correction; the independent ball impulse/cloth kernels are unchanged.
+
+Closed-bridge selection and rejection of out-of-table coordinate edits were additionally exercised through the practice UI. The remaining physical and visual limitations above still apply.
