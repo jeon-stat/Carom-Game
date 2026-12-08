@@ -1,5 +1,5 @@
 {
-  "id": "carom-615-browser-v2",
+  "id": "carom-615-spatial-v3",
   "table": {
     "tableType": "billiard",
     "length": 2.84,
@@ -17,7 +17,9 @@
     "spinFrictionFactor": 0.4444444444444444,
     "ballRestitution": 0.95,
     "cushionRestitution": 0.85,
-    "cushionFriction": 0.15
+    "cushionFriction": 0.15,
+    "slateRestitution": 0.35,
+    "minimumBounceHeight": 5e-5
   },
   "cue": {
     "length": 1.45,
@@ -26,10 +28,12 @@
     "buttRadius": 0.015,
     "tipCurvatureRadius": 0.0106,
     "endMass": 0.00567,
-    "maxTipOffset": 0.65,
+    "maxTipOffset": 0.7,
     "minSpeed": 0.25,
     "maxSpeed": 5,
-    "maxElevation": 12
+    "maxElevation": 80,
+    "chalkFriction": 0.75,
+    "contactDuration": 0.001
   },
   "camera": {
     "standingEyeHeight": 1.59,

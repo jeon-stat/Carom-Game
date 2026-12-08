@@ -1,3 +1,12 @@
+import { contactReport } from "./contact.js";
+import {
+  strikeSpatial,
+  slateCollision,
+  sphereCollision,
+  railImpulse,
+  railBoxes,
+  boxImpact,
+} from "./spatial.js";
 import {
   EPS,
   dot,
@@ -110,7 +119,7 @@ function validate(request, profile) {
   }
   if (!ids.has(request.cueBallId)) throw new Error("수구가 없습니다.");
 }
-function nextImpact(balls, accelerations, horizon, profile) {
+function nextImpact(balls, accelerations, horizon, profile, spatial = false) {
   let best = null;
   const accept = (time, event) => {
     if (
@@ -123,21 +132,56 @@ function nextImpact(balls, accelerations, horizon, profile) {
   for (let i = 0; i < balls.length; i++) {
     const ball = balls[i],
       a = accelerations[i];
-    for (let axis = 0; axis < 2; axis++)
-      for (const sign of [-1, 1]) {
-        const bound =
-          sign *
-          ((axis === 0 ? profile.table.width : profile.table.length) / 2 -
-            ball.r);
-        for (const t of rootsInInterval(
-          [ball.p[axis] - bound, ball.v[axis], 0.5 * a[axis]],
-          0,
-          horizon,
-        )) {
-          if (sign * (ball.v[axis] + a[axis] * t) > 1e-8)
-            accept(t, { kind: "cushion", i, axis, sign, bound });
-        }
+    if (spatial && ball.state === 4) {
+      for (const t of rootsInInterval(
+        [ball.p[2] - ball.r, ball.v[2], a[2] / 2],
+        0,
+        horizon,
+      )) {
+        const p = add(ball.p, add(scale(ball.v, t), scale(a, 0.5 * t * t)));
+        if (
+          ball.v[2] + a[2] * t < -1e-8 &&
+          Math.abs(p[0]) <= profile.table.width / 2 &&
+          Math.abs(p[1]) <= profile.table.length / 2
+        )
+          accept(t, { kind: "slate", i });
       }
+      for (const box of railBoxes(profile)) {
+        const hit = boxImpact(ball, a, box, horizon, rootsInInterval);
+        if (hit) accept(hit.time, { kind: "rail3d", i, normal: hit.normal });
+      }
+      for (let k = 0; k < 2; k++)
+        for (const sign of [-1, 1]) {
+          const bound =
+            sign *
+            ((k === 0 ? profile.table.width : profile.table.length) / 2 +
+              profile.table.railWidth +
+              ball.r);
+          for (const t of rootsInInterval(
+            [ball.p[k] - bound, ball.v[k], a[k] / 2],
+            0,
+            horizon,
+          ))
+            if (sign * (ball.v[k] + a[k] * t) > 0)
+              accept(t, { kind: "off-table", i });
+        }
+    }
+    if (!(spatial && ball.state === 4))
+      for (let axis = 0; axis < 2; axis++)
+        for (const sign of [-1, 1]) {
+          const bound =
+            sign *
+            ((axis === 0 ? profile.table.width : profile.table.length) / 2 -
+              ball.r);
+          for (const t of rootsInInterval(
+            [ball.p[axis] - bound, ball.v[axis], 0.5 * a[axis]],
+            0,
+            horizon,
+          )) {
+            if (sign * (ball.v[axis] + a[axis] * t) > 1e-8)
+              accept(t, { kind: "cushion", i, axis, sign, bound });
+          }
+        }
     for (let j = i + 1; j < balls.length; j++) {
       const other = balls[j],
         p = sub(other.p, ball.p),
@@ -166,10 +210,10 @@ function frame(time, balls) {
     balls: balls.map((b) => ({
       id: b.id,
       x: b.p[1],
-      y: b.r,
+      y: b.p[2],
       z: b.p[0],
       vx: b.v[1],
-      vy: 0,
+      vy: b.v[2],
       vz: b.v[0],
       wx: b.w[1],
       wy: b.w[2],
@@ -188,11 +232,29 @@ export function simulateShot(request, profile) {
     m: b.mass,
     state: 0,
   }));
-  strikeCue(
+  const spatial = request.dimensionality === 3;
+  (spatial ? strikeSpatial : strikeCue)(
     balls.find((b) => b.id === request.cueBallId),
     request.cue,
     profile,
   );
+  let executionStroke = request.stroke ? { ...request.stroke } : null;
+  const struck = balls.find((b) => b.id === request.cueBallId);
+  if (executionStroke) {
+    const e = (request.cue.elevation * Math.PI) / 180,
+      d = request.cue.direction;
+    const projection =
+      struck.v[0] * d.z * Math.cos(e) +
+      struck.v[1] * d.x * Math.cos(e) -
+      struck.v[2] * Math.sin(e);
+    executionStroke.postSpeed = Math.max(
+      0.02,
+      request.cue.speed - (struck.m * projection) / profile.cue.mass,
+    );
+    executionStroke.endTime =
+      executionStroke.hitTime +
+      (2 * executionStroke.follow) / executionStroke.postSpeed;
+  }
   const sampleDt = 0.01,
     frames = [],
     events = [];
@@ -204,15 +266,27 @@ export function simulateShot(request, profile) {
   };
   let time = 0,
     index = 1,
-    iterations = 0;
+    iterations = 0,
+    nextSample = executionStroke ? 0.00025 : sampleDt;
   save(0);
-  while (balls.some((b) => b.state !== 0) && time < 60) {
+  while (
+    (balls.some((b) => b.state !== 0) ||
+      (executionStroke &&
+        time < executionStroke.endTime - executionStroke.hitTime)) &&
+    time < 60
+  ) {
     if (++iterations > 150000)
       throw new Error("타구 계산 한도를 초과했습니다. 배치를 초기화해 주세요.");
-    const target = index * sampleDt;
+    const target = nextSample;
     if (target - time < 1e-9) {
       save(target);
       index++;
+      nextSample =
+        target +
+        (executionStroke &&
+        time < executionStroke.endTime - executionStroke.hitTime
+          ? 0.00025
+          : sampleDt);
       continue;
     }
     const motions = balls.map((b) => motion(b, profile));
@@ -225,6 +299,7 @@ export function simulateShot(request, profile) {
       motions.map((m) => m.a),
       horizon,
       profile,
+      spatial,
     );
     const dt = impact ? impact.time : horizon;
     for (const ball of balls) evolve(ball, dt, profile);
@@ -238,8 +313,22 @@ export function simulateShot(request, profile) {
         const correction = (one.r + two.r - norm(sub(two.p, one.p))) / 2;
         one.p = sub(one.p, scale(n, correction));
         two.p = add(two.p, scale(n, correction));
-        ballCollision(one, two, profile);
+        if (spatial && (one.state === 4 || two.state === 4))
+          sphereCollision(one, two, profile);
+        else ballCollision(one, two, profile);
         events.push({ t: time, kind: "ball", ids: [one.id, two.id] });
+      } else if (impact.kind === "slate") {
+        slateCollision(one, profile);
+        events.push({ t: time, kind: "slate", ids: [one.id] });
+      } else if (impact.kind === "rail3d") {
+        railImpulse(one, impact.normal, profile);
+        events.push({ t: time, kind: "rail3d", ids: [one.id] });
+      } else if (impact.kind === "off-table") {
+        one.v = [0, 0, 0];
+        one.w = [0, 0, 0];
+        one.state = 0;
+        one.lost = true;
+        events.push({ t: time, kind: "off-table", ids: [one.id] });
       } else {
         one.p[impact.axis] = impact.bound;
         const normal = [0, 0, 0];
@@ -253,7 +342,7 @@ export function simulateShot(request, profile) {
   if (balls.some((b) => b.state !== 0))
     throw new Error("공이 완전히 멈추기 전에 계산 한도에 도달했습니다.");
   save(time);
-  return {
+  const result = {
     shotId: request.shotId,
     profileId: profile.id,
     backend: "browser",
@@ -261,5 +350,15 @@ export function simulateShot(request, profile) {
     frames,
     events,
     finalBalls: frames.at(-1).balls,
+    dimensionality: spatial ? 3 : 2,
+    stroke: executionStroke,
+    miscue: !!struck.miscue,
   };
+  result.contactReport = contactReport(
+    result,
+    request,
+    profile,
+    executionStroke,
+  );
+  return result;
 }

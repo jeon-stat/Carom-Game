@@ -91,7 +91,7 @@ export class TrajectoryPlayer {
         let q = rotations.get(sample.id) ?? [0, 0, 0, 1];
         if (before) {
           // Left-hand velocity is valid up to the next event. Event times are
-          // retained by the server, so a collision never rotates across a bend.
+          // retained by the physics worker, so a collision never rotates across a bend.
           q = advanceRotation(
             q,
             [before.wx ?? 0, before.wy ?? 0, before.wz ?? 0],

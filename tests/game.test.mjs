@@ -66,17 +66,25 @@ test("rail-adjacent low contact blocks impossible shaft clearance", () => {
     },
   };
   assert.equal(
-    resolveShotGeometry(b, { x: 0, z: 1 }, { x: 0, y: -0.65 }, profile).blocked,
+    resolveShotGeometry(
+      b,
+      { x: 0, z: 1 },
+      { x: 0, y: -0.65 },
+      { ...profile, cue: { ...profile.cue, maxElevation: 12 } },
+    ).blocked,
     true,
   );
 });
 test("an intervening ball obstructs the cue", () => {
   const obstruction = { ...ball, id: "red", position: { x: 0, z: -0.1 } };
   assert.equal(
-    resolveShotGeometry(ball, { x: 0, z: 1 }, { x: 0, y: 0 }, profile, [
+    resolveShotGeometry(
       ball,
-      obstruction,
-    ]).blocked,
+      { x: 0, z: 1 },
+      { x: 0, y: 0 },
+      { ...profile, cue: { ...profile.cue, maxElevation: 12 } },
+      [ball, obstruction],
+    ).blocked,
     true,
   );
 });

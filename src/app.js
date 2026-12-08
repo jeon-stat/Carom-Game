@@ -1,0 +1,924 @@
+import { BilliardSound } from "./sound.js";
+import * as THREE from "../vendor/three.module.min.js";
+import { BrowserPhysics } from "./physics/client.js";
+import { TrajectoryPlayer } from "./trajectoryPlayer.js";
+import { buildShotRequest } from "./shotRequestBuilder.js";
+import { clamp, constrainTip, speedFromPull } from "./shotGeometry.js";
+import {
+  bridgeNames,
+  perimeterPoint,
+  perimeterCoordinate,
+  moveAlongPerimeter,
+} from "./posture.js";
+import { BridgeHand } from "./bridgeHand.js";
+import { solveShot, feasibleTipMap } from "./shotConstraints.js";
+import { makeStroke, strokeAt } from "./stroke.js";
+import { presets, presetPositions } from "./presets.js";
+import { DebugView } from "./debugView.js";
+
+export async function mountGame({
+  scene,
+  camera,
+  renderer,
+  profile,
+  balls,
+  ballLookup,
+  cue,
+}) {
+  const human = await fetch(
+    new URL("../assets/player-profile.json", import.meta.url),
+  ).then((r) => r.json());
+  const $ = (id) => document.getElementById(id),
+    canvas = $("scene"),
+    shoot = $("shootButton"),
+    spin = $("spinPad");
+  const cueBall = ballLookup.get("white"),
+    client = new BrowserPhysics(profile),
+    hand = new BridgeHand(scene),
+    debug = new DebugView(scene),
+    sound = new BilliardSound();
+  const initialYaw = Math.atan2(
+    0.32 - cueBall.position.x,
+    0.12 - cueBall.position.z,
+  );
+  const state = {
+    phase: "aim",
+    yaw: initialYaw,
+    tip: { x: 0, y: 0 },
+    pull: 0.42,
+    elevation: 0,
+    handedness: 1,
+    style: "auto",
+    standing: false,
+    space: false,
+    viewYaw: 0,
+    viewPitch: 0,
+    shot: null,
+    token: 0,
+    elapsed: 0,
+    hit: false,
+    retreat: 0,
+  };
+  const playback = new TrajectoryPlayer(ballLookup, { onComplete: finish });
+  let history = [],
+    controller = null,
+    geometryCache = null,
+    cacheKey = "",
+    previousType = null,
+    actualPerimeter = null,
+    walking = false,
+    lastTime = performance.now(),
+    initialized = false,
+    lastTrajectory = null,
+    tipMapTimer = null,
+    actualRetreat = 0;
+  const look = new THREE.Vector3();
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const forward = () => ({ x: Math.sin(state.yaw), z: Math.cos(state.yaw) });
+  const limitPull = (value) =>
+    clamp(
+      value,
+      0.02,
+      Math.max(
+        0.02,
+        ((Math.max(profile.cue.minSpeed, geometry().maxSpeed || 0) -
+          profile.cue.minSpeed) /
+          (profile.cue.maxSpeed - profile.cue.minSpeed)) **
+          (1 / 1.35),
+      ),
+    );
+  const busy = () =>
+    ["calculating", "backswing", "stroke", "playing"].includes(state.phase);
+  function geometry() {
+    if (state.shot) return state.shot.geometry;
+    const key = JSON.stringify([
+      balls.map((b) => [b.position.x, b.position.z]),
+      state.yaw,
+      state.tip,
+      state.elevation,
+      state.handedness,
+      state.style,
+    ]);
+    if (key === cacheKey) return geometryCache;
+    const p = solveShot({
+      ball: cueBall,
+      balls,
+      direction: forward(),
+      tip: state.tip,
+      requestedElevation: state.elevation,
+      profile,
+      human,
+      handedness: state.handedness,
+      previousType,
+      style: state.style,
+    });
+    geometryCache = p;
+    cacheKey = key;
+    if (p.bridge) previousType = p.bridge.type;
+    return geometryCache;
+  }
+  function message(text, kind = "info") {
+    $("statusText").textContent = text;
+    $("statusText").dataset.kind = kind;
+  }
+  function sync() {
+    const g = geometry(),
+      locked = busy(),
+      standing = state.standing || state.space;
+    shoot.disabled = locked || standing || g.blocked || walking;
+    spin.disabled = locked;
+    $("centerTip").disabled = locked;
+    $("undoButton").disabled = locked || !history.length;
+    $("viewButton").disabled =
+      state.phase === "calculating" ||
+      state.phase === "backswing" ||
+      state.phase === "stroke";
+    $("viewButton").textContent = standing ? "조준 자세" : "배치 보기";
+    $("viewButton").setAttribute("aria-pressed", String(standing));
+    $("elevation").disabled = locked;
+    $("bridgeStyle").disabled = locked;
+    $("applyPreset").disabled = locked;
+    $("applyPositions").disabled = locked;
+    $("angleValue").textContent =
+      `${g.elevation.toFixed(0)}°${state.elevation < g.minElevation ? " · 자동" : ""}`;
+    $("elevation").max = profile.cue.maxElevation;
+    $("angleRange").textContent = g.angleRanges?.length
+      ? `가능 각도 ${g.angleRanges.map((r) => (r[0] === r[1] ? `${r[0]}°` : `${r[0]}–${r[1]}°`)).join(" · ")}`
+      : `최소 ${g.minElevation}° · 현재 자세 불가`;
+    $("speedRange").textContent =
+      `최대 ${(g.maxSpeed || 0).toFixed(1)} m/s · 안정 ${(g.comfortableSpeed || 0).toFixed(1)} m/s`;
+    $("stepBack").hidden = !(standing || state.phase === "playing");
+    $("stepBack").disabled =
+      state.phase === "calculating" ||
+      state.phase === "backswing" ||
+      state.phase === "stroke";
+    $("stepBack").textContent =
+      state.retreat >= 1.4 ? "자리로 돌아가기" : "뒤로 한 걸음";
+    $("handButton").disabled = locked;
+    $("handButton").textContent = state.handedness === 1 ? "오른손" : "왼손";
+    $("bridgeLabel").textContent = g.bridge
+      ? `${bridgeNames[g.bridge.type]} 브리지 · ${g.elevation.toFixed(1)}°`
+      : "자세를 바꿔 주세요";
+    $("shootLabel").textContent = locked
+      ? "타격 중"
+      : standing
+        ? "조준 자세로"
+        : walking
+          ? "자리 이동 중"
+          : g.blocked
+            ? "타격 불가"
+            : state.phase === "pull"
+              ? "놓으면 타격"
+              : "당겨서 치기";
+    $("powerFill").style.width =
+      state.phase === "pull" ? `${state.pull * 100}%` : "0%";
+    $("powerLabel").textContent =
+      state.phase === "pull"
+        ? `${Math.round(state.pull * 100)}% · 오른쪽으로 밀면 취소`
+        : `최대 ${Math.round(limitPull(1) * 100)}% · ← 당기기`;
+    $("powerLimit").style.left = `${limitPull(1) * 100}%`;
+    $("comfortableLimit").style.left =
+      `${Math.max(0, ((Math.max(profile.cue.minSpeed, g.comfortableSpeed || 0) - profile.cue.minSpeed) / (profile.cue.maxSpeed - profile.cue.minSpeed)) ** (1 / 1.35)) * 100}%`;
+    if (!locked)
+      message(
+        g.blocked
+          ? g.reason || "큐가 쿠션이나 공에 걸립니다."
+          : walking
+            ? "당구대 바깥을 따라 자리를 잡고 있습니다."
+            : standing
+              ? "A / D · 주변 이동 · S · 뒤로 물러서기 · 드래그 · 고개 돌리기"
+              : "흰 공을 조준하세요.",
+      );
+  }
+  function syncTip() {
+    $("spinThumb").style.left = `${50 + state.tip.x * 50}%`;
+    $("spinThumb").style.top = `${50 - state.tip.y * 50}%`;
+    $("tipLabel").textContent =
+      Math.hypot(state.tip.x, state.tip.y) < 0.08
+        ? "중앙 당점"
+        : `${state.tip.y > 0.08 ? "상단 " : state.tip.y < -0.08 ? "하단 " : ""}${state.tip.x > 0.08 ? "오른쪽" : state.tip.x < -0.08 ? "왼쪽" : ""} 당점`;
+    sync();
+    scheduleTipMap();
+  }
+  const snapshot = () =>
+    balls.map((b) => ({
+      id: b.id,
+      position: b.position.toArray(),
+      rotation: b.body.quaternion.toArray(),
+    }));
+  function restore(data) {
+    for (const s of data) {
+      const b = ballLookup.get(s.id);
+      b.position.fromArray(s.position);
+      b.mesh.position.copy(b.position);
+      b.body.quaternion.fromArray(s.rotation);
+      b.velocity.set(0, 0, 0);
+      b.angularVelocity.set(0, 0, 0);
+    }
+  }
+  function reset() {
+    state.token++;
+    controller?.abort();
+    playback.stop();
+    state.phase = "aim";
+    state.shot = null;
+    state.tip = { x: 0, y: 0 };
+    state.yaw = initialYaw;
+    state.standing = false;
+    state.space = false;
+    state.retreat = 0;
+    state.hit = false;
+    state.elevation = 0;
+    $("elevation").value = 0;
+    $("shotResult").textContent = "";
+    lastTrajectory = null;
+    history = [];
+    for (const b of balls) {
+      b.position.copy(b.home);
+      b.mesh.position.copy(b.position);
+      b.body.quaternion.identity();
+      b.velocity.set(0, 0, 0);
+      b.angularVelocity.set(0, 0, 0);
+    }
+    syncTip();
+  }
+  async function strike(pull = 0.42) {
+    if (busy() || state.standing || state.space || walking) return;
+    const g = geometry();
+    if (g.blocked) return;
+    sound.enabled = $("soundToggle").checked;
+    sound.arm();
+    state.pull = limitPull(pull);
+    const before = snapshot(),
+      token = ++state.token,
+      direction = forward();
+    const request = buildShotRequest({
+      cueDirection: direction,
+      power: Math.min(speedFromPull(state.pull, profile), g.maxSpeed),
+      tipOffset: state.tip,
+      elevation: g.elevation,
+      balls,
+      table: profile.table,
+      profileId: profile.id,
+    });
+    request.dimensionality = 3;
+    request.stroke = makeStroke(request.cue.speed, g, human);
+    state.shot = {
+      geometry: g,
+      direction,
+      origin: cueBall.position.clone(),
+      request,
+      stroke: makeStroke(request.cue.speed, g, human),
+      feet: perimeterPoint(actualPerimeter, profile.table, human.footClearance),
+    };
+    state.phase = "calculating";
+    controller = new AbortController();
+    message("타구를 준비하고 있습니다…");
+    sync();
+    try {
+      const trajectory = await client.simulateShot(request, {
+        signal: controller.signal,
+      });
+      if (token !== state.token) return;
+      playback.prepare(trajectory);
+      sound.prepare(trajectory);
+      lastTrajectory = trajectory;
+      history.push(before);
+      state.shot.trajectory = trajectory;
+      state.shot.stroke = trajectory.stroke || state.shot.stroke;
+      state.elapsed = 0;
+      state.hit = false;
+      state.phase = "backswing";
+      message("");
+    } catch (error) {
+      if (token !== state.token) return;
+      state.phase = "aim";
+      state.shot = null;
+      message(error.message, "error");
+    } finally {
+      if (token === state.token) {
+        controller = null;
+        sync();
+      }
+    }
+  }
+  function finish() {
+    state.phase = "aim";
+    state.shot = null;
+    state.hit = false;
+    state.standing = true;
+    state.viewYaw = 0;
+    for (const b of balls) {
+      b.velocity.set(0, 0, 0);
+      b.angularVelocity.set(0, 0, 0);
+    }
+    sync();
+    $("shotResult").textContent = lastTrajectory?.events.some(
+      (e) => e.kind === "off-table",
+    )
+      ? "공이 테이블 밖으로 나갔습니다. 새 배치를 선택하세요."
+      : `${lastTrajectory?.miscue ? "미스큐 추정 · " : ""}${lastTrajectory?.contactReport?.label || ""} · 접촉 판정은 추정 모델입니다.`;
+  }
+  function cancelPull() {
+    if (state.phase === "pull") {
+      state.phase = "aim";
+      sync();
+    }
+  }
+  $("resetButton").onclick = reset;
+  $("undoButton").onclick = () => {
+    if (!busy() && history.length) {
+      restore(history.pop());
+      state.standing = false;
+      sync();
+    }
+  };
+  $("centerTip").onclick = () => {
+    state.tip = { x: 0, y: 0 };
+    syncTip();
+  };
+  $("viewButton").onclick = () => {
+    cancelPull();
+    state.standing = !state.standing;
+    if (!state.standing) state.retreat = 0;
+    state.viewYaw = 0;
+    state.viewPitch = 0;
+    sync();
+  };
+  $("stepBack").onclick = () => {
+    state.retreat =
+      state.retreat >= 1.4 ? 0 : Math.min(1.4, state.retreat + 0.35);
+    sync();
+  };
+  $("handButton").onclick = () => {
+    cancelPull();
+    state.handedness *= -1;
+    sync();
+    scheduleTipMap();
+  };
+  function help(open) {
+    $("help").hidden = !open;
+    $("helpButton").setAttribute("aria-expanded", String(open));
+  }
+  $("helpButton").onclick = () => help($("help").hidden);
+  $("closeHelp").onclick = () => help(false);
+  let aim = null,
+    tipPointer = null,
+    pullPointer = null;
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0 || busy() || state.phase === "pull") return;
+    aim = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      yaw: state.yaw,
+      viewYaw: state.viewYaw,
+      pitch: state.viewPitch,
+    };
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove = (e) => {
+    if (aim?.id !== e.pointerId) return;
+    if (state.standing || state.space) {
+      state.viewYaw = aim.viewYaw - (e.clientX - aim.x) * 0.0035;
+      state.viewPitch = clamp(
+        aim.pitch + (e.clientY - aim.y) * 0.003,
+        -0.5,
+        0.5,
+      );
+    } else state.yaw = aim.yaw - (e.clientX - aim.x) * 0.0035;
+    sync();
+    scheduleTipMap();
+  };
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    canvas.addEventListener(name, () => (aim = null));
+  function tipEvent(e) {
+    const r = spin.getBoundingClientRect();
+    const next = constrainTip(
+      (e.clientX - r.left - r.width / 2) / (r.width / 2),
+      -(e.clientY - r.top - r.height / 2) / (r.height / 2),
+      profile.cue.maxTipOffset,
+    );
+    chooseTip(next);
+  }
+  function chooseTip(next) {
+    const g = solveShot({
+      ball: cueBall,
+      balls,
+      direction: forward(),
+      tip: next,
+      requestedElevation: geometry().elevation,
+      profile,
+      human,
+      handedness: state.handedness,
+      style: state.style,
+      computeRange: false,
+    });
+    if (g.blocked) {
+      message("선택한 당점에서는 큐·손·스트로크 공간을 확보할 수 없습니다.");
+      return;
+    }
+    state.tip = next;
+    syncTip();
+  }
+  spin.onpointerdown = (e) => {
+    if (busy()) return;
+    tipPointer = e.pointerId;
+    spin.setPointerCapture(e.pointerId);
+    tipEvent(e);
+  };
+  spin.onpointermove = (e) => {
+    if (tipPointer === e.pointerId) tipEvent(e);
+  };
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    spin.addEventListener(name, () => (tipPointer = null));
+  spin.onkeydown = (e) => {
+    if (busy()) return;
+    const deltas = {
+      ArrowLeft: [-0.025, 0],
+      ArrowRight: [0.025, 0],
+      ArrowUp: [0, 0.025],
+      ArrowDown: [0, -0.025],
+    };
+    if (e.key === "Home") {
+      e.preventDefault();
+      state.tip = { x: 0, y: 0 };
+      syncTip();
+    }
+    if (deltas[e.key]) {
+      e.preventDefault();
+      const [x, y] = deltas[e.key];
+      chooseTip(
+        constrainTip(
+          state.tip.x + x,
+          state.tip.y + y,
+          profile.cue.maxTipOffset,
+        ),
+      );
+    }
+  };
+  shoot.onpointerdown = (e) => {
+    if (shoot.disabled || e.button !== 0) return;
+    pullPointer = { id: e.pointerId, x: e.clientX, cancel: false };
+    state.phase = "pull";
+    state.pull = limitPull(0.42);
+    shoot.setPointerCapture(e.pointerId);
+    sync();
+  };
+  shoot.onpointermove = (e) => {
+    if (pullPointer?.id !== e.pointerId) return;
+    const delta = pullPointer.x - e.clientX;
+    pullPointer.cancel = delta < -45;
+    state.pull = limitPull(delta > 8 ? clamp(delta / 150, 0.02, 1) : 0.42);
+    sync();
+    if (pullPointer.cancel) $("shootLabel").textContent = "놓으면 취소";
+  };
+  shoot.onpointerup = (e) => {
+    if (pullPointer?.id !== e.pointerId) return;
+    const cancel = pullPointer.cancel,
+      pull = state.pull;
+    pullPointer = null;
+    state.phase = "aim";
+    if (cancel) sync();
+    else void strike(pull);
+  };
+  for (const name of ["pointercancel", "lostpointercapture"])
+    shoot.addEventListener(name, () => {
+      pullPointer = null;
+      cancelPull();
+    });
+  shoot.onclick = (e) => {
+    if (e.detail === 0) void strike(0.42);
+  };
+  window.addEventListener("keydown", (e) => {
+    if (
+      ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) ||
+      e.target === spin
+    )
+      return;
+    if (e.key === "Escape") {
+      pullPointer = null;
+      cancelPull();
+      help(false);
+      return;
+    }
+    if (e.code === "Space" && !busy()) {
+      e.preventDefault();
+      if (!e.repeat) {
+        cancelPull();
+        state.space = true;
+        state.viewYaw = 0;
+        sync();
+      }
+      return;
+    }
+    if (
+      e.key === "Enter" &&
+      (e.target === canvas || e.target === document.body)
+    ) {
+      e.preventDefault();
+      void strike(0.42);
+      return;
+    }
+    if (
+      (e.key === "s" || e.key === "w") &&
+      (state.standing || state.space || state.phase === "playing")
+    ) {
+      state.retreat = clamp(
+        state.retreat + (e.key === "s" ? 0.12 : -0.12),
+        0,
+        1.4,
+      );
+      sync();
+      return;
+    }
+    if (
+      (e.key === "a" || e.key === "d") &&
+      (state.standing || state.space) &&
+      !busy()
+    ) {
+      actualPerimeter += (e.key === "a" ? -1 : 1) * 0.1;
+      sync();
+      return;
+    }
+    if (
+      ["ArrowLeft", "ArrowRight"].includes(e.key) &&
+      !busy() &&
+      state.phase !== "pull"
+    ) {
+      e.preventDefault();
+      if (state.standing || state.space)
+        state.viewYaw += (e.key === "ArrowLeft" ? 1 : -1) * 0.02;
+      else
+        state.yaw +=
+          (e.key === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? 0.00025 : 0.0015);
+      sync();
+      scheduleTipMap();
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "Space") {
+      state.space = false;
+      if (!state.standing) state.retreat = 0;
+      sync();
+    }
+  });
+  window.addEventListener("blur", () => {
+    aim = null;
+    pullPointer = null;
+    cancelPull();
+    state.space = false;
+    sync();
+  });
+  document.addEventListener("visibilitychange", () => {
+    lastTime = performance.now();
+  });
+
+  function update(dt) {
+    if (state.hit) sound.update(playback.elapsed);
+    const g = geometry(),
+      direction = state.shot?.direction || forward();
+    if (actualPerimeter === null)
+      actualPerimeter =
+        g.bridge?.body.perimeter ??
+        perimeterCoordinate(
+          cueBall.position,
+          profile.table,
+          human.footClearance,
+        );
+    const observing =
+      state.standing || state.space || state.phase === "playing";
+    let next = actualPerimeter;
+    if (!observing && !state.shot && g.bridge)
+      next = moveAlongPerimeter(
+        actualPerimeter,
+        g.bridge.body.perimeter,
+        dt * 1.15,
+        profile.table,
+        human.footClearance,
+      );
+    actualRetreat += clamp(state.retreat - actualRetreat, -dt * 0.8, dt * 0.8);
+    const wasWalking = walking;
+    walking =
+      Math.abs(next - actualPerimeter) > 0.00001 ||
+      (!observing && actualRetreat > 0.005);
+    actualPerimeter = next;
+    if (walking !== wasWalking) sync();
+    let pull =
+        state.phase === "pull" && !g.blocked
+          ? makeStroke(
+              Math.min(speedFromPull(state.pull, profile), g.maxSpeed),
+              g,
+              human,
+            ).back
+          : Math.min(0.015, g.maxBack || 0.015),
+      withdraw = 0;
+    if (state.shot) {
+      pull = Math.min(0.015, g.maxBack || 0.015);
+      if (state.phase === "backswing") {
+        state.elapsed += dt;
+        const u = clamp(state.elapsed / human.backswingSeconds, 0, 1),
+          ease = u * u * (3 - 2 * u);
+        pull += (state.shot.stroke.back - pull) * ease;
+        if (u >= 1) {
+          state.phase = "stroke";
+          state.elapsed = 0;
+        }
+      }
+      if (state.phase === "stroke") {
+        const stroke = state.shot.stroke;
+        state.elapsed += dt;
+        pull = strokeAt(stroke, state.elapsed).offset;
+        if (!state.hit && state.elapsed >= stroke.hitTime) {
+          state.hit = true;
+          sound.impact("cue", state.shot.request.cue.speed / 3);
+          playback.start();
+          playback.update(state.elapsed - stroke.hitTime);
+        }
+        if (state.shot && state.elapsed >= stroke.endTime) {
+          state.phase = "playing";
+          state.elapsed = 0;
+          sync();
+        }
+      } else if (state.phase === "playing") {
+        state.elapsed += dt;
+        withdraw = clamp(state.elapsed / 0.35, 0, 1);
+      }
+    }
+    const axis = new THREE.Vector3(g.axis.x, g.axis.y, g.axis.z);
+    cue.position
+      .set(g.contact.x, g.contact.y, g.contact.z)
+      .addScaledVector(axis, -pull);
+    cue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+    cue.visible = !observing && !walking && !g.blocked;
+    hand.update(
+      g.bridge,
+      direction,
+      dt,
+      (!observing || (state.phase === "playing" && withdraw < 1)) && !walking,
+      withdraw,
+    );
+    const baseTotal =
+        2 *
+        (profile.table.length +
+          profile.table.width +
+          4 * (profile.table.railWidth + human.footClearance)),
+      expandedTotal = baseTotal + 8 * actualRetreat;
+    const feet = perimeterPoint(
+      (actualPerimeter * expandedTotal) / baseTotal,
+      profile.table,
+      human.footClearance + actualRetreat,
+    );
+    let eye, focus;
+    if (observing || walking || !g.bridge) {
+      eye = {
+        x: feet.x,
+        y: human.standingEyeHeight - profile.table.height,
+        z: feet.z,
+      };
+      const angle = Math.atan2(-feet.x, -feet.z) + state.viewYaw;
+      focus = {
+        x:
+          eye.x +
+          Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z) * 0.55),
+        y: profile.ball.radius + state.viewPitch,
+        z:
+          eye.z +
+          Math.cos(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z) * 0.55),
+      };
+    } else {
+      eye = g.bridge.body.eye;
+      focus = {
+        x: cueBall.position.x + direction.x * -0.04,
+        y: profile.ball.radius,
+        z: cueBall.position.z + direction.z * -0.04,
+      };
+    }
+    const mix = initialized && !reduced ? 1 - Math.exp(-dt * 5) : 1;
+    debug.update({
+      enabled: $("debugToggle").checked,
+      geometry: g,
+      direction,
+      balls,
+      profile,
+      human,
+      trajectory: lastTrajectory,
+      elapsed: performance.now() / 1000,
+      tip: state.tip,
+      handedness: state.handedness,
+    });
+    if (!$("practice").hidden) {
+      const data = {
+        phase: state.phase,
+        handedness: state.handedness === 1 ? "right" : "left",
+        blocked: g.blocked,
+        reason: g.reason,
+        bridge: g.bridge?.type,
+        elevation: g.elevation,
+        angleRanges: g.angleRanges,
+        feet,
+        eye,
+        bridgeWrist: g.bridge?.wrist,
+        grip: g.bridge?.body.grip,
+        reach: g.bridge?.body.reach,
+        gripReach: g.bridge?.body.gripReach,
+        maxBack: g.maxBack,
+        maxFollow: g.maxFollow,
+        maxSpeed: g.maxSpeed,
+        comfortableSpeed: g.comfortableSpeed,
+        tip: state.tip,
+        balls: balls.map((b) => ({
+          id: b.id,
+          p: b.position,
+          v: b.velocity,
+          w: b.angularVelocity,
+        })),
+        contact: lastTrajectory?.contactReport || "미타격",
+      };
+      $("diagnostics").textContent = JSON.stringify(
+        data,
+        (k, v) => (typeof v === "number" ? Math.round(v * 10000) / 10000 : v),
+        2,
+      );
+    }
+    camera.position.lerp(new THREE.Vector3(eye.x, eye.y, eye.z), mix);
+    look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
+    const headDelta = new THREE.Vector2(
+        camera.position.x - feet.x,
+        camera.position.z - feet.z,
+      ),
+      headLimit = human.maximumLean + human.headForward;
+    if (headDelta.length() > headLimit) {
+      headDelta.setLength(headLimit);
+      camera.position.x = feet.x + headDelta.x;
+      camera.position.z = feet.z + headDelta.y;
+    }
+    camera.position.y = Math.min(
+      camera.position.y,
+      human.standingEyeHeight - profile.table.height,
+    );
+    camera.lookAt(look);
+    initialized = true;
+  }
+  function scheduleTipMap() {
+    clearTimeout(tipMapTimer);
+    tipMapTimer = setTimeout(() => {
+      if (busy()) return;
+      const options = {
+        ball: cueBall,
+        balls,
+        direction: forward(),
+        requestedElevation: geometry().elevation,
+        profile,
+        human,
+        handedness: state.handedness,
+        style: state.style,
+      };
+      const map = feasibleTipMap(options),
+        ctx = $("tipMap").getContext("2d");
+      ctx.clearRect(0, 0, 140, 140);
+      for (const p of map) {
+        ctx.fillStyle = p.allowed
+          ? p.risk
+            ? "#d7994070"
+            : "#45856a30"
+          : "#1b2937c9";
+        ctx.fillRect(70 + p.x * 70 - 3.5, 70 - p.y * 70 - 3.5, 7.2, 7.2);
+      }
+    }, 80);
+  }
+  $("elevation").oninput = (e) => {
+    cancelPull();
+    state.elevation = Number(e.target.value);
+    sync();
+    scheduleTipMap();
+  };
+  $("bridgeStyle").onchange = (e) => {
+    state.style = e.target.value;
+    sync();
+    scheduleTipMap();
+  };
+  function practice(open) {
+    $("practice").hidden = !open;
+    $("practiceButton").setAttribute("aria-expanded", String(open));
+    if (open) syncEditor();
+  }
+  $("practiceButton").onclick = () => practice($("practice").hidden);
+  $("closePractice").onclick = () => practice(false);
+  for (const p of presets) {
+    const option = document.createElement("option");
+    option.value = p.id;
+    option.textContent = p.name;
+    $("preset").append(option);
+  }
+  function syncEditor() {
+    $("ballEditor").replaceChildren();
+    for (const b of balls) {
+      const row = document.createElement("div");
+      row.className = "ball-row";
+      const label = document.createElement("span");
+      label.textContent = {
+        white: "흰 공",
+        yellow: "노란 공",
+        red: "빨강 1",
+        red2: "빨강 2",
+      }[b.id];
+      row.append(label);
+      for (const axis of ["x", "z"]) {
+        const input = document.createElement("input");
+        input.type = "number";
+        input.step = ".01";
+        input.value = b.position[axis].toFixed(4);
+        input.id = `pos-${b.id}-${axis}`;
+        input.setAttribute("aria-label", `${label.textContent} ${axis} 좌표`);
+        row.append(input);
+      }
+      $("ballEditor").append(row);
+    }
+  }
+  function place(positions) {
+    for (const b of balls) {
+      const p = positions[b.id];
+      if (
+        !p ||
+        !p.every(Number.isFinite) ||
+        Math.abs(p[0]) > profile.table.length / 2 - b.radius + 1e-8 ||
+        Math.abs(p[1]) > profile.table.width / 2 - b.radius + 1e-8
+      )
+        throw new Error("공의 중심은 쿠션 안에 있어야 합니다.");
+      for (const other of balls) {
+        if (other.id === b.id) continue;
+        const q = positions[other.id];
+        if (
+          Math.hypot(p[0] - q[0], p[1] - q[1]) <
+          b.radius + other.radius - 1e-8
+        )
+          throw new Error("공이 겹치지 않게 배치해 주세요.");
+      }
+    }
+    for (const b of balls) {
+      const [x, z] = positions[b.id];
+      b.position.set(x, b.radius, z);
+      b.mesh.position.copy(b.position);
+      b.body.quaternion.identity();
+    }
+    lastTrajectory = null;
+    $("shotResult").textContent = "";
+    history = [];
+    cacheKey = "";
+    sync();
+    syncEditor();
+    scheduleTipMap();
+  }
+  $("applyPreset").onclick = () => {
+    if (busy()) return;
+    const p = presets.find((p) => p.id === $("preset").value);
+    try {
+      state.shot = null;
+      state.phase = "aim";
+      state.tip = { x: p.tip?.[0] || 0, y: p.tip?.[1] || 0 };
+      state.yaw = p.yaw;
+      state.elevation = Math.min(p.elevation || 0, profile.cue.maxElevation);
+      $("elevation").value = state.elevation;
+      state.standing = false;
+      state.retreat = 0;
+      place(presetPositions(p));
+      syncTip();
+      $("placementError").textContent = "";
+    } catch (e) {
+      $("placementError").textContent = e.message;
+    }
+  };
+  $("applyPositions").onclick = () => {
+    if (busy()) return;
+    try {
+      const positions = Object.fromEntries(
+        balls.map((b) => [
+          b.id,
+          ["x", "z"].map((a) => Number($(`pos-${b.id}-${a}`).value)),
+        ]),
+      );
+      place(positions);
+      $("placementError").textContent = "";
+    } catch (e) {
+      $("placementError").textContent = e.message;
+    }
+  };
+  function resize() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight, false);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  syncTip();
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(),
+      dt = Math.max(0, (now - lastTime) / 1000);
+    lastTime = now;
+    if (document.hidden) return;
+    playback.update(dt);
+    update(Math.min(dt, 0.1));
+    renderer.render(scene, camera);
+  });
+}

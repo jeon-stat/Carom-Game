@@ -38,7 +38,7 @@ def cue(data):
 cases=[]
 for i in range(30):
     angle=rng.uniform(-math.pi,math.pi);tip_angle=rng.uniform(-math.pi,math.pi);offset=rng.uniform(0,.65)
-    data={'speed':rng.uniform(.25,5),'tipOffset':{'x':offset*math.cos(tip_angle),'y':offset*math.sin(tip_angle)},'elevation':rng.uniform(0,12),'direction':{'x':math.sin(angle),'z':math.cos(angle)}}
+    data={'speed':rng.uniform(.25,5),'tipOffset':{'x':offset*math.cos(tip_angle),'y':offset*math.sin(tip_angle)},'elevation':rng.uniform(0,80),'direction':{'x':math.sin(angle),'z':math.cos(angle)}}
     b=ball();initial=body(b);_,b=InstantaneousPoint().resolve(cue(data),b)
     cases.append({'kind':'cue','input':initial,'cue':data,'expected':body(b)})
     b=ball(velocity=[rng.uniform(-2,2),rng.uniform(-2,2),0],spin=[rng.uniform(-80,80) for _ in range(3)])
@@ -70,6 +70,12 @@ for name,tip,positions,direction,elevation in [
     ('right',[.45,0],[('white',0,.25)],[0,1],0),
     ('three-balls',[.25,-.25],[('white',-.72,-.18),('red',.32,.12),('yellow',.82,-.28)],[1.04,.30],3),
     ('oblique',[.3,.2],[('white',-.2,-.2),('red',.3,.1)],[.63,.77],8),
+    # High-angle planar projections remain an independent pooltool 0.6 oracle.
+    # Flight/slate extension is separately tested analytically; these are 2D.
+    ('swerve-planar',[.4,-.2],[('white',0,-.35)],[0,1],10),
+    ('masse-left-planar',[-.4,-.2],[('white',0,-.35)],[0,1],70),
+    ('masse-right-planar',[.4,-.2],[('white',0,-.35)],[0,1],70),
+    ('masse-steep-planar',[.4,-.2],[('white',0,-.35)],[0,1],80),
 ]:
     data={'speed':2.1,'tipOffset':{'x':-tip[0],'y':tip[1]},'elevation':elevation,'direction':{'x':direction[0],'z':direction[1]}}
     table=pt.Table.from_table_specs(BilliardTableSpecs(l=profile['table']['length'],w=profile['table']['width'],height=profile['table']['height'],cushion_height=profile['table']['cushionHeight']))

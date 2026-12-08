@@ -42,6 +42,7 @@ export function classify(ball) {
   }
 }
 export function motion(ball, profile) {
+  if (ball.state === 4) return { a: [0, 0, -G], transition: Infinity };
   if (ball.state === 2) {
     const u = slip(ball),
       speed = norm(u),
@@ -78,9 +79,10 @@ export function evolve(ball, dt, profile) {
       ball.w[0] = -ball.v[1] / ball.r;
       ball.w[1] = ball.v[0] / ball.r;
     }
-    ball.w[2] =
-      Math.sign(ball.w[2]) *
-      Math.max(0, Math.abs(ball.w[2]) - spinRate(profile) * t);
+    if (ball.state !== 4)
+      ball.w[2] =
+        Math.sign(ball.w[2]) *
+        Math.max(0, Math.abs(ball.w[2]) - spinRate(profile) * t);
     remaining -= t;
     if (t >= transition - 1e-12) {
       if (ball.state === 2) {

@@ -1,0 +1,39 @@
+# Coupled shot feasibility
+
+## Anthropometric assumptions
+
+assets/player-profile.json contains stature 1.70 m, standing eye height 1.59 m, shoulder height 1.39 m, shoulder width 0.37 m, arm reach 0.70 m, pelvis height 0.91 m, lean limit 0.38 m, hand dimensions, grip search, bridge thresholds and strength assumptions.
+
+The user's stature is specified; the other values are representative **estimates**, not a measured Korean anthropometric percentile. [NASA anthropometric dimensions](https://ntrs.nasa.gov/api/citations/19710016468/downloads/19710016468.pdf) and [functional reach guidance](https://www.nasa.gov/reference/4-0-physical-characteristics-and-capabilities-vol-2/) inform the choice of variables. They do not establish a single fixed reach or strength for every person of this stature. Current acceleration/stability coefficients require player calibration.
+
+## Position search
+
+The feet and pelvis have a ground footprint outside the frame. A perimeter parameterization prevents traversing the table or cutting a corner during stance changes. For each bridge and grip distance, candidate perimeter offsets, lean distances and lean directions are evaluated. Both shoulder-to-hand distances, minimum grip-arm reach, shoulder height and eye/cue clearance must pass. The eye is bounded near the actual feet, below standing eye height.
+
+Search is finite and conservative. Failure means **the configured model found no supported pose**, not proof that no real person could execute it. No mechanical rest, extension cue, jumping onto the table, torso/leg IK or exact joint-angle model is included.
+
+## Automatic bridge
+
+Candidates use several lengths, not just ball-to-cushion distance. Open/closed normal, rail, raised, compact and massé poses share articulated finger coordinates with the renderer. Finger capsules and flattened palm/wrist ellipsoids test nearby balls; table/rail support and at least two supported fingertips are required. Support height, cue angle and reach determine candidate eligibility. Stability, natural arm reach and continuity score select among valid candidates.
+
+Previous bridge type receives a small hysteresis preference. Vertices/segments interpolate between poses, and the stroke freezes the chosen hand. The high-angle pose spreads support fingers beside the cue ball instead of through it. A nearby off-axis ball can force a compact bridge or make only one hand viable. The selected shape remains a procedural approximation; mesh transitions are not a continuous deformable hand collision solve.
+
+## Cue sweep and coupled ranges
+
+The cue is a 1.45 m taper from 6 mm shaft radius to 15 mm butt radius. Swept geometry covers all axial positions from maximum backswing through follow-through. Taper radius accounts for the furthest-forward cue position. Sphere distance minimizes over this volume; rail/cloth checks split at table/frame boundaries. This catches the butt hitting an obstacle even when a thin tip ray misses it.
+
+Minimum angle searches actual cue clearance **and a supported body/hand pose**. User elevation is continuous in concept and sampled at 1° in the controls; current feasible integer-angle ranges are calculated from the same geometry. Higher angles can be unavailable between two feasible ranges. They are not assumed possible because they lie below a global maximum.
+
+Backswing and follow-through use a conservative 2 mm search. Grip travel must remain inside arm reach, and the cue cannot sweep through cloth, rail or stationary obstructions behind the tip. Forward object balls require time-dependent contact analysis, rather than treating their initial positions as fixed follow-through obstacles.
+
+Maximum tip speed follows the available acceleration distance, bridge stability and elevation. Comfortable speed uses a lower acceleration assumption; it is displayed separately and does not prohibit stronger possible strokes. The power control caps the actual chosen percentage and shades unavailable power. “Maximum” means maximum under this model.
+
+The tip map is sampled at 0.1R spacing; dark cells are unavailable at the current angle, amber cells indicate increased miscue risk. Selecting a new point rechecks geometry, rather than trusting the coarse map. A valid point can become invalid after changing direction/angle/hand; shooting is then disabled with a reason. The outer 0.70R cap is only a grazing-contact bound, not the sole feasibility rule.
+
+## Known approximations
+
+- Discrete stance/bridge search, geometric arm envelopes and engineering strength model; no joint biomechanics or fatigue.
+- Hand support uses procedural capsules/ellipsoids. Collision-free interpolation between different hand poses is not formally guaranteed.
+- Conservative rectangular rail volume; cue shaft flex and detailed rounded tip/rail deformation are absent.
+- Near-object foul risk/report uses the estimated contact model in PHYSICS.md. It is a separate result from physical pose feasibility.
+- The diagnostic view visualizes the modeled volumes, not a guarantee that a measured human body fits them.

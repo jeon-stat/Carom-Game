@@ -1,0 +1,31 @@
+# Implementation progress
+
+## Phase 1 — player and viewpoint
+
+Implemented and executed before extending contact physics: ground perimeter position, two-arm reach search, handedness affecting the whole pose, automatic bridges, shared procedural hand/collision pose, bounded eye and a frozen shot stance. The browser was used to shoot and observe. Subsequent visual inspection corrected the high-angle eye offset. Pelvis is a virtual ground-constrained point; no full body is rendered.
+
+## Phase 2 — coupled constraints
+
+Implemented and tested: tapered cue swept volume, hand/ball/support clearance, dynamic minimum and feasible angles, tip feasibility map, gripped stroke bounds, maximum/comfortable speed, exact chosen impact speed in the stroke, reason for blocked shots and compact practice controls. Fixed 12° legacy clearance expectations remain tested explicitly under the former limit.
+
+## Phase 3 — advanced physics
+
+Implemented and executed: 3D velocity/spin, ballistic flight, slate impulse, finite spatial rail collision, 3D airborne sphere impulse, natural cloth-friction swerve/massé, deterministic estimated chalk-slip onset and timed contact-interval reports. Tests cover mirrored massé, high-angle bounce, changed angle/speed and close thin cuts. The original planar solver remains independently comparable.
+
+The allowed interim contact model is explicitly approximate: double-hit/push reports do not integrate leather-tip compliance or secondary force into the trajectory. Exact ni-kkŭ/post-foul physics is **not completed**. Spatial coefficients and human strength/reach are not experimentally calibrated.
+
+## Phase 4 — visual and interaction refinement
+
+Implemented: separate left/right procedural hand articulation, open/closed/rail/raised/compact/massé configurations, pose smoothing/hysteresis, stable bridge during stroke, accelerated cue and finite follow-through, hand withdrawal, grounded observation transition, high-angle eye/cue clearance, responsive controls and local synthesized impact sound. A panel provides 20 required layouts, editable coordinates and geometry/velocity/spin/friction/trajectory diagnostics.
+
+The hand is a lightweight procedural asset; photo-level skin anatomy and deformable hand transitions are not completed. No full-body character or unnecessary external renderer/backend was introduced.
+
+## Remaining evidence and work
+
+- Fit friction, slate bounce, cushion and cue parameters to measured trajectories on a real carom table.
+- Add a compliant finite-contact tip solver for true secondary impulses and calibrated foul adjudication.
+- Validate reach/strength against people of the specified stature and improve joint-limit modeling.
+- Replace/refine the procedural hand with a licensed anatomical hand asset if photo-level fidelity is required.
+- Model cushion launch, exact sloped rail contact, shaft flex and lost-ball floor motion if those become required.
+
+These are specific remaining physical/visual limitations, not claims hidden by scripted ball motion. GitHub Pages remains the entire runtime; local files and a running PC are not required after deployment.

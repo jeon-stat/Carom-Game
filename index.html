@@ -20,9 +20,17 @@
       ></canvas>
       <header class="topbar">
         <div class="brand">
-          <strong>CAROM<span> / </span></strong><span>자유 연습</span>
+          <strong>CAROM<span> / </span></strong
+          ><span>한국식 4구 · 자유 연습</span>
         </div>
         <div class="top-actions">
+          <button
+            id="practiceButton"
+            aria-expanded="false"
+            aria-controls="practice"
+          >
+            연습
+          </button>
           <button id="undoButton" disabled>한 수 전</button>
           <button id="resetButton">새 배치</button>
           <button id="helpButton" aria-expanded="false" aria-controls="help">
@@ -42,14 +50,50 @@
           왼쪽으로 당겼다가 놓기 · 힘과 타격
         </p>
         <p>
-          방향키 · 미세 조준 / Shift · 더 천천히<br />Space 누르기 · 일어서서
-          배치 보기<br />Enter · 보통 힘으로 치기 / Esc · 타격 취소
+          방향키 · 미세 조준 / Shift · 더 천천히<br />큐 각도 · 기울기 조절 /
+          연습 · 배치·진단<br />Space 누르기 · 일어서서 배치 보기<br />Enter ·
+          보통 힘으로 치기 / Esc · 타격 취소
         </p>
         <p>
-          쿠션 가까이에서는 큐가 자동으로 살짝 들립니다. 큐가 공에 걸리면
-          방향이나 당점을 바꿔 주세요.
+          브리지와 자세는 자동으로 선택됩니다. 오른손 버튼으로 손잡이를 바꿀 수
+          있습니다. 배치 보기에서 A / D로 테이블 주변을 걸으며 살펴보세요. S / W
+          또는 뒤로 한 걸음 버튼으로 물러서면 테이블을 더 넓게 볼 수 있습니다.
         </p>
         <button id="closeHelp">알겠습니다</button>
+      </aside>
+      <aside id="practice" hidden>
+        <div class="panel-title">
+          <strong>연습실</strong
+          ><button id="closePractice" aria-label="연습실 닫기">닫기</button>
+        </div>
+        <label for="preset">테스트 배치</label
+        ><select id="preset"></select>
+        <button id="applyPreset">배치 적용</button>
+        <label for="bridgeStyle">일반 브리지</label
+        ><select id="bridgeStyle">
+          <option value="auto">자동 · 오픈</option>
+          <option value="closed">클로즈드</option>
+        </select>
+        <details>
+          <summary>공 직접 배치 · 단위 m</summary>
+          <div id="ballEditor"></div>
+          <button id="applyPositions">좌표 적용</button>
+          <p id="placementError" role="status"></p>
+        </details>
+        <label class="debug-toggle"
+          ><input id="soundToggle" type="checkbox" checked /> 타격음</label
+        >
+        <label class="debug-toggle"
+          ><input id="debugToggle" type="checkbox" /> 기하·물리 진단 표시</label
+        >
+        <details id="diagnosticDetails">
+          <summary>수치 진단</summary>
+          <pre id="diagnostics"></pre>
+        </details>
+        <p class="model-note">
+          도달 범위·힘은 170cm 성인의 추정 모델입니다. 실제 개인별 측정치와 다를
+          수 있습니다.
+        </p>
       </aside>
       <footer class="shot-bar">
         <div class="tip-control">
@@ -58,7 +102,13 @@
             aria-label="당점 선택. 방향키로 이동, Home으로 중앙"
             title="당점 선택"
           >
-            <span class="safe-area"></span
+            <canvas
+              id="tipMap"
+              width="140"
+              height="140"
+              aria-hidden="true"
+            ></canvas
+            ><span class="safe-area"></span
             ><span class="ball-axis horizontal"></span
             ><span class="ball-axis vertical"></span
             ><span id="spinThumb"></span>
@@ -68,18 +118,39 @@
             ><button id="centerTip" aria-label="당점 중앙으로">중앙으로</button>
           </div>
         </div>
+        <div class="shot-options">
+          <label for="elevation"
+            >큐 각도 <output id="angleValue">자동</output></label
+          >
+          <input
+            id="elevation"
+            type="range"
+            min="0"
+            max="80"
+            value="0"
+            step="1"
+            aria-label="큐 기울기"
+          />
+          <small id="angleRange"></small><small id="speedRange"></small>
+        </div>
         <div class="action-control">
+          <button id="handButton" title="손잡이 전환">오른손</button>
           <button id="viewButton" aria-pressed="false">배치 보기</button>
           <button
             id="shootButton"
             disabled
             aria-label="타격. 왼쪽으로 당긴 뒤 놓으면 칩니다. Enter로도 칠 수 있습니다."
           >
-            <span id="powerFill"></span><span id="shootLabel">준비 중</span
+            <span id="powerFill"></span><span id="powerLimit"></span
+            ><span id="comfortableLimit"></span
+            ><span id="shootLabel">준비 중</span
             ><span id="powerLabel">← 당겨서 힘 조절</span>
           </button>
         </div>
       </footer>
+      <button id="stepBack" hidden>뒤로 한 걸음</button>
+      <p id="shotResult" class="shot-result" role="status"></p>
+      <p class="bridge-label" id="bridgeLabel"></p>
       <p class="aim-hint" id="aimHint">드래그로 조준 · 방향키로 미세 조정</p>
       <noscript>이 게임을 실행하려면 JavaScript가 필요합니다.</noscript>
     </main>
