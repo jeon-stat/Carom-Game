@@ -125,7 +125,7 @@ export const presets = [
     name: "19 장애물 우회 연습",
     white: [0, -0.35],
     red: [0, 0.02],
-    yaw: 0.4,
+    yaw: 0,
     elevation: 65,
     tip: [0.55, -0.25],
   },

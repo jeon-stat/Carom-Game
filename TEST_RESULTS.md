@@ -2,7 +2,7 @@
 
 ## Automated behavior and geometry
 
-`npm test`: 56 tests. Coverage includes original cue sign/rotation/playback regressions; quartic CCD; draw/follow and spin; energy and bounded motion; ground feet and two-arm reach; handed eye/stance changes; compact/rail/raised/massé supports; full tapered cue sweep; exact chosen tip speed at contact; constrained stroke length; all 20 reproducible four-ball layouts; right-hand blocked/left-hand possible layout; thin legal close cut vs estimated double contact; spatial ballistic/slate/rail/sphere motion, mirrored massé, angle/power effects, miscue onset and finite four-ball spatial trajectories.
+`npm test`: 57 tests. Coverage includes original cue sign/rotation/playback regressions; quartic CCD; draw/follow and spin; energy and bounded motion; ground feet and two-arm reach; handed eye/stance changes; compact/rail/raised/massé supports; full tapered cue sweep; exact chosen tip speed at contact; constrained stroke length; all 20 reproducible four-ball layouts; right-hand blocked/left-hand possible layout; thin legal close cut vs estimated double contact; spatial ballistic/slate/rail/sphere motion, mirrored massé, angle/power effects, miscue onset and finite four-ball spatial trajectories.
 
 Test fixtures are initial conditions. The scenarios call the real solver; they do not substitute prerecorded trajectories. Assertions about reach are relative to the configured model. Contact tests assert the explicit estimated report, not a calibrated foul verdict.
 
@@ -47,3 +47,5 @@ The deployed [game](https://jeon-stat.github.io/Carom-Game/) was opened independ
 During this check, an available very short backswing was omitted from the angle map because the fast map used a 4 mm minimum while the actual solver used 2 mm. Both now use 2 mm. Added tests check every playable preset and the next shot after the real opening sequence for consistency between the chosen angle and its displayed range. This is a display/feasibility boundary correction; the independent ball impulse/cloth kernels are unchanged.
 
 Closed-bridge selection and rejection of out-of-table coordinate edits were additionally exercised through the practice UI. The remaining physical and visual limitations above still apply.
+
+The massé bypass preset now aims directly at the obstacle on the initial straight line. Its regression requires the actual computed cue-ball path to clear the obstacle, travel beyond its depth and have no collision with that obstacle. This prevents a diagonally aimed straight shot from being mislabeled as a massé bypass example.

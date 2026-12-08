@@ -167,3 +167,34 @@ test("next-shot ranges include a feasible short stroke after an actual opening s
     ),
   );
 });
+
+test("massé bypass example clears a ball on the initial straight aiming line and travels beyond it", () => {
+  const { balls, direction } = scenario("around"),
+    obstacle = balls.find((b) => b.id === "red"),
+    cue = balls[0];
+  const dx = obstacle.position.x - cue.position.x,
+    dz = obstacle.position.z - cue.position.z;
+  assert.ok(
+    Math.abs(dx * direction.z - dz * direction.x) <
+      cue.radius + obstacle.radius,
+  );
+  const result = play("around"),
+    path = result.frames.map((f) => f.balls.find((b) => b.id === "white"));
+  assert.ok(
+    Math.max(...path.map((p) => p.z)) > obstacle.position.z + 2 * cue.radius,
+  );
+  assert.ok(
+    Math.min(
+      ...path.map((p) =>
+        Math.hypot(p.x - obstacle.position.x, p.z - obstacle.position.z),
+      ),
+    ) >
+      2 * cue.radius,
+  );
+  assert.ok(
+    !result.events.some(
+      (e) =>
+        e.kind === "ball" && e.ids.includes("white") && e.ids.includes("red"),
+    ),
+  );
+});
