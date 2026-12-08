@@ -49,7 +49,9 @@ for i in range(30):
     theta=rng.uniform(-math.pi,math.pi)
     one=ball(velocity=[rng.uniform(-2,2),rng.uniform(-2,2),0],spin=[rng.uniform(-80,80) for _ in range(3)])
     two=ball('red',[2*r*math.cos(theta),2*r*math.sin(theta),r],velocity=[rng.uniform(-2,2),rng.uniform(-2,2),0],spin=[rng.uniform(-80,80) for _ in range(3)])
-    initial=[body(one),body(two)];one,two=FrictionalInelastic().resolve(one,two)
+    # Compare the impulse kernel itself. resolve() also applies a simulator-only
+    # positional spacer, which would change the kernel's input contact normal.
+    initial=[body(one),body(two)];one,two=FrictionalInelastic().solve(one,two)
     cases.append({'kind':'ball','input':initial,'expected':[body(one),body(two)]})
     b=ball(velocity=[rng.uniform(.1,3),rng.uniform(-2,2),0],spin=[rng.uniform(-80,80) for _ in range(3)])
     initial=body(b);b.state.rvw=han2005(b.state.rvw,np.array([1.,0.,0.]),r,m,profile['table']['cushionHeight'],p['cushionRestitution'],p['cushionFriction'])
@@ -73,7 +75,8 @@ for name,tip,positions,direction,elevation in [
     result=pt.simulate(pt.System(cue=cue(data),table=table,balls=balls),engine=PhysicsEngine(resolver=resolver),continuous=False,inplace=False)
     request={'shotId':name,'profileId':profile['id'],'cueBallId':'white','cue':data,'balls':[{'ballId':identifier,'position':{'x':x,'y':r,'z':z},'radius':r,'mass':m} for identifier,x,z in positions]}
     expected=[{'id':b.id,'x':float(b.state.rvw[0,1]-profile['table']['length']/2),'z':float(b.state.rvw[0,0]-profile['table']['width']/2)} for b in result.balls.values()]
-    shots.append({'name':name,'request':request,'expected':expected,'duration':result.t})
+    histories={b.id:[{'t':float(state.t),'p':state.rvw[0].tolist(),'v':state.rvw[1].tolist(),'w':state.rvw[2].tolist(),'state':int(state.s)} for state in b.history] for b in result.balls.values()}
+    shots.append({'name':name,'request':request,'expected':expected,'duration':result.t,'histories':histories})
 output=Path(sys.argv[1]);output.parent.mkdir(parents=True,exist_ok=True)
 output.write_text(json.dumps({'cases':cases,'shots':shots}),encoding='utf-8')
 print(f'Generated {len(cases)} kernel comparisons and {len(shots)} complete shot references')
