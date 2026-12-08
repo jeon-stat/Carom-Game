@@ -1,5 +1,0 @@
---extra-index-url https://archive.panda3d.org/
-fastapi>=0.115,<1
-uvicorn[standard]>=0.30,<1
-numpy>=1.26,<3
-pooltool-billiards==0.6.0

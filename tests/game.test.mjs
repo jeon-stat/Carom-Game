@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { buildShotRequest } from "../shotRequestBuilder.js";
+import { buildShotRequest } from "../src/shotRequestBuilder.js";
 import {
   constrainTip,
   contactPoint,
   resolveShotGeometry,
   speedFromPull,
-} from "../shotGeometry.js";
-import { advanceRotation, TrajectoryPlayer } from "../trajectoryPlayer.js";
+} from "../src/shotGeometry.js";
+import { advanceRotation, TrajectoryPlayer } from "../src/trajectoryPlayer.js";
 const profile = JSON.parse(
-  readFileSync(new URL("../physics-profile.json", import.meta.url)),
+  readFileSync(new URL("../assets/physics-profile.json", import.meta.url)),
 );
 const ball = {
   id: "white",

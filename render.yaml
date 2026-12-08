@@ -1,6 +1,0 @@
-services:
-  - type: web
-    name: carom-game-pooltool
-    env: docker
-    plan: free
-    autoDeploy: true
