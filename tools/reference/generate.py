@@ -93,7 +93,16 @@ balls={identifier:ball(identifier,[z+profile['table']['width']/2,x+profile['tabl
 resolver=default_resolver();resolver.ball_linear_cushion=Han2005Linear()
 result=pt.simulate(pt.System(cue=cue(data),table=table,balls=balls),engine=PhysicsEngine(resolver=resolver),t_final=.5,inplace=False)
 segment_request={'shotId':'headon-draw-initial','profileId':profile['id'],'cueBallId':'white','cue':data,'balls':[{'ballId':identifier,'position':{'x':x,'y':r,'z':z},'radius':r,'mass':m} for identifier,x,z in positions]}
-segment_expected=[{'id':b.id,'x':float(b.state.rvw[0,1]-profile['table']['length']/2),'z':float(b.state.rvw[0,0]-profile['table']['width']/2),'vx':float(b.state.rvw[1,1]),'vz':float(b.state.rvw[1,0]),'wx':float(b.state.rvw[2,1]),'wy':float(b.state.rvw[2,2]),'wz':float(b.state.rvw[2,0])} for b in result.balls.values()]
+# pooltool's t_final stops at the next discrete event, not necessarily exactly
+# at the requested time. Read the continuous sample at 0.5 s, not final state.
+pt.continuize(result,dt=.01,inplace=True)
+segment_expected=[]
+for b in result.balls.values():
+    rvws,states,times=b.history_cts.vectorize()
+    index=int(np.argmin(np.abs(times-.5)))
+    assert abs(times[index]-.5)<1e-8
+    state=rvws[index]
+    segment_expected.append({'id':b.id,'x':float(state[0,1]-profile['table']['length']/2),'z':float(state[0,0]-profile['table']['width']/2),'vx':float(state[1,1]),'vz':float(state[1,0]),'wx':float(state[2,1]),'wy':float(state[2,2]),'wz':float(state[2,0])})
 segments=[{'request':segment_request,'time':.5,'expected':segment_expected}]
 output=Path(sys.argv[1]);output.parent.mkdir(parents=True,exist_ok=True)
 output.write_text(json.dumps({'cases':cases,'shots':shots,'segments':segments}),encoding='utf-8')
