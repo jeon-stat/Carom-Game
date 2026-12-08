@@ -151,11 +151,14 @@ export class DebugView {
       this.line(
         [
           add(
-            add(g.contact, mul(back, -(g.maxFollow || 0))),
+            add(g.cueOrigin || g.contact, mul(back, -(g.maxFollow || 0))),
             mul(r, offset * profile.cue.shaftRadius),
           ),
           add(
-            add(g.contact, mul(back, profile.cue.length + (g.maxBack || 0))),
+            add(
+              g.cueOrigin || g.contact,
+              mul(back, profile.cue.length + (g.maxBack || 0)),
+            ),
             mul(r, offset * profile.cue.buttRadius),
           ),
         ],

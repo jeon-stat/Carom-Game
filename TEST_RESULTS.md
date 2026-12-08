@@ -38,7 +38,7 @@ The actual local game was run in the browser with the real module worker:
 
 ## Limits of these results
 
-No measured real-table data has been fitted. Ballistic/slate/airborne behavior is tested against equations and invariants, not a complete independent spatial simulator. The hand is procedural, not a scanned or photorealistic asset. Ni-kkŭ/push detection does not apply secondary impulses; actual post-foul dynamics and exact rule adjudication remain unverified. A model passing these tests is not identical to real billiards.
+No measured real-table data has been fitted. Ballistic/slate/airborne behavior is tested against equations and invariants, not a complete independent spatial simulator. The original release used a procedural hand. The current release uses a licensed anatomical mesh, with remaining high-angle skin/visibility limits described in FIRST_PERSON.md. Ni-kkŭ/push detection does not apply secondary impulses; actual post-foul dynamics and exact rule adjudication remain unverified. A model passing these tests is not identical to real billiards.
 
 ## Public Pages verification
 
@@ -49,3 +49,15 @@ During this check, an available very short backswing was omitted from the angle 
 Closed-bridge selection and rejection of out-of-table coordinate edits were additionally exercised through the practice UI. The remaining physical and visual limitations above still apply.
 
 The massé bypass preset now aims directly at the obstacle on the initial straight line. Its regression requires the actual computed cue-ball path to clear the obstacle, travel beyond its depth and have no collision with that obstacle and stay within the sticking-contact chalk limit (no estimated miscue). This prevents a diagonally aimed straight shot from being mislabeled as a massé bypass example.
+
+## First-person revision · 2026-12-08
+
+Added regressions independently check rounded tip/ball tangency across seven elevations and three yaws, selected offsets within the finite leather cap, sagittal eye alignment, bounded head position, lower-foreground bridge projection, exact shaft/channel collinearity, both hands and the actual deformed skin against cloth/rail/balls/cue in all playable presets. Closed bridge is required to remain a closed bridge, not silently become a compact open pose. Representative maximum backswing/follow-through skin positions are also checked. A low pose near a rail now requires 5° instead of 4° to clear the forearm; the regression asserts the lower pose is rejected.
+
+The new checks are geometric and numerical invariants, not experimental human/skin validation. They sample skin vertices; no claim is made that all triangles and all intermediate arbitrary poses are collision-free. Existing ball motion kernels and physics-profile.json are unchanged.
+
+Browser observations at 1280 × 720: open/closed both hands; top/bottom/left/right offsets; rail support; cue ball frozen to both long and short rails; raised support; rear obstacle; 60° and 70° massé; left-handed 60°; a real worker-driven shot followed by standing observation. [18 JPEGs and reference comparison notes](docs/VISUAL_REVIEW.md) are retained. No warning/error entries were reported in the observed local browser session.
+
+Remaining: forearm-end visibility forces cue-only rendering in some rail/high cases; 60° massé skin folds remain visibly angular. The eye stays fixed to the first-person rig in these cases. No measured real-table or anthropometric calibration has been added.
+
+Local final verification: **60/60 Node tests passed**, static build succeeded, `git diff --check` passed. Fresh independent pooltool comparisons remain part of the Pages deployment workflow.

@@ -1,4 +1,4 @@
-import { clamp, contactPoint } from "./shotGeometry.js";
+import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
 import {
   axisOf,
   add,
@@ -128,6 +128,30 @@ export function solveShot({
   style = "auto",
   computeRange = true,
 }) {
+  const tipFrame = cueTipFrame(
+    ball,
+    direction,
+    tip,
+    requestedElevation,
+    profile,
+  );
+  if (!tipFrame.allowed)
+    return {
+      blocked: true,
+      reason: "선택한 당점이 실제 큐팁의 둥근 접촉면을 벗어납니다.",
+      elevation: requestedElevation,
+      contact: tipFrame.contact,
+      cueOrigin: tipFrame.origin,
+      axis: tipFrame.axis,
+      minElevation: 0,
+      maxElevation: profile.cue.maxElevation,
+      bridge: null,
+      candidates: [],
+      maxBack: 0,
+      maxFollow: 0,
+      maxSpeed: 0,
+      comfortableSpeed: 0,
+    };
   let minElevation = null,
     lastReason = "손이 닿고 큐를 지지할 수 있는 자세가 없습니다.";
   // Minimal rail/ball clearance first; body/bridge then selects feasible angles.
@@ -138,7 +162,7 @@ export function solveShot({
     e <= Math.min(profile.cue.maxElevation, human.maximumElevation);
     e += 1
   ) {
-    const c = contactPoint(ball, direction, tip, e),
+    const c = cueTipFrame(ball, direction, tip, e, profile).origin,
       a = axisOf(direction, e);
     const test = cueSweepClear(c, a, balls, ball.id, profile, 0, 0);
     if (test.clear) {
@@ -186,7 +210,7 @@ export function solveShot({
     0,
     maxElevation,
   );
-  const c = contactPoint(ball, direction, tip, elevation),
+  const c = cueTipFrame(ball, direction, tip, elevation, profile).origin,
     a = axisOf(direction, elevation);
   const sweep = cueSweepClear(c, a, balls, ball.id, profile, 0, 0);
   const p = solvePosture({
@@ -222,7 +246,21 @@ export function solveShot({
   let maxBack = 0,
     maxFollow = 0;
   // Arm and full-cue swept volumes are monotone in extension. 2 mm resolution.
-  for (let b = 0.002; b <= human.maximumBackswing + 0.0001; b += 0.002) {
+  const supportOffset = {
+    x: p.bridge.support.x - c.x,
+    y: p.bridge.support.y - c.y,
+    z: p.bridge.support.z - c.z,
+  };
+  const supportLength = -(
+    supportOffset.x * a.x +
+    supportOffset.y * a.y +
+    supportOffset.z * a.z
+  );
+  const supportedBack = Math.min(
+    human.maximumBackswing,
+    supportLength - human.minimumTipAheadOfBridge,
+  );
+  for (let b = 0.002; b <= supportedBack + 0.0001; b += 0.002) {
     if (
       !bodySweepClear(p.bridge, a, b, 0, human) ||
       !cueSweepClear(c, a, balls, ball.id, profile, b, 0).clear

@@ -16,7 +16,7 @@ Search is finite and conservative. Failure means **the configured model found no
 
 Candidates use several lengths, not just ball-to-cushion distance. Open/closed normal, rail, raised, compact and massé poses share articulated finger coordinates with the renderer. Finger capsules and flattened palm/wrist ellipsoids test nearby balls; table/rail support and at least two supported fingertips are required. Support height, cue angle and reach determine candidate eligibility. Stability, natural arm reach and continuity score select among valid candidates.
 
-Previous bridge type receives a small hysteresis preference. Vertices/segments interpolate between poses, and the stroke freezes the chosen hand. The high-angle pose spreads support fingers beside the cue ball instead of through it. A nearby off-axis ball can force a compact bridge or make only one hand viable. The selected shape remains a procedural approximation; mesh transitions are not a continuous deformable hand collision solve.
+Previous bridge type receives a small hysteresis preference. Anatomical bone transforms update synchronously with the solved cue axis, and the stroke freezes the chosen hand. The high-angle pose spreads support fingers beside the cue ball instead of through it. A nearby off-axis ball can force a compact bridge or make only one hand viable. The licensed hand skin follows these same bone coordinates. Bounded pose-space skin corrections remove small shaft/support overlaps; this is not a continuous deformable hand collision solver.
 
 ## Cue sweep and coupled ranges
 
@@ -24,16 +24,16 @@ The cue is a 1.45 m taper from 6 mm shaft radius to 15 mm butt radius. Swept geo
 
 Minimum angle searches actual cue clearance **and a supported body/hand pose**. User elevation is continuous in concept and sampled at 1° in the controls; current feasible integer-angle ranges are calculated from the same geometry. Higher angles can be unavailable between two feasible ranges. They are not assumed possible because they lie below a global maximum.
 
-Backswing and follow-through use a conservative 2 mm search. Grip travel must remain inside arm reach, and the cue cannot sweep through cloth, rail or stationary obstructions behind the tip. Forward object balls require time-dependent contact analysis, rather than treating their initial positions as fixed follow-through obstacles.
+Backswing and follow-through use a conservative 2 mm search. Backswing also leaves at least 20 mm of tip ahead of the actual bridge channel; the cue cannot slip backwards out of its support. Grip travel must remain inside arm reach, and the cue cannot sweep through cloth, rail or stationary obstructions behind the tip. Forward object balls require time-dependent contact analysis, rather than treating their initial positions as fixed follow-through obstacles.
 
 Maximum tip speed follows the available acceleration distance, bridge stability and elevation. Comfortable speed uses a lower acceleration assumption; it is displayed separately and does not prohibit stronger possible strokes. The power control caps the actual chosen percentage and shades unavailable power. “Maximum” means maximum under this model.
 
-The tip map is sampled at 0.1R spacing; dark cells are unavailable at the current angle, amber cells indicate increased miscue risk. Selecting a new point rechecks geometry, rather than trusting the coarse map. A valid point can become invalid after changing direction/angle/hand; shooting is then disabled with a reason. The outer 0.70R cap is only a grazing-contact bound, not the sole feasibility rule.
+The tip map is sampled at 0.1R spacing; dark cells are unavailable at the current angle, amber cells indicate increased miscue risk. Selecting a new point rechecks geometry, rather than trusting the coarse map. A valid point can become invalid after changing direction/angle/hand; shooting is then disabled with a reason. The outer 0.70R cap is only a general offset bound. The finite rounded leather additionally requires `offset × tipCurvatureRadius ≤ shaftRadius` (about 0.566R for this profile), so a contact must lie on the real cap. The selected spherical contact remains the physics input; the shaft axis is translated by the cap normal to make that contact tangent.
 
 ## Known approximations
 
 - Discrete stance/bridge search, geometric arm envelopes and engineering strength model; no joint biomechanics or fatigue.
-- Hand support uses procedural capsules/ellipsoids. Collision-free interpolation between different hand poses is not formally guaranteed.
+- Hand feasibility uses capsules/ellipsoids and an estimated partial-forearm envelope. The rendered anatomical skin has vertex clearance regression checks and bounded contact correctives, rather than a general continuous skin collision proof.
 - Conservative rectangular rail volume; cue shaft flex and detailed rounded tip/rail deformation are absent.
 - Near-object foul risk/report uses the estimated contact model in PHYSICS.md. It is a separate result from physical pose feasibility.
 - The diagnostic view visualizes the modeled volumes, not a guarantee that a measured human body fits them.

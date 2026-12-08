@@ -17,7 +17,7 @@ const ball = (x, z, id = "white") => ({
   radius: profile.ball.radius,
   position: { x, y: profile.ball.radius, z },
 });
-const solve = (b, e = 4, handedness = 1) =>
+const solve = (b, e = 5, handedness = 1) =>
   solvePosture({
     ball: b,
     balls: [b],
@@ -40,6 +40,11 @@ test("all virtual feet remain outside table and frame, including corners", () =>
     );
 });
 test("a normal reachable shot has supported bridge and bounded arms", () => {
+  assert.equal(
+    solve(ball(0, -0.35), 4).blocked,
+    true,
+    "forearm must clear the nearby rail before a pose is accepted",
+  );
   const result = solve(ball(0, -0.35));
   assert.ok(result.bridge);
   assert.ok(result.bridge.body.reach <= human.armReach);
@@ -48,13 +53,13 @@ test("a normal reachable shot has supported bridge and bounded arms", () => {
     result.bridge.body.eye.y < human.standingEyeHeight - profile.table.height,
   );
 });
-test("handedness changes body and eye positions as well as finger mirroring", () => {
+test("handedness changes body while both eyes remain in the cue sagittal plane", () => {
   const b = ball(0, -0.35),
-    one = solve(b, 4, 1).bridge,
-    two = solve(b, 4, -1).bridge;
+    one = solve(b, 5, 1).bridge,
+    two = solve(b, 5, -1).bridge;
   assert.ok(one && two);
   assert.ok(Math.abs(one.body.feet.x - two.body.feet.x) > 0.1);
-  assert.notEqual(one.body.eye.x, two.body.eye.x);
+  assert.equal(one.body.eye.x, two.body.eye.x);
   assert.equal(
     handPose("open", 0.04, 1).palm.x,
     -handPose("open", 0.04, -1).palm.x,

@@ -18,6 +18,7 @@ Theory and references: https://ekiefl.github.io/2020/04/24/pooltool-theory/
 ## Three.js
 
 `vendor/three.module.min.js` and `vendor/three.core.min.js` are unmodified Three.js 0.179.1 files.
+`vendor/addons/GLTFLoader.js` and `BufferGeometryUtils.js` are from Three.js r179; only import paths were changed to local vendored modules.
 Copyright 2010–2025 Three.js Authors. MIT license, copied to `licenses/three-MIT.txt`.
 Project: https://github.com/mrdoob/three.js/tree/r179
 
@@ -36,7 +37,23 @@ Coulomb miscue branch. License remains `licenses/pooltool-APACHE-2.0.txt`.
 
 The hand articulation, posture search, cue sweep, contact reports, static practice UI,
 synthetic sound and spatial collision scheduler are authored in this repository.
-The hand texture is generated procedurally; no reference photograph is shipped.
+No reference photograph or commercial simulator screenshot is shipped.
+
+## Anatomical bridge hand
+
+`assets/models/bridge-hand.glb` adapts the **Posable anatomical right hand** from
+Innerscene, a cropped MakeHuman/MPFB anatomical hand dedicated to CC0-1.0.
+Source: https://www.innerscene.com/tools/library/3d-parts/posable-anatomical-right-hand-f6098b4f
+Download: https://www.innerscene.com/api/library/posable-anatomical-right-hand-f6098b4f/download
+Terms: https://www.innerscene.com/tools/library/terms
+License: https://creativecommons.org/publicdomain/zero/1.0/
+Source SHA-256: `4e9a6219f4147f80fbd29cd4c349e1ae1d59d436d81822a0da8247984cb2d4e9`.
+
+Changes: metric 185 mm hand, corrected local frame, flattened bone hierarchy,
+original skin weights retained, wrist cap replaced by a connected partial forearm,
+shared finger poses and bounded skin contact correctives. `tools/assets/prepare-hand.mjs`
+reproduces the derivative from the source GLB. The source copyright/CC0 notice is
+also retained in the derivative GLB. CC0 legal text: `licenses/hand-CC0-1.0.txt`.
 
 `tailuge/billiards` (GPL-3.0) was inspected as a reference only. None of its source
 or assets is copied, vendored or imported into this project.

@@ -37,6 +37,43 @@ export function contactPoint(ball, forward, tip, elevation) {
   };
 }
 
+// The spherical leather tip touches Q; its shaft axis passes through the
+// sphere centre, not through Q for an off-centre hit. Physics still receives Q.
+export function cueTipFrame(ball, forward, tip, elevation, profile) {
+  const contact = contactPoint(ball, forward, tip, elevation),
+    t = (elevation * Math.PI) / 180;
+  const axis = {
+    x: forward.x * Math.cos(t),
+    y: -Math.sin(t),
+    z: forward.z * Math.cos(t),
+  };
+  const radius = profile.cue.tipCurvatureRadius;
+  const normal = {
+    x: (contact.x - ball.position.x) / ball.radius,
+    y: (contact.y - ball.radius) / ball.radius,
+    z: (contact.z - ball.position.z) / ball.radius,
+  };
+  const centre = {
+    x: contact.x + normal.x * radius,
+    y: contact.y + normal.y * radius,
+    z: contact.z + normal.z * radius,
+  };
+  const origin = {
+    x: centre.x + axis.x * radius,
+    y: centre.y + axis.y * radius,
+    z: centre.z + axis.z * radius,
+  };
+  return {
+    contact,
+    axis,
+    centre,
+    origin,
+    radius,
+    allowed:
+      Math.hypot(tip.x, tip.y) * radius <= profile.cue.shaftRadius + 1e-10,
+  };
+}
+
 export function resolveShotGeometry(ball, forward, tip, profile, balls = []) {
   const backward = { x: -forward.x, z: -forward.z };
   for (

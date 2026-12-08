@@ -47,5 +47,12 @@
     "masse": 0.55
   },
   "minimumStrengthAngleFactor": 0.35,
-  "backswingSeconds": 0.18
+  "backswingSeconds": 0.18,
+  "aimEyeDistance": 0.68,
+  "eyeAboveCue": 0.115,
+  "aimLookAhead": 0.65,
+  "neckReach": 0.35,
+  "minimumTipAheadOfBridge": 0.02,
+  "forearmLength": 0.3,
+  "upperArmLength": 0.34
 }

@@ -13,7 +13,7 @@ The former three-ball layout, 12° cue limit, shaft-ray clearance and free camer
 | main.js                   | Three.js scene, metric table/cue and four ball meshes                                        |
 | app.js                    | Input, immutable shot snapshot, UI and stance/camera lifecycle                               |
 | posture.js                | Support candidates, shared articulated hand pose, hand clearance, two-arm/eye/feet geometry  |
-| bridgeHand.js             | Procedural hand meshes driven by the shared pose                                             |
+| bridgeHand.js             | CC0 skinned anatomical hand, connected forearm and pose-space skin contacts                  |
 | shotConstraints.js        | Full tapered cue sweep, minimum angle, allowable pose/ranges and stroke/strength bounds      |
 | stroke.js                 | Tip motion with chosen impact speed and available follow-through                             |
 | physics/models.js         | Retained pooltool-compatible planar kernels and ballistic evolution state                    |
@@ -28,9 +28,9 @@ The worker receives one frozen request. Reset aborts it; a token prevents stale 
 
 ## Camera and input
 
-Ground position and eye position are distinct. A candidate stance places both arms within reach, chooses a bounded upper-body lean and positions the eye near the cue, with added lateral clearance for high elevation. Changing handedness changes shoulders, feet, grip, bridge and eye, rather than merely mirroring a mesh.
+Ground position and eye position are distinct. A candidate stance places both arms within reach, chooses a bounded upper-body lean and fits a prescribed eye in the cue sagittal plane. Changing handedness changes shoulders, feet, grip and bridge while retaining that eye plane. High elevation never introduces a lateral spectator offset. `firstPersonRig.js` defines the authoritative eye/focus; `armGeometry.js` chooses a feasible partial-forearm direction within the existing stance envelope. There is no full-body character rig.
 
-Stance changes walk along a perimeter instead of cutting across the table. During a shot the stance is frozen. Follow-through finishes, the hand withdraws, and the eye rises toward 1.59 m above the floor. The eye never tracks a moving ball. Observation remains active after stopping until the player returns to aim. Deliberate perimeter walking, head turns and stepping backward are supported. A fixed 58° vertical FOV is retained; seeing all four corners from every stance is not guaranteed, so the player can step back.
+Stance changes walk along a perimeter instead of cutting across the table. During a shot the stance is frozen. Follow-through finishes, the hand withdraws, and the eye rises toward 1.59 m above the floor. The eye never tracks a moving ball. Observation remains active after stopping until the player returns to aim. Deliberate perimeter walking, head turns and stepping backward are supported. Bending into aim hides the cue/hand until the eye reaches the aligned posture. Aim then updates eye and cue together without a lagging orbit. Standing blends only the head offset relative to the same feet. A fixed 58° vertical FOV is retained; seeing all four corners from every stance is not guaranteed, so the player can step back.
 
 ## Reference projects actually inspected
 

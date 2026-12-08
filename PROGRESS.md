@@ -25,7 +25,7 @@ The hand is a lightweight procedural asset; photo-level skin anatomy and deforma
 - Fit friction, slate bounce, cushion and cue parameters to measured trajectories on a real carom table.
 - Add a compliant finite-contact tip solver for true secondary impulses and calibrated foul adjudication.
 - Validate reach/strength against people of the specified stature and improve joint-limit modeling.
-- Replace/refine the procedural hand with a licensed anatomical hand asset if photo-level fidelity is required.
+- Refine the licensed anatomical hand’s high-angle skin folds and increase the poses where its partial forearm exits the eye view cleanly.
 - Model cushion launch, exact sloped rail contact, shaft flex and lost-ball floor motion if those become required.
 
 These are specific remaining physical/visual limitations, not claims hidden by scripted ball motion. GitHub Pages remains the entire runtime; local files and a running PC are not required after deployment.
@@ -33,3 +33,11 @@ These are specific remaining physical/visual limitations, not claims hidden by s
 ## Release verification
 
 Code release `94b4021` passed [independent numerical CI and Pages deployment](https://github.com/jeon-stat/Carom-Game/actions/runs/48013301967). The public page was played directly. A subsequent short-backswing feasibility-map boundary correction has its own regression tests; see TEST_RESULTS.md. The production architecture remains static Pages only.
+
+## First-person correction · 2026-12-08
+
+The earlier camera/body arrangement could show the bridge side-on at high elevation. It has been replaced by a prescribed eye in the cue sagittal plane; body candidates must fit it. Aim and cue update together. Standing interpolates head offset at the same feet, and the target is frozen through the stroke. No lateral hand-showcase camera is used.
+
+The primitive hand was replaced by a CC0 anatomical skinned mesh with a connected partial forearm. Metric bone lengths, mirrored handedness, finger support, bounded skin contacts and finite rounded tip tangency are checked. Shaft taper now matches its clearance envelope. Backswing cannot withdraw the tip behind the bridge. Ball physics modules and the physical coefficients were not changed.
+
+The required scenarios were played and captured in [18 screenshots](docs/VISUAL_REVIEW.md). A visible forearm cut is suppressed by omitting hand rendering in affected rail/high poses while retaining support constraints and the same eye. This is an explicit remaining visual limitation. High-angle skin folds still need refinement; see FIRST_PERSON.md.

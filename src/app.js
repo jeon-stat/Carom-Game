@@ -1,3 +1,4 @@
+import { aimingFocus } from "./firstPersonRig.js";
 import { BilliardSound } from "./sound.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { BrowserPhysics } from "./physics/client.js";
@@ -34,7 +35,7 @@ export async function mountGame({
     spin = $("spinPad");
   const cueBall = ballLookup.get("white"),
     client = new BrowserPhysics(profile),
-    hand = new BridgeHand(scene),
+    hand = await BridgeHand.create(scene, profile),
     debug = new DebugView(scene),
     sound = new BilliardSound();
   const initialYaw = Math.atan2(
@@ -71,7 +72,9 @@ export async function mountGame({
     initialized = false,
     lastTrajectory = null,
     tipMapTimer = null,
-    actualRetreat = 0;
+    actualRetreat = 0,
+    headBlend = 1;
+  const headOffset = new THREE.Vector3();
   const look = new THREE.Vector3();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const forward = () => ({ x: Math.sin(state.yaw), z: Math.cos(state.yaw) });
@@ -125,7 +128,8 @@ export async function mountGame({
     const g = geometry(),
       locked = busy(),
       standing = state.standing || state.space;
-    shoot.disabled = locked || standing || g.blocked || walking;
+    shoot.disabled =
+      locked || standing || g.blocked || walking || headBlend < 1;
     spin.disabled = locked;
     $("centerTip").disabled = locked;
     $("undoButton").disabled = locked || !history.length;
@@ -243,7 +247,8 @@ export async function mountGame({
     syncTip();
   }
   async function strike(pull = 0.42) {
-    if (busy() || state.standing || state.space || walking) return;
+    if (busy() || state.standing || state.space || walking || headBlend < 1)
+      return;
     const g = geometry();
     if (g.blocked) return;
     sound.enabled = $("soundToggle").checked;
@@ -647,18 +652,29 @@ export async function mountGame({
         withdraw = clamp(state.elapsed / 0.35, 0, 1);
       }
     }
+    const wasReady = headBlend >= 1;
+    headBlend = observing || walking ? 0 : Math.min(1, headBlend + dt * 3);
+    const aimingReady = headBlend >= 1;
+    if (wasReady !== aimingReady) sync();
     const axis = new THREE.Vector3(g.axis.x, g.axis.y, g.axis.z);
     cue.position
-      .set(g.contact.x, g.contact.y, g.contact.z)
+      .set(
+        (g.cueOrigin || g.contact).x,
+        (g.cueOrigin || g.contact).y,
+        (g.cueOrigin || g.contact).z,
+      )
       .addScaledVector(axis, -pull);
     cue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
-    cue.visible = !observing && !walking && !g.blocked;
+    cue.visible = !observing && !walking && aimingReady && !g.blocked;
     hand.update(
       g.bridge,
       direction,
       dt,
-      (!observing || (state.phase === "playing" && withdraw < 1)) && !walking,
+      ((!observing && aimingReady) ||
+        (state.phase === "playing" && withdraw < 1)) &&
+        !walking,
       withdraw,
+      pull,
     );
     const baseTotal =
         2 *
@@ -690,11 +706,14 @@ export async function mountGame({
       };
     } else {
       eye = g.bridge.body.eye;
-      focus = {
-        x: cueBall.position.x + direction.x * -0.04,
-        y: profile.ball.radius,
-        z: cueBall.position.z + direction.z * -0.04,
-      };
+      focus = aimingFocus(
+        state.shot
+          ? { position: state.shot.origin, radius: cueBall.radius }
+          : cueBall,
+        direction,
+        g.elevation,
+        human,
+      );
     }
     const mix = initialized && !reduced ? 1 - Math.exp(-dt * 5) : 1;
     debug.update({
@@ -710,6 +729,8 @@ export async function mountGame({
       handedness: state.handedness,
     });
     if (!$("practice").hidden) {
+      if (!hand.diagnostics && g.bridge)
+        hand.inspect(g.bridge, direction, balls, profile);
       const data = {
         phase: state.phase,
         handedness: state.handedness === 1 ? "right" : "left",
@@ -736,6 +757,7 @@ export async function mountGame({
           w: b.angularVelocity,
         })),
         contact: lastTrajectory?.contactReport || "미타격",
+        handMesh: hand.diagnostics,
       };
       $("diagnostics").textContent = JSON.stringify(
         data,
@@ -743,23 +765,30 @@ export async function mountGame({
         2,
       );
     }
-    camera.position.lerp(new THREE.Vector3(eye.x, eye.y, eye.z), mix);
-    look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
-    const headDelta = new THREE.Vector2(
-        camera.position.x - feet.x,
-        camera.position.z - feet.z,
-      ),
-      headLimit = human.maximumLean + human.headForward;
-    if (headDelta.length() > headLimit) {
-      headDelta.setLength(headLimit);
-      camera.position.x = feet.x + headDelta.x;
-      camera.position.z = feet.z + headDelta.y;
+    // Feet are the world anchor. Aim uses the authoritative solved eye with
+    // no orbit, side offset or subsequent world-space clamp. Standing blends
+    // only the head offset relative to these same feet.
+    const offset = new THREE.Vector3(eye.x - feet.x, eye.y, eye.z - feet.z);
+    if (!observing && !walking && g.bridge) {
+      const u = headBlend * headBlend * (3 - 2 * headBlend);
+      headOffset.set(
+        offset.x * u,
+        (human.standingEyeHeight - profile.table.height) * (1 - u) +
+          offset.y * u,
+        offset.z * u,
+      );
+      look.set(focus.x, focus.y, focus.z);
+    } else {
+      headOffset.lerp(offset, mix);
+      look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
     }
-    camera.position.y = Math.min(
-      camera.position.y,
-      human.standingEyeHeight - profile.table.height,
+    camera.position.set(
+      feet.x + headOffset.x,
+      headOffset.y,
+      feet.z + headOffset.z,
     );
     camera.lookAt(look);
+    hand.applyFirstPersonVisibility(camera);
     initialized = true;
   }
   function scheduleTipMap() {

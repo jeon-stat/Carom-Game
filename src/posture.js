@@ -1,4 +1,7 @@
-import { clamp, contactPoint } from "./shotGeometry.js";
+import { solveBridgeElbow } from "./armGeometry.js";
+import { anatomicalHandPose } from "./anatomicalPose.js";
+import { aimingEye, eyeFitsBody, aimingFocus } from "./firstPersonRig.js";
+import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
 
 export const bridgeNames = {
   open: "일반 · 오픈",
@@ -37,61 +40,9 @@ export function surfaceHeight(p, table) {
 // A shared articulated pose supplies both rendered geometry and collision volumes.
 // Coordinates: +z toward the ball, +x player's right, +y above the support.
 export function handPose(type, height, handedness = 1, elevation = 0) {
-  const raised = type === "raised" || type === "masse";
-  const palmY = raised ? clamp(height - 0.032, 0.032, 0.12) : 0.017;
-  const mirror = handedness; // RH player uses a left bridge hand.
-  const palm = { x: -0.04 * mirror, y: palmY, z: -0.047 };
-  const fingers = [];
-  const lengths = [0.075, 0.087, 0.082, 0.064];
-  for (let i = 0; i < 4; i++) {
-    const x = (-0.008 - i * 0.022) * mirror,
-      spread = (i - 1) * -0.012 * mirror;
-    const base = { x, y: palmY + 0.003, z: -0.019 - i * 0.005 };
-    let joints = [
-      base,
-      { x: x + spread * 0.4, y: raised ? palmY * 0.86 : 0.012, z: 0.018 },
-      {
-        x: x + spread * 0.8,
-        y: raised ? 0.024 : 0.009,
-        z: 0.018 + lengths[i] * 0.45,
-      },
-      { x: x + spread, y: 0.009, z: 0.018 + lengths[i] * 0.68 },
-    ];
-    if (i === 0 && (type === "closed" || type === "masse")) {
-      joints = [
-        base,
-        { x: -0.01 * mirror, y: height + 0.018, z: -0.005 },
-        { x: 0.013 * mirror, y: height + 0.014, z: 0.005 },
-        { x: 0.017 * mirror, y: height - 0.002, z: 0.009 },
-      ];
-    }
-    if (type === "masse" && i > 0) {
-      joints = [
-        base,
-        { x: x - 0.018 * mirror, y: palmY * 0.75, z: -0.002 },
-        { x: x - 0.03 * mirror, y: 0.028, z: 0.005 },
-        { x: x - 0.041 * mirror, y: 0.009, z: 0.008 },
-      ];
-    }
-    fingers.push(joints);
-  }
-  fingers.push([
-    { x: -0.013 * mirror, y: palmY, z: -0.06 },
-    { x: 0.012 * mirror, y: palmY + 0.01, z: -0.035 },
-    { x: 0.014 * mirror, y: height - 0.012, z: -0.012 },
-    { x: 0.004 * mirror, y: height - 0.013, z: 0.005 },
-  ]);
-  const slope = Math.tan((elevation * Math.PI) / 180);
-  for (let j = 1; j < 4; j++)
-    if (type === "closed" || type === "masse")
-      fingers[0][j].y -= fingers[0][j].z * slope;
-  for (let j = 2; j < 4; j++) fingers[4][j].y -= fingers[4][j].z * slope;
-  return {
-    palm,
-    fingers,
-    wrist: { x: -0.043 * mirror, y: palmY - 0.001, z: -0.105 },
-  };
+  return anatomicalHandPose(type, height, handedness, elevation);
 }
+
 export function handVolumes(pose) {
   const result = [
     { a: pose.palm, b: pose.palm, r: 0.034, flat: true },
@@ -103,6 +54,7 @@ export function handVolumes(pose) {
         a: finger[i],
         b: finger[i + 1],
         r: i === 0 ? 0.009 : 0.007,
+        tip: i === 2,
       });
   return result;
 }
@@ -125,7 +77,7 @@ export function pointSegmentDistance(p, a, b) {
   );
   return distance(p, add(a, mul(v, t)));
 }
-function handClear(candidate, balls, d, table) {
+export function handClear(candidate, balls, d, table) {
   const volumes = handVolumes(candidate.pose);
   const right = rightOf(d);
   for (const [center, radii] of [
@@ -153,9 +105,13 @@ function handClear(candidate, balls, d, table) {
       )
         return false;
     }
-    for (const p of [a, b]) {
+    for (const [endpoint, p] of [a, b].entries()) {
       const support = surfaceHeight(p, table);
-      if (support !== null && p.y - (v.flat ? 0.012 : v.r) < support - 0.002)
+      if (
+        support !== null &&
+        p.y - (v.flat ? 0.018 : v.tip && endpoint === 1 ? 0.001 : v.r) <
+          support - 0.002
+      )
         return false;
     }
   }
@@ -164,7 +120,12 @@ function handClear(candidate, balls, d, table) {
     candidate.pose.fingers.filter((f) => {
       const p = localToWorld(f[3], candidate.anchor, d),
         h = surfaceHeight(p, table);
-      return h !== null && Math.abs(p.y - 0.009 - h) < 0.008;
+      return (
+        h !== null &&
+        (["raised", "masse"].includes(candidate.type)
+          ? Math.abs(p.y - 0.001 - h) < 0.003
+          : Math.abs(p.y - 0.008 - h) < 0.008)
+      );
     }).length >= 2
   );
 }
@@ -219,7 +180,18 @@ export function moveAlongPerimeter(from, to, step, table, clearance) {
   return from + clamp(delta, -step, step);
 }
 
-function fitBody(bridge, contact, axis, d, handedness, table, human) {
+function fitBody(
+  bridge,
+  contact,
+  axis,
+  d,
+  handedness,
+  table,
+  human,
+  cue,
+  ball,
+  fieldOfView,
+) {
   const r = rightOf(d),
     candidates = [];
   for (const gripDistance of human.gripDistances) {
@@ -269,17 +241,8 @@ function fitBody(bridge, contact, axis, d, handedness, table, human) {
             gripReach < human.minimumArmReach
           )
             continue;
-          const eye = add(
-            add(shoulders, mul(d, human.headForward)),
-            mul(
-              r,
-              handedness *
-                (human.shoulderWidth * 0.34 +
-                  Math.sin((bridge.elevation * Math.PI) / 180) *
-                    human.highAngleEyeLateral),
-            ),
-          );
-          eye.y += human.eyeAboveShoulder;
+          const eye = aimingEye(contact, d, bridge.elevation, human);
+          if (!eyeFitsBody(eye, shoulders, feet, human, table)) continue;
           if (
             pointSegmentDistance(
               eye,
@@ -313,7 +276,36 @@ function fitBody(bridge, contact, axis, d, handedness, table, human) {
         }
     }
   }
-  return candidates.sort((a, b) => a.score - b.score)[0] || null;
+  const choices = candidates
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 24)
+    .map((body) => {
+      const arm = solveBridgeElbow(
+        bridge.wrist,
+        body.bridgeShoulder,
+        d,
+        table,
+        contact,
+        axis,
+        cue,
+        {
+          human,
+          eye: body.eye,
+          focus: aimingFocus(ball, d, bridge.elevation, human),
+          fieldOfView,
+        },
+      );
+      return arm
+        ? {
+            ...body,
+            elbow: arm.elbow,
+            forearmClearance: arm.clearance,
+            score: body.score + arm.score * 2,
+          }
+        : null;
+    })
+    .filter(Boolean);
+  return choices.sort((a, b) => a.score - b.score)[0] || null;
 }
 
 export function solvePosture({
@@ -328,7 +320,8 @@ export function solvePosture({
   previousType = null,
   style = "auto",
 }) {
-  const contact = contactPoint(ball, direction, tip, elevation),
+  const tipFrame = cueTipFrame(ball, direction, tip, elevation, profile),
+    contact = tipFrame.origin,
     axis = axisOf(direction, elevation),
     candidates = [];
   for (const length of human.bridgeLengths) {
@@ -359,11 +352,12 @@ export function solvePosture({
     const pose = handPose(type, height, handedness, elevation);
     const candidate = {
       type,
+      table: profile.table,
       length,
       anchor,
       height,
       pose,
-      support,
+      support: localToWorld(pose.channel.origin, anchor, direction),
       elevation,
       contact,
       axis,
@@ -378,6 +372,9 @@ export function solvePosture({
       handedness,
       profile.table,
       human,
+      profile.cue,
+      ball,
+      profile.camera.fieldOfView,
     );
     if (!body) continue;
     candidate.body = body;
@@ -397,7 +394,8 @@ export function solvePosture({
       : "손을 지지하고 양팔로 큐를 잡을 수 있는 자세가 없습니다.",
     bridge: selected,
     candidates,
-    contact,
+    contact: tipFrame.contact,
+    cueOrigin: contact,
     elevation,
     axis,
   };
