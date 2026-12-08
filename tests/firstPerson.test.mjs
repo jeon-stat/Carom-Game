@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/addons/GLTFLoader.js";
 import { BridgeHand } from "../src/bridgeHand.js";
-import { aimingFocus, eyeFitsBody } from "../src/firstPersonRig.js";
+import { eyeFitsBody } from "../src/firstPersonRig.js";
 import { cueTipFrame } from "../src/shotGeometry.js";
 import { solveShot } from "../src/shotConstraints.js";
 import { presets, presetPositions } from "../src/presets.js";
@@ -111,7 +111,7 @@ test("all playable stances keep eye in the cue plane and bridge in the lower fir
         40,
       );
       camera.position.set(eye.x, eye.y, eye.z);
-      const focus = aimingFocus(balls[0], direction, g.elevation, human);
+      const focus = g.frame.focus;
       camera.lookAt(focus.x, focus.y, focus.z);
       camera.updateMatrixWorld(true);
       const channel = new THREE.Vector3(
@@ -177,7 +177,7 @@ test("actual skinned surface clears cue, balls and support in both hands and eve
           40,
         ),
         eye = g.bridge.body.eye,
-        focus = aimingFocus(balls[0], direction, g.elevation, human);
+        focus = g.frame.focus;
       camera.position.set(eye.x, eye.y, eye.z);
       camera.lookAt(focus.x, focus.y, focus.z);
       const eyeBefore = camera.position.toArray();

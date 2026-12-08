@@ -61,3 +61,7 @@ Browser observations at 1280 × 720: open/closed both hands; top/bottom/left/rig
 Remaining: forearm-end visibility forces cue-only rendering in some rail/high cases; 60° massé skin folds remain visibly angular. The eye stays fixed to the first-person rig in these cases. No measured real-table or anthropometric calibration has been added.
 
 Local final verification: **60/60 Node tests passed**, static build succeeded, `git diff --check` passed. Fresh independent pooltool comparisons remain part of the Pages deployment workflow.
+
+## AimFrame 통합 검증
+
+카메라 주시점과 큐 축의 수평 방향 분리를 제거했습니다. 자세 선택의 화면/FOV 의존 점수를 제거하고, 물리 초기 속도와 실제 카메라 방향을 개발자 좌표 도식으로 비교합니다. 신규 yaw/초기 진행/FOV 독립성 회귀와 브라우저의 9개 실행 캡처는 [AIM_SYSTEM.md](AIM_SYSTEM.md)에 있습니다. 기존 물리 엔진 파일과 물성 계수는 변경하지 않았습니다. 각도/당점 맵은 취소 가능한 Worker에서 계산합니다.

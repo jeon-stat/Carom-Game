@@ -41,3 +41,7 @@ The earlier camera/body arrangement could show the bridge side-on at high elevat
 The primitive hand was replaced by a CC0 anatomical skinned mesh with a connected partial forearm. Metric bone lengths, mirrored handedness, finger support, bounded skin contacts and finite rounded tip tangency are checked. Shaft taper now matches its clearance envelope. Backswing cannot withdraw the tip behind the bridge. Ball physics modules and the physical coefficients were not changed.
 
 The required scenarios were played and captured in [18 screenshots](docs/VISUAL_REVIEW.md). A visible forearm cut is suppressed by omitting hand rendering in affected rail/high poses while retaining support constraints and the same eye. This is an explicit remaining visual limitation. High-angle skin folds still need refinement; see FIRST_PERSON.md.
+
+## AimFrame 통합 검증
+
+카메라 주시점과 큐 축의 수평 방향 분리를 제거했습니다. 자세 선택의 화면/FOV 의존 점수를 제거하고, 물리 초기 속도와 실제 카메라 방향을 개발자 좌표 도식으로 비교합니다. 신규 yaw/초기 진행/FOV 독립성 회귀와 브라우저의 9개 실행 캡처는 [AIM_SYSTEM.md](AIM_SYSTEM.md)에 있습니다. 기존 물리 엔진 파일과 물성 계수는 변경하지 않았습니다. 각도/당점 맵은 취소 가능한 Worker에서 계산합니다.

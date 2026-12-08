@@ -52,14 +52,14 @@ export function solveBridgeElbow(
   contact,
   cueAxis,
   cue,
-  view,
+  human,
 ) {
   const w = xyz(wrist),
     delta = sub(xyz(shoulder), w),
     d = norm(delta),
     axis = unit(delta),
-    fore = view.human.forearmLength,
-    upper = view.human.upperArmLength,
+    fore = human.forearmLength,
+    upper = human.upperArmLength,
     span = Math.min(d, fore + upper - 1e-5),
     along = (fore * fore - upper * upper + span * span) / (2 * span),
     radius = Math.sqrt(Math.max(0, fore * fore - along * along)),
@@ -96,22 +96,8 @@ export function solveBridgeElbow(
       }
     }
     if (clear < -0.0005) continue;
-    const cut = add(w, scale(sub(e, w), 0.27 / fore));
-    let crop = 0;
-    if (view) {
-      const eye = xyz(view.eye),
-        forward = unit(sub(xyz(view.focus), eye)),
-        right = unit(cross(forward, [0, 1, 0])),
-        up = cross(right, forward),
-        relative = sub(cut, eye),
-        depth = dot(relative, forward),
-        bottom =
-          (dot(relative, up) + 0.045) /
-          ((depth + 0.045) * Math.tan((view.fieldOfView * Math.PI) / 360));
-      crop = depth > 0 && bottom > -1.05 ? 100 : 0;
-    }
     const lateral = (e[0] - w[0]) * -direction.z + (e[2] - w[2]) * direction.x,
-      score = crop + Math.abs(e[1] - 0.02) * 0.2 + Math.abs(lateral) * 1.5;
+      score = Math.abs(e[1] - 0.02) * 0.2 + Math.abs(lateral) * 1.5;
     if (!best || score < best.score)
       best = { elbow: { x: e[0], y: e[1], z: e[2] }, clearance: clear, score };
   }

@@ -38,6 +38,7 @@ GitHub Pages만으로 실행하는 3D 한국식 4구 연습 게임입니다. 공
 - [ARCHITECTURE.md](ARCHITECTURE.md): 기존 코드·참고 프로젝트 분석과 구조
 - [PHYSICS.md](PHYSICS.md): 계산식, 공간 운동, 접촉 추정과 한계
 - [SHOT_CONSTRAINTS.md](SHOT_CONSTRAINTS.md): 사람·손·큐의 결합 제약
+- [AIM_SYSTEM.md](AIM_SYSTEM.md): 통합 조준 좌표계·개발자 도식·수평 방향 검증
 - [FIRST_PERSON.md](FIRST_PERSON.md): 1인칭 규칙·레퍼런스·남은 시각적 한계
 - [검증 스크린샷](docs/VISUAL_REVIEW.md): 자세·양손·당점·타격 후 화면
 - [TEST_RESULTS.md](TEST_RESULTS.md): 실제 검증 결과

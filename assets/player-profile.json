@@ -54,5 +54,7 @@
   "neckReach": 0.35,
   "minimumTipAheadOfBridge": 0.02,
   "forearmLength": 0.3,
-  "upperArmLength": 0.34
+  "upperArmLength": 0.34,
+  "aimFieldOfView": 58,
+  "standingFieldOfView": 110
 }

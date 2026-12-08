@@ -1,4 +1,4 @@
-import { aimingFocus } from "./firstPersonRig.js";
+import { standingView } from "./firstPersonRig.js";
 import { BilliardSound } from "./sound.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { BrowserPhysics } from "./physics/client.js";
@@ -12,7 +12,7 @@ import {
   moveAlongPerimeter,
 } from "./posture.js";
 import { BridgeHand } from "./bridgeHand.js";
-import { solveShot, feasibleTipMap } from "./shotConstraints.js";
+import { solveShot } from "./shotConstraints.js";
 import { makeStroke, strokeAt } from "./stroke.js";
 import { presets, presetPositions } from "./presets.js";
 import { DebugView } from "./debugView.js";
@@ -72,6 +72,7 @@ export async function mountGame({
     initialized = false,
     lastTrajectory = null,
     tipMapTimer = null,
+    mapWorker = null,
     actualRetreat = 0,
     headBlend = 1;
   const headOffset = new THREE.Vector3();
@@ -103,6 +104,8 @@ export async function mountGame({
       state.style,
     ]);
     if (key === cacheKey) return geometryCache;
+    mapWorker?.terminate();
+    mapWorker = null;
     const p = solveShot({
       ball: cueBall,
       balls,
@@ -113,11 +116,14 @@ export async function mountGame({
       human,
       handedness: state.handedness,
       previousType,
+      enumerateAngles: false,
       style: state.style,
     });
     geometryCache = p;
     cacheKey = key;
     if (p.bridge) previousType = p.bridge.type;
+    $("tipMap").getContext("2d").clearRect(0, 0, 140, 140);
+    scheduleTipMap();
     return geometryCache;
   }
   function message(text, kind = "info") {
@@ -148,7 +154,9 @@ export async function mountGame({
     $("elevation").max = profile.cue.maxElevation;
     $("angleRange").textContent = g.angleRanges?.length
       ? `가능 각도 ${g.angleRanges.map((r) => (r[0] === r[1] ? `${r[0]}°` : `${r[0]}–${r[1]}°`)).join(" · ")}`
-      : `최소 ${g.minElevation}° · 현재 자세 불가`;
+      : g.blocked
+        ? `최소 ${g.minElevation}° · 현재 자세 불가`
+        : "각도 범위 계산 중";
     $("speedRange").textContent =
       `최대 ${(g.maxSpeed || 0).toFixed(1)} m/s · 안정 ${(g.comfortableSpeed || 0).toFixed(1)} m/s`;
     $("stepBack").hidden = !(standing || state.phase === "playing");
@@ -256,7 +264,7 @@ export async function mountGame({
     state.pull = limitPull(pull);
     const before = snapshot(),
       token = ++state.token,
-      direction = forward();
+      direction = g.frame.direction;
     const request = buildShotRequest({
       cueDirection: direction,
       power: Math.min(speedFromPull(state.pull, profile), g.maxSpeed),
@@ -584,7 +592,7 @@ export async function mountGame({
   function update(dt) {
     if (state.hit) sound.update(playback.elapsed);
     const g = geometry(),
-      direction = state.shot?.direction || forward();
+      direction = state.shot?.direction || g.frame?.direction || forward();
     if (actualPerimeter === null)
       actualPerimeter =
         g.bridge?.body.perimeter ??
@@ -688,32 +696,24 @@ export async function mountGame({
       human.footClearance + actualRetreat,
     );
     let eye, focus;
+    let targetFov = human.aimFieldOfView;
     if (observing || walking || !g.bridge) {
       eye = {
         x: feet.x,
         y: human.standingEyeHeight - profile.table.height,
         z: feet.z,
       };
+      const standing = standingView(feet, profile.table, human, camera.aspect);
+      targetFov = standing.fov;
       const angle = Math.atan2(-feet.x, -feet.z) + state.viewYaw;
       focus = {
-        x:
-          eye.x +
-          Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z) * 0.55),
-        y: profile.ball.radius + state.viewPitch,
-        z:
-          eye.z +
-          Math.cos(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z) * 0.55),
+        x: eye.x + Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
+        y: state.viewPitch,
+        z: eye.z + Math.cos(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
       };
     } else {
       eye = g.bridge.body.eye;
-      focus = aimingFocus(
-        state.shot
-          ? { position: state.shot.origin, radius: cueBall.radius }
-          : cueBall,
-        direction,
-        g.elevation,
-        human,
-      );
+      focus = g.frame.focus;
     }
     const mix = initialized && !reduced ? 1 - Math.exp(-dt * 5) : 1;
     debug.update({
@@ -727,6 +727,10 @@ export async function mountGame({
       elapsed: performance.now() / 1000,
       tip: state.tip,
       handedness: state.handedness,
+      speed: Math.min(
+        speedFromPull(state.pull, profile),
+        g.maxSpeed || profile.cue.minSpeed,
+      ),
     });
     if (!$("practice").hidden) {
       if (!hand.diagnostics && g.bridge)
@@ -758,6 +762,7 @@ export async function mountGame({
         })),
         contact: lastTrajectory?.contactReport || "미타격",
         handMesh: hand.diagnostics,
+        aim: debug.metrics,
       };
       $("diagnostics").textContent = JSON.stringify(
         data,
@@ -787,35 +792,65 @@ export async function mountGame({
       headOffset.y,
       feet.z + headOffset.z,
     );
+    camera.fov += (targetFov - camera.fov) * mix;
+    camera.updateProjectionMatrix();
     camera.lookAt(look);
     hand.applyFirstPersonVisibility(camera);
+    debug.inspectCamera(camera, feet);
     initialized = true;
   }
   function scheduleTipMap() {
     clearTimeout(tipMapTimer);
     tipMapTimer = setTimeout(() => {
       if (busy()) return;
+      const g = geometry(),
+        key = cacheKey;
+      const plainBalls = balls.map((b) => ({
+        id: b.id,
+        radius: b.radius,
+        mass: b.mass,
+        position: { x: b.position.x, y: b.radius, z: b.position.z },
+      }));
       const options = {
-        ball: cueBall,
-        balls,
+        ball: plainBalls.find((b) => b.id === cueBall.id),
+        balls: plainBalls,
         direction: forward(),
-        requestedElevation: geometry().elevation,
+        tip: { ...state.tip },
+        requestedElevation: g.elevation,
         profile,
         human,
         handedness: state.handedness,
         style: state.style,
+        previousType,
       };
-      const map = feasibleTipMap(options),
-        ctx = $("tipMap").getContext("2d");
-      ctx.clearRect(0, 0, 140, 140);
-      for (const p of map) {
-        ctx.fillStyle = p.allowed
-          ? p.risk
-            ? "#d7994070"
-            : "#45856a30"
-          : "#1b2937c9";
-        ctx.fillRect(70 + p.x * 70 - 3.5, 70 - p.y * 70 - 3.5, 7.2, 7.2);
-      }
+      mapWorker?.terminate();
+      const worker = new Worker(
+        new URL("./geometryWorker.js", import.meta.url),
+        { type: "module" },
+      );
+      mapWorker = worker;
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        if (mapWorker === worker) mapWorker = null;
+        if (data.key !== cacheKey || busy() || data.error) return;
+        geometryCache.angleRanges = data.angleRanges;
+        sync();
+        const ctx = $("tipMap").getContext("2d");
+        ctx.clearRect(0, 0, 140, 140);
+        for (const p of data.map) {
+          ctx.fillStyle = p.allowed
+            ? p.risk
+              ? "#d7994070"
+              : "#45856a30"
+            : "#1b2937c9";
+          ctx.fillRect(70 + p.x * 70 - 3.5, 70 - p.y * 70 - 3.5, 7.2, 7.2);
+        }
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        if (mapWorker === worker) mapWorker = null;
+      };
+      worker.postMessage({ key, options });
     }, 80);
   }
   $("elevation").oninput = (e) => {

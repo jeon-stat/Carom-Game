@@ -1,3 +1,4 @@
+import { aimDirection, createAimFrame } from "./firstPersonRig.js";
 import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
 import {
   axisOf,
@@ -127,19 +128,23 @@ export function solveShot({
   previousType = null,
   style = "auto",
   computeRange = true,
+  enumerateAngles = true,
 }) {
-  const tipFrame = cueTipFrame(
+  direction = aimDirection(direction);
+  const tipFrame = createAimFrame(
     ball,
     direction,
     tip,
     requestedElevation,
     profile,
+    human,
   );
   if (!tipFrame.allowed)
     return {
       blocked: true,
       reason: "선택한 당점이 실제 큐팁의 둥근 접촉면을 벗어납니다.",
       elevation: requestedElevation,
+      frame: tipFrame,
       contact: tipFrame.contact,
       cueOrigin: tipFrame.origin,
       axis: tipFrame.axis,
@@ -194,6 +199,7 @@ export function solveShot({
       blocked: true,
       reason: lastReason,
       elevation: requestedElevation,
+      frame: tipFrame,
       contact: contactPoint(ball, direction, tip, requestedElevation),
       axis: axisOf(direction, requestedElevation),
       minElevation: minElevation ?? maxElevation,
@@ -293,7 +299,7 @@ export function solveShot({
   );
   const angleRanges = [];
   let range = null;
-  for (let e = minElevation; e <= maxElevation; e += 1) {
+  for (let e = minElevation; enumerateAngles && e <= maxElevation; e += 1) {
     const allowed =
       solveShot({
         ball,

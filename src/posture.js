@@ -1,7 +1,7 @@
 import { solveBridgeElbow } from "./armGeometry.js";
 import { anatomicalHandPose } from "./anatomicalPose.js";
-import { aimingEye, eyeFitsBody, aimingFocus } from "./firstPersonRig.js";
-import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
+import { createAimFrame, eyeFitsBody } from "./firstPersonRig.js";
+import { clamp } from "./shotGeometry.js";
 
 export const bridgeNames = {
   open: "일반 · 오픈",
@@ -180,18 +180,7 @@ export function moveAlongPerimeter(from, to, step, table, clearance) {
   return from + clamp(delta, -step, step);
 }
 
-function fitBody(
-  bridge,
-  contact,
-  axis,
-  d,
-  handedness,
-  table,
-  human,
-  cue,
-  ball,
-  fieldOfView,
-) {
+function fitBody(bridge, contact, axis, d, handedness, table, human, cue) {
   const r = rightOf(d),
     candidates = [];
   for (const gripDistance of human.gripDistances) {
@@ -241,7 +230,7 @@ function fitBody(
             gripReach < human.minimumArmReach
           )
             continue;
-          const eye = aimingEye(contact, d, bridge.elevation, human);
+          const eye = bridge.frame.eye;
           if (!eyeFitsBody(eye, shoulders, feet, human, table)) continue;
           if (
             pointSegmentDistance(
@@ -288,12 +277,7 @@ function fitBody(
         contact,
         axis,
         cue,
-        {
-          human,
-          eye: body.eye,
-          focus: aimingFocus(ball, d, bridge.elevation, human),
-          fieldOfView,
-        },
+        human,
       );
       return arm
         ? {
@@ -320,10 +304,18 @@ export function solvePosture({
   previousType = null,
   style = "auto",
 }) {
-  const tipFrame = cueTipFrame(ball, direction, tip, elevation, profile),
+  const tipFrame = createAimFrame(
+      ball,
+      direction,
+      tip,
+      elevation,
+      profile,
+      human,
+    ),
     contact = tipFrame.origin,
-    axis = axisOf(direction, elevation),
+    axis = tipFrame.axis,
     candidates = [];
+  direction = tipFrame.direction;
   for (const length of human.bridgeLengths) {
     const support = add(contact, mul(axis, -length));
     const ground = surfaceHeight(support, profile.table);
@@ -352,6 +344,7 @@ export function solvePosture({
     const pose = handPose(type, height, handedness, elevation);
     const candidate = {
       type,
+      frame: tipFrame,
       table: profile.table,
       length,
       anchor,
@@ -373,8 +366,6 @@ export function solvePosture({
       profile.table,
       human,
       profile.cue,
-      ball,
-      profile.camera.fieldOfView,
     );
     if (!body) continue;
     candidate.body = body;
@@ -396,6 +387,7 @@ export function solvePosture({
     candidates,
     contact: tipFrame.contact,
     cueOrigin: contact,
+    frame: tipFrame,
     elevation,
     axis,
   };
