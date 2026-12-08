@@ -1,20 +1,15 @@
 name: Deploy GitHub Pages
-
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: true
-
 jobs:
   deploy:
     environment:
@@ -22,31 +17,27 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Stamp build time
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare frontend only
+        env:
+          CAROM_API_BASE: ${{ vars.CAROM_API_BASE }}
         run: |
-          export BUILD_STAMP="$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M:%S %z')"
           python - <<'PY'
+          import json, os, shutil
           from pathlib import Path
-          import os
-
-          path = Path("index.html")
-          stamp = os.environ["BUILD_STAMP"]
-          text = path.read_text(encoding="utf-8")
-          text = text.replace("__BUILD_STAMP__", stamp)
-          path.write_text(text, encoding="utf-8")
+          output = Path('_site')
+          output.mkdir()
+          for filename in ['index.html', 'styles.css', 'main.js', 'shotGeometry.js', 'shotRequestBuilder.js', 'trajectoryPlayer.js', 'pooltoolPhysicsClient.js', 'physics-profile.json', '.nojekyll']:
+              shutil.copy2(filename, output / filename)
+          origin = os.environ.get('CAROM_API_BASE', '').rstrip('/')
+          if origin and not origin.startswith('https://'):
+              raise SystemExit('CAROM_API_BASE must be an HTTPS origin')
+          (output / 'runtime-config.js').write_text('window.__POOLTOOL_API_BASE__ = ' + json.dumps(origin) + ';\n', encoding='utf-8')
           PY
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-
+          path: _site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

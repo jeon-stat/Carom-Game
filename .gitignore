@@ -3,3 +3,5 @@ package-lock.json
 package.json
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
