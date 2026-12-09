@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { tableMaterials, studioEnvironment } from "./materials.js";
+import { buildBilliardRoom } from "./room.js";
 import { mountGame } from "./app.js";
 const $ = (id) => document.getElementById(id);
 const canvas = $("scene");
@@ -16,7 +17,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101b22);
-scene.fog = new THREE.Fog(0x101b22, 7, 18);
+scene.fog = new THREE.Fog(0x202a2e, 9, 18);
 const camera = new THREE.PerspectiveCamera(
   profile.camera.fieldOfView,
   1,
@@ -84,35 +85,6 @@ function roundedBox(x, y, z, rad, material, px, py, pz) {
   mesh.receiveShadow = true;
   world.add(mesh);
   return mesh;
-}
-function buildRoom() {
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(28, 28),
-    new THREE.MeshStandardMaterial({ color: 0x202c31, roughness: 0.92 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = floorY;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  // Quiet floor joints establish human scale without filling the player's view.
-  const grid = new THREE.GridHelper(24, 24, 0x304047, 0x26343a);
-  grid.position.y = floorY + 0.001;
-  scene.add(grid);
-  box(
-    14,
-    3.8,
-    0.15,
-    new THREE.MeshStandardMaterial({ color: 0x1b2c34, roughness: 1 }),
-    0,
-    1.1,
-    -5.5,
-  );
-  const panelMat = new THREE.MeshStandardMaterial({
-    color: 0x283c43,
-    roughness: 0.85,
-  });
-  for (let i = -5; i <= 5; i++)
-    box(0.025, 2.4, 0.04, panelMat, i * 0.65, 0.9, -5.39);
 }
 function buildTable() {
   const { length: l, width: w, railWidth: r, cushionHeight: h } = profile.table;
@@ -235,7 +207,7 @@ function buildTable() {
       world.add(marker);
     }
 }
-buildRoom();
+buildBilliardRoom(scene, floorY);
 buildTable();
 const balls = [],
   ballLookup = new Map();
