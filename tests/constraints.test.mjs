@@ -1,3 +1,4 @@
+import { skinClearsBalls } from "../src/handSkinCollision.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -85,10 +86,30 @@ test("a forward close object is handled as contact risk, without a static follow
   assert.ok(g.maxFollow > 0.02);
 });
 
-test("a side obstruction at the long bridge footprint selects a shorter compact bridge", () => {
+test("a side obstruction selects a bridge with a clear actual hand and cue footprint", () => {
   const b = ball(0, -0.35),
     obstacle = ball(0.04, -0.64, "red");
   const g = solve(b, { balls: [b, obstacle], requestedElevation: 4 });
-  assert.equal(g.bridge?.type, "compact");
-  assert.ok(g.bridge.length < 0.14);
+  assert.equal(g.blocked, false);
+  assert.ok(g.bridge);
+  assert.ok(
+    skinClearsBalls(
+      g.bridge,
+      [b, obstacle],
+      g.frame.direction,
+      profile.cue,
+      profile.table,
+    ),
+  );
+  assert.ok(
+    cueSweepClear(
+      g.cueOrigin,
+      g.axis,
+      [b, obstacle],
+      b.id,
+      profile,
+      g.maxBack,
+      g.maxFollow,
+    ).clear,
+  );
 });
