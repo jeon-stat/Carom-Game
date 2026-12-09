@@ -82,7 +82,7 @@ export function anatomicalHandPose(
       (((-1 + amount * 43) * Math.PI) / 180) *
         (1 - lowRail) *
         (1 - referenceClosed) +
-      (referenceClosed * 14 * Math.PI) / 180,
+      (referenceClosed * 22 * Math.PI) / 180,
     roll =
       ((amount * (rail ? 43 : 43 + 21 * highBlend) * Math.PI) / 180) *
         (1 - lowRail) +
@@ -97,8 +97,9 @@ export function anatomicalHandPose(
   ];
   // Reference closed loop: index tip meets thumb below the shaft.
   // The old 28 mm loop stopped above the shaft with a 35 mm open gap.
-  const loopRadius = 0.022 - 0.0015 * masseBlend,
-    loopStart = ((-170 + 35 * masseBlend) * Math.PI) / 180,
+  const loopRadius = 0.022 + 0.001 * referenceClosed - 0.0015 * masseBlend,
+    loopStart =
+      ((-170 - 45 * referenceClosed + 35 * masseBlend) * Math.PI) / 180,
     loopAxial = amount * 0.035 * Math.max(closure, masseBlend);
   const loopPoints = [];
   if (closed) {
@@ -112,6 +113,21 @@ export function anatomicalHandPose(
         ring(loopRadius * Math.cos(a), loopRadius * Math.sin(a), loopAxial),
       );
     }
+  }
+  // The reference index crosses the shaft obliquely, rather than forming a
+  // flat ring standing vertically above an otherwise flat hand.
+  if (closed && referenceClosed) {
+    const crossed = loopPoints.map((p, j) =>
+      add(p, [0, 0, [0, 0.009, 0.004, -0.002][j] * referenceClosed]),
+    );
+    for (let j = 1; j < 4; j++)
+      loopPoints[j] = add(
+        loopPoints[j - 1],
+        mul(
+          unit(sub(crossed[j], crossed[j - 1])),
+          handRigData.fingers.index.lengths[j - 1],
+        ),
+      );
   }
   const openRoot = ring(-0.016, -0.007, -0.006)
       .map(
@@ -212,7 +228,14 @@ export function anatomicalHandPose(
       ring(0.004, rail ? -0.01 : -0.0085 - 0.0075 * closure, -0.002).map(
         (v, i) => {
           const meeting =
-            closed && !rail ? loopPoints[3][i] + [0, -0.006, -0.004][i] : v;
+            closed && !rail
+              ? loopPoints[3][i] +
+                [
+                  0.002 * referenceClosed,
+                  -0.006 + 0.003 * referenceClosed,
+                  -0.004 + 0.001 * referenceClosed,
+                ][i]
+              : v;
           const target =
             v * (1 - closure * (1 - masseBlend)) +
             meeting * closure * (1 - masseBlend);
