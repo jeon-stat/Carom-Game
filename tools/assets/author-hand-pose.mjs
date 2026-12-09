@@ -70,6 +70,8 @@ export function anatomicalHandPose(
   const closed = closure > 0;
   // Attached closed-bridge reference: heel down, wrist oblique to the shaft,
   // and the three supporting fingers tucked instead of extended forward.
+  // Raise the metacarpal arch together with the index; downward distal links
+  // keep the middle/ring PIP knuckles rounded instead of pulling them flat.
   // Authored/baked only; other grids and high/open poses keep their old shape.
   const referenceClosed =
     type === "closed" && !rail && !options.wristRoll
@@ -86,7 +88,7 @@ export function anatomicalHandPose(
         (1 - lowRail) +
       (options.wristRoll || 0);
   const palmRoll =
-    roll * (1 - referenceClosed) + (referenceClosed * 3 * Math.PI) / 180;
+    roll * (1 - referenceClosed) + (referenceClosed * -8 * Math.PI) / 180;
   const theta = (elevation * Math.PI) / 180;
   const ring = (x, y, z = 0) => [
     x,
@@ -167,7 +169,7 @@ export function anatomicalHandPose(
         tip,
         unit(
           add(
-            mul([0.05, -0.45, -0.89], i > 0 ? referenceClosed : 0),
+            mul([0, -0.94, -0.34], i > 0 ? referenceClosed : 0),
             mul(
               add(
                 mul(
