@@ -645,3 +645,44 @@ input[type="range"] {
     font-size: 10px;
   }
 }
+
+#matchScore {
+  position: fixed;
+  top: 58px;
+  left: 18px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #0b1a22dc;
+  color: #fff;
+  font-size: 12px;
+}
+#matchScore label {
+  font-size: 10px;
+  color: #c7d7db;
+}
+#targetScore {
+  width: 40px;
+  color: #fff;
+  background: #253a45;
+  border: 1px solid #61747c;
+  border-radius: 4px;
+}
+@media (max-width: 760px) {
+  #matchScore {
+    top: 50px;
+    left: 8px;
+    font-size: 10px;
+    gap: 5px;
+  }
+  .shot-options {
+    bottom: 105px;
+    right: 8px;
+  }
+  .bridge-label {
+    bottom: 155px;
+  }
+}

@@ -1,0 +1,32 @@
+export const matchPresets = [
+  {
+    id: "match-score",
+    name: "경기 검증 · 두 적구",
+    white: [0, -0.35],
+    yellow: [1, 0.5],
+    red: [-0.05, -0.15],
+    red2: [0.08, 0],
+    yaw: 0,
+    elevation: 3,
+  },
+  {
+    id: "match-foul",
+    name: "경기 검증 · 빡",
+    white: [0, -0.35],
+    yellow: [0, -0.12],
+    red: [0.8, 0.3],
+    red2: [-0.8, 0.3],
+    yaw: 0,
+    elevation: 3,
+  },
+  {
+    id: "match-miss",
+    name: "경기 검증 · 무득점",
+    white: [0, -0.35],
+    yellow: [1, 0.5],
+    red: [0.8, 0.3],
+    red2: [-0.8, 0.3],
+    yaw: 0,
+    elevation: 3,
+  },
+];

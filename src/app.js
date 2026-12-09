@@ -1,3 +1,5 @@
+import { matchPresets } from "./matchPresets.js";
+import { newMatch, resolveShot } from "./matchRules.js";
 import { bodyPresets } from "./bodyPresets.js";
 import { LatestJob } from "./latestJob.js";
 import { FrameProfiler } from "./frameProfiler.js";
@@ -34,8 +36,20 @@ export async function mountGame({
     canvas = $("scene"),
     shoot = $("shootButton"),
     spin = $("spinPad");
-  const cueBall = ballLookup.get("white"),
-    client = new BrowserPhysics(profile),
+  let cueBall = ballLookup.get("white");
+  const requestedTarget = Number(
+    new URLSearchParams(location.search).get("target"),
+  );
+  let match = newMatch(
+    Number.isInteger(requestedTarget) &&
+      requestedTarget >= 1 &&
+      requestedTarget <= 999
+      ? requestedTarget
+      : 10,
+  );
+  document.getElementById("targetScore").value = match.target;
+  let resultMessage = "";
+  const client = new BrowserPhysics(profile),
     hand = await BridgeHand.create(scene, profile),
     debug = new DebugView(scene),
     sound = new BilliardSound();
@@ -149,6 +163,7 @@ export async function mountGame({
       : perimeterPoint(actualPerimeter, profile.table, human.footClearance);
   function geometryKey() {
     return JSON.stringify([
+      cueBall.id,
       balls.map((b) => [b.position.x, b.position.z]),
       state.yaw,
       state.tip,
@@ -214,7 +229,16 @@ export async function mountGame({
       locked = busy(),
       standing = state.standing || state.space;
     $("app").dataset.posePending = String(posturePending);
+    $("scoreWhite").textContent = match.scores[0];
+    $("scoreYellow").textContent = match.scores[1];
+    $("matchTurn").textContent =
+      match.winner !== null
+        ? `${match.winner === 0 ? "흰 공" : "노란 공"} 승리`
+        : `${match.turn === 0 ? "흰 공" : "노란 공"} 차례 · 연속 ${match.streak}`;
+    $("matchGoal").textContent = match.target;
     shoot.disabled =
+      match.winner !== null ||
+      match.last?.outcome === "off-table" ||
       locked ||
       posturePending ||
       standing ||
@@ -222,6 +246,7 @@ export async function mountGame({
       walking ||
       headBlend < 1 ||
       $("reviewView").value !== "eye";
+    $("targetScore").disabled = locked;
     spin.disabled = locked;
     $("centerTip").disabled = locked;
     $("undoButton").disabled = locked || !history.length;
@@ -260,17 +285,22 @@ export async function mountGame({
     $("bridgeLabel").textContent = g.bridge
       ? `${bridgeLabels[g.bridge.kind] || bridgeNames[g.bridge.type]} 브리지 · ${g.elevation.toFixed(1)}°`
       : "자세를 바꿔 주세요";
-    $("shootLabel").textContent = locked
-      ? "타격 중"
-      : standing
-        ? "조준하기"
-        : walking
-          ? "자리 이동 중"
-          : g.blocked
-            ? "타격 불가"
-            : state.phase === "pull"
-              ? "놓으면 타격"
-              : "당겨서 치기";
+    $("shootLabel").textContent =
+      match.winner !== null
+        ? "경기 종료"
+        : match.last?.outcome === "off-table"
+          ? "새 배치 필요"
+          : locked
+            ? "타격 중"
+            : standing
+              ? "조준하기"
+              : walking
+                ? "자리 이동 중"
+                : g.blocked
+                  ? "타격 불가"
+                  : state.phase === "pull"
+                    ? "놓으면 타격"
+                    : "당겨서 치기";
     $("powerFill").style.width =
       state.phase === "pull" ? `${state.pull * 100}%` : "0%";
     $("powerLabel").textContent =
@@ -282,15 +312,17 @@ export async function mountGame({
       `${Math.max(0, ((Math.max(profile.cue.minSpeed, g.comfortableSpeed || 0) - profile.cue.minSpeed) / (profile.cue.maxSpeed - profile.cue.minSpeed)) ** (1 / 1.35)) * 100}%`;
     if (!locked)
       message(
-        $("reviewView").value !== "eye"
-          ? "개발자 검토 시점 · 타격·조준 입력 정지"
-          : g.blocked
-            ? g.reason || "큐가 쿠션이나 공에 걸립니다."
-            : walking
-              ? "당구대 바깥을 따라 자리를 잡고 있습니다."
-              : standing
-                ? "좌우로 드래그하여 타격할 자리를 잡으세요."
-                : "흰 공을 조준하세요.",
+        resultMessage
+          ? resultMessage
+          : $("reviewView").value !== "eye"
+            ? "개발자 검토 시점 · 타격·조준 입력 정지"
+            : g.blocked
+              ? g.reason || "큐가 쿠션이나 공에 걸립니다."
+              : walking
+                ? "당구대 바깥을 따라 자리를 잡고 있습니다."
+                : standing
+                  ? "좌우로 드래그하여 타격할 자리를 잡으세요."
+                  : `${match.turn === 0 ? "흰 공" : "노란 공"}을 조준하세요.`,
       );
   }
   function syncTip() {
@@ -320,6 +352,10 @@ export async function mountGame({
     }
   }
   function reset() {
+    match = newMatch(Number($("targetScore").value) || 10);
+    cueBall = ballLookup.get("white");
+    resultMessage = "";
+    cacheKey = "";
     pendingAimEvent = null;
     pendingElevation = null;
     state.token++;
@@ -351,6 +387,8 @@ export async function mountGame({
   async function strike(pull = 0.42) {
     if (
       busy() ||
+      match.winner !== null ||
+      match.last?.outcome === "off-table" ||
       state.standing ||
       state.space ||
       walking ||
@@ -364,11 +402,14 @@ export async function mountGame({
     sound.enabled = $("soundToggle").checked;
     perf.measure("audioActivation", () => sound.arm());
     state.pull = limitPull(pull);
-    const before = snapshot(),
+    resultMessage = "";
+    $("shotResult").textContent = "";
+    const before = { balls: snapshot(), match: structuredClone(match) },
       token = ++state.token,
       direction = g.frame.direction;
     const request = buildShotRequest({
       cueDirection: direction,
+      cueBallId: cueBall.id,
       power: Math.min(speedFromPull(state.pull, profile), g.maxSpeed),
       tipOffset: state.tip,
       elevation: g.elevation,
@@ -423,11 +464,33 @@ export async function mountGame({
     state.hit = false;
     state.standing = true;
     state.viewYaw = 0;
+    match = resolveShot(match, lastTrajectory?.events);
+    const labels = {
+      score: "득점 +1 · 연속 공격",
+      foul: "빡 -1 · 상대 차례",
+      miss: "무득점 · 상대 차례",
+      "off-table": "공 이탈 · 새 배치가 필요합니다",
+    };
+    resultMessage =
+      match.winner !== null
+        ? `${match.winner === 0 ? "흰 공" : "노란 공"} 승리! 새 배치로 다시 시작하세요.`
+        : labels[match.last.outcome];
+    cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
+    state.tip = { x: 0, y: 0 };
+    const feet = currentFeet();
+    if (feet)
+      state.yaw = Math.atan2(
+        cueBall.position.x - feet.x,
+        cueBall.position.z - feet.z,
+      );
+    cacheKey = "";
+    lastAimView = null;
     for (const b of balls) {
       b.velocity.set(0, 0, 0);
       b.angularVelocity.set(0, 0, 0);
     }
     sync();
+    syncTip();
     $("shotResult").textContent = lastTrajectory?.events.some(
       (e) => e.kind === "off-table",
     )
@@ -441,9 +504,22 @@ export async function mountGame({
     }
   }
   $("resetButton").onclick = reset;
+  $("targetScore").onchange = () => {
+    const n = Number($("targetScore").value);
+    if (!Number.isInteger(n) || n < 1 || n > 999) {
+      $("targetScore").value = match.target;
+      return;
+    }
+    reset();
+  };
   $("undoButton").onclick = () => {
     if (!busy() && history.length) {
-      restore(history.pop());
+      const previous = history.pop();
+      restore(previous.balls);
+      match = previous.match;
+      cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
+      resultMessage = "";
+      cacheKey = "";
       lastTrajectory = null;
       $("shotResult").textContent = "";
       state.standing = false;
@@ -457,6 +533,8 @@ export async function mountGame({
   $("viewButton").onclick = () => {
     cancelPull();
     if (posturePending) return;
+    if (match.winner !== null || match.last?.outcome === "off-table") return;
+    resultMessage = "";
     if (state.standing && geometry().blocked) {
       message(
         "현재 자리에서는 조준할 수 없습니다. 일어선 채 자리를 옮겨 주세요.",
@@ -525,6 +603,8 @@ export async function mountGame({
     const dx = e.clientX - aim.x;
     aim.x = e.clientX;
     if (state.standing || state.space) {
+      if (match.last?.outcome !== "off-table" && match.winner === null)
+        resultMessage = "";
       actualPerimeter += dx * human.standingDragMetresPerPixel;
       const feet = currentFeet();
       state.yaw = Math.atan2(
@@ -816,7 +896,10 @@ export async function mountGame({
       };
       const standing = standingView(feet, profile.table, human, camera.aspect);
       targetFov = standing.fov;
-      const angle = Math.atan2(-feet.x, -feet.z);
+      const angle = Math.atan2(
+        cueBall.position.x - feet.x,
+        cueBall.position.z - feet.z,
+      );
       focus = {
         x: eye.x + Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
         y: state.viewPitch,
@@ -1050,7 +1133,12 @@ export async function mountGame({
   }
   $("practiceButton").onclick = () => practice($("practice").hidden);
   $("closePractice").onclick = () => practice(false);
-  for (const p of [...presets, ...bridgePresets, ...bodyPresets]) {
+  for (const p of [
+    ...presets,
+    ...bridgePresets,
+    ...bodyPresets,
+    ...matchPresets,
+  ]) {
     const option = document.createElement("option");
     option.value = p.id;
     option.textContent = p.name;
@@ -1119,9 +1207,12 @@ export async function mountGame({
   }
   $("applyPreset").onclick = () => {
     if (busy()) return;
-    const p = [...presets, ...bridgePresets, ...bodyPresets].find(
-      (p) => p.id === $("preset").value,
-    );
+    const p = [
+      ...presets,
+      ...bridgePresets,
+      ...bodyPresets,
+      ...matchPresets,
+    ].find((p) => p.id === $("preset").value);
     try {
       pendingAimEvent = null;
       pendingElevation = null;
@@ -1219,9 +1310,12 @@ export async function mountGame({
   syncTip();
   const reviewQuery = new URLSearchParams(location.search);
   if (reviewQuery.has("case")) {
-    const fixture = [...presets, ...bridgePresets, ...bodyPresets].find(
-      (p) => p.id === reviewQuery.get("case"),
-    );
+    const fixture = [
+      ...presets,
+      ...bridgePresets,
+      ...bodyPresets,
+      ...matchPresets,
+    ].find((p) => p.id === reviewQuery.get("case"));
     if (fixture) {
       $("preset").value = fixture.id;
       $("applyPreset").onclick();

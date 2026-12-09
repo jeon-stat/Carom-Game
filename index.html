@@ -21,7 +21,7 @@
       <header class="topbar">
         <div class="brand">
           <strong>CAROM<span> / </span></strong
-          ><span>한국식 4구 · 자유 연습</span>
+          ><span>한국식 4구 · 2인 경기</span>
         </div>
         <div class="top-actions">
           <button
@@ -38,6 +38,22 @@
           </button>
         </div>
       </header>
+      <div id="matchScore" aria-live="polite">
+        <span>흰 공 <b id="scoreWhite">0</b></span
+        ><span>노란 공 <b id="scoreYellow">0</b></span
+        ><span>목표 <b id="matchGoal">10</b></span
+        ><strong id="matchTurn">흰 공 차례 · 연속 0</strong
+        ><label
+          >목표
+          <input
+            id="targetScore"
+            type="number"
+            min="1"
+            max="999"
+            value="10"
+            aria-label="목표 점수 변경 시 새 경기"
+        /></label>
+      </div>
       <div class="status-wrap">
         <p id="statusText" role="status" aria-live="polite">
           게임을 준비하고 있습니다…
