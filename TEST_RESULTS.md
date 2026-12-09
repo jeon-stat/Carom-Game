@@ -1,5 +1,15 @@
 # Latest verification — 2026-12-09
 
+## 2026-12-09 가상 신체·측면 조준 개선
+
+- 몸통 링크·어깨 전진·골반/목 회전으로 일반/전방/측면 자세를 계산하고, 실제 가상 눈과 큐 방향을 분리했다. 발 고정과 기존 물리 엔진은 유지했다.
+- 저각도 클로즈드, 높은 각도/맛세이 오픈 지지, 코너 천 위 변형을 수정했다. 정적 손·손목 페이드 유지, 팔/전완 없음.
+- `npm test`: 76/76 통과. 고정 발 세 자세·단쿠션 깊은 수구·목/머리 여유·카메라 독립적인 접촉/속도/스트로크·스킨 지지를 검사했다.
+- 실제 Windows Chrome에서 세 자세 각각 1인칭/측면/상단 9장과 단쿠션/맛세이 1인칭을 확인했다. 직접 타격은 수행하지 않았다.
+- 동일 브라우저 비교 최종 FPS: 정지 58.01, 조준 56.63, 기울기 55.25. 기존 2회는 각각 58.38–58.62 / 56.00–56.99 / 57.13–58.13. 기울기는 소폭 낮아 성능 완전 동등·안정 60FPS라고 주장하지 않는다.
+- 모델의 신체 치수는 추정값이며 실제 관절/균형/연부조직의 실험 검증은 아니다. 실사 손 형태와 원시 마우스 수동 스트로크는 남은 한계다.
+- 자세 규칙·실제 캡처·원본 성능 수치·재현 절차: [BODY_POSTURE.md](BODY_POSTURE.md).
+
 - `npm test`: 71 passing tests, including all existing planar/spatial physics, fixed stance and cue-contact geometry regressions. Added hand-only asset, closed thumb/index pads, frozen skin during stroke and bounded worker-queue tests.
 - Actual browser: original and improved implementations, hand ON/OFF, idle/aim/elevation/shot. Identical 1280×720/DPR 1.5 setup, 8-second windows. Final improved hand ON averages approximately 60 FPS in every case; p99 18.0–19.4ms and maximum 19.8–20.8ms in that final sequence. Repeated runs and the OFF sequence also had larger scheduling gaps; these are recorded rather than omitted.
 - Real shot generation/playback: 977 trajectory frames; final standing observation and controls restored. No 50ms+ frame in the final improved comparison windows. Post-shot posture work occurs on the worker and does not freeze the frame callback.

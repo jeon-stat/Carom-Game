@@ -56,7 +56,7 @@ export const presets = [
   },
   {
     id: "unreachable",
-    name: "10 양손 도달 불가",
+    name: "10 단쿠션 깊은 도달",
     white: [0, 0],
     yaw: Math.PI / 2,
   },

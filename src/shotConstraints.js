@@ -1,3 +1,4 @@
+import { bodyView } from "./bodyPosture.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
 import { aimDirection, createAimFrame } from "./firstPersonRig.js";
 import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
@@ -131,6 +132,8 @@ export function solveShot({
   computeRange = true,
   enumerateAngles = true,
   fixedFeet = null,
+  previousBody = null,
+  minimumElevationHint = null,
 }) {
   direction = aimDirection(direction);
   const tipFrame = createAimFrame(
@@ -163,35 +166,38 @@ export function solveShot({
     lastReason = "손이 닿고 큐를 지지할 수 있는 자세가 없습니다.";
   // Minimal rail/ball clearance first; body/bridge then selects feasible angles.
   if (!computeRange) minElevation = requestedElevation;
+  else if (Number.isFinite(minimumElevationHint))
+    minElevation = minimumElevationHint;
   for (
     let e = 0;
     computeRange &&
+    minElevation === null &&
     e <= Math.min(profile.cue.maxElevation, human.maximumElevation);
     e += 1
   ) {
-    const c = cueTipFrame(ball, direction, tip, e, profile).origin,
-      a = axisOf(direction, e);
-    const test = cueSweepClear(c, a, balls, ball.id, profile, 0, 0);
-    if (test.clear) {
-      const pose = solvePosture({
-        ball,
-        balls,
-        direction,
-        tip,
-        elevation: e,
-        profile,
-        human,
-        handedness,
-        previousType,
-        style,
-        fixedFeet,
-      });
-      if (!pose.blocked) {
-        minElevation = e;
-        break;
-      }
-      lastReason = pose.reason;
-    } else lastReason = test.reason;
+    // The minimum must permit a supported 2 mm stroke, not merely a resting
+    // hand. The non-range path does not recurse and validates the exact skin.
+    const probe = solveShot({
+      ball,
+      balls,
+      direction,
+      tip,
+      requestedElevation: e,
+      profile,
+      human,
+      handedness,
+      previousType,
+      style,
+      fixedFeet,
+      previousBody,
+      computeRange: false,
+      enumerateAngles: false,
+    });
+    if (!probe.blocked) {
+      minElevation = e;
+      break;
+    }
+    lastReason = probe.reason;
   }
   const maxElevation = Math.min(
     profile.cue.maxElevation,
@@ -235,6 +241,7 @@ export function solveShot({
     style,
     fixedFeet,
     validateSkin: false,
+    previousBody,
   });
   if (!p.blocked) {
     const ready = p.candidates.filter((candidate) => {
@@ -266,6 +273,7 @@ export function solveShot({
           ) && candidate.skinFollowLimit >= 0.002,
       ) || null;
     p.blocked = !p.bridge;
+    if (p.bridge) p.frame = bodyView(p.frame, p.bridge.body);
     if (p.blocked)
       p.reason =
         "손 지지는 가능하지만 그립/브리지에서 스트로크 공간을 확보할 수 없습니다.";

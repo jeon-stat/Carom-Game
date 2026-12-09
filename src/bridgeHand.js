@@ -253,6 +253,7 @@ export class BridgeHand {
     let minCloth = Infinity,
       minBall = Infinity,
       minCue = Infinity,
+      minSupport = Infinity,
       worstCue = null,
       worstBall = null,
       worstSurface = null;
@@ -317,6 +318,8 @@ export class BridgeHand {
             ((profile.cue.buttRadius - profile.cue.shaftRadius) *
               (s - this.strokeOffset)) /
               profile.cue.length;
+        if (Math.abs(s - bridge.length) < 0.085)
+          minSupport = Math.min(minSupport, radial - radius);
         if (radial - radius < minCue) {
           minCue = radial - radius;
           worstCue = {
@@ -336,6 +339,7 @@ export class BridgeHand {
       minSurfaceClearance: minCloth,
       minBallClearance: minBall,
       minCueClearance: minCue,
+      minSupportClearance: minSupport,
       worstCue,
       worstBall,
       worstSurface,

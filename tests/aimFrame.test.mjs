@@ -24,7 +24,7 @@ const ball = {
   mass: p.ball.mass,
   position: { x: 0.13, y: p.ball.radius, z: -0.1 },
 };
-test("real camera horizontal direction equals aim and cue for every offset/elevation/yaw, including unnormalised inputs", () => {
+test("shot frame stays independent of camera/body for every offset, elevation and unnormalised yaw", () => {
   for (let i = 0; i < 24; i++)
     for (const e of [0, 3, 32, 65, 80])
       for (const tip of [
@@ -36,19 +36,12 @@ test("real camera horizontal direction equals aim and cue for every offset/eleva
         const yaw = (i * Math.PI) / 12,
           d = Object.freeze({ x: 7 * Math.sin(yaw), z: 7 * Math.cos(yaw) }),
           f = createAimFrame(ball, d, tip, e, p, h);
-        const cam = new T.PerspectiveCamera(58, 16 / 9, 0.015, 40);
-        cam.position.set(f.eye.x, f.eye.y, f.eye.z);
-        cam.lookAt(f.focus.x, f.focus.y, f.focus.z);
-        const view = new T.Vector3();
-        cam.getWorldDirection(view);
-        assert.ok(Math.abs(horizontalError(view, f.direction)) < 1e-9);
-        assert.ok(Math.abs(horizontalError(f.axis, f.direction)) < 1e-9);
-        assert.ok(
-          (f.eye.x - f.origin.x) * f.direction.x +
-            (f.eye.z - f.origin.z) * f.direction.z <
-            0,
-          "eye must be behind cue",
+        assert.equal(
+          f.eye,
+          undefined,
+          "cue coordinates do not prescribe a camera",
         );
+        assert.ok(Math.abs(horizontalError(f.axis, f.direction)) < 1e-9);
         assert.ok(
           Math.abs(Math.hypot(f.axis.x, f.axis.y, f.axis.z) - 1) < 1e-12,
         );

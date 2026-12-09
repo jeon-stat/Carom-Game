@@ -1,6 +1,5 @@
 import { horizontalError } from "./firstPersonRig.js";
 import { initialVelocity } from "./aimDiagnostics.js";
-import { solveShot } from "./shotConstraints.js";
 import * as THREE from "../vendor/three.module.min.js";
 import {
   add,
@@ -61,10 +60,10 @@ export class DebugView {
     this.hud.hidden = false;
     const ctx = this.hud.getContext("2d");
     ctx.clearRect(0, 0, 340, 300);
-    const feet = actualFeet || g.bridge?.body.feet || f.eye,
+    const feet = actualFeet || g.bridge?.body.feet || f.eye || camera.position,
       points = [
         feet,
-        f.eye,
+        f.eye || camera.position,
         f.origin,
         {
           x: -profile.table.length / 2 - 0.15,
@@ -136,7 +135,7 @@ export class DebugView {
       17,
     );
     ctx.fillText(
-      `카메라↔조준 ${this.metrics.cameraYawError.toFixed(6)}°`,
+      `시선↔큐 ${this.metrics.cameraYawError.toFixed(3)}° · 측면 허용`,
       10,
       237,
     );
@@ -146,7 +145,11 @@ export class DebugView {
       10,
       273,
     );
-    ctx.fillText("일어선 상태의 눈 방향은 자유 · v₀는 충격 직후", 10, 291);
+    ctx.fillText(
+      g.bridge?.body.type || g.blockedConstraint || "자세 탐색 중",
+      10,
+      291,
+    );
   }
   clear() {
     while (this.group.children.length) {
@@ -236,7 +239,9 @@ export class DebugView {
     if (g.bridge) {
       const b = g.bridge.body;
       this.circle({ ...b.feet, y: 0.003 }, human.bodyRadius, 0xe9c388);
-      this.line([b.feet, b.pelvis, b.shoulders], 0xe9c388);
+      this.line([b.feet, b.pelvis, b.shoulders, b.head, b.eye], 0xe9c388);
+      this.circle(b.head, human.headRadius, 0xb1a5ff);
+      this.circle(b.eye, 0.014, 0x73aaff);
       this.circle(b.bridgeShoulder, human.armReach, 0x80d7ae);
       this.circle(b.gripShoulder, human.armReach, 0x80b7ff);
       this.line([b.bridgeShoulder, g.bridge.wrist], 0x80d7ae);
@@ -263,25 +268,9 @@ export class DebugView {
       this.directionSamples = [];
       this.directionKey = directionKey;
     }
-    // Bound developer work per update; never run 48 posture searches in one frame.
-    if (this.directionSamples.length < 48) {
-      const i = this.directionSamples.length,
-        angle = (i * Math.PI) / 24,
-        d = { x: Math.sin(angle), z: Math.cos(angle) };
-      const ball = balls.find((b) => b.id === "white");
-      const allowed = !solveShot({
-        ball,
-        balls,
-        direction: d,
-        tip,
-        requestedElevation: g.elevation,
-        profile,
-        human,
-        handedness,
-        computeRange: false,
-      }).blocked;
-      this.directionSamples.push({ d, allowed });
-    }
+    // Actual current fixed-foot result only. Do not run extra free-foot pose
+    // searches on the render thread or show their arcs as current reachability.
+    this.directionSamples = [{ d: direction, allowed: !g.blocked }];
     const origin = balls.find((b) => b.id === "white").position;
     for (const { d, allowed } of this.directionSamples)
       this.line(

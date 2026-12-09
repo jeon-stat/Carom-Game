@@ -68,7 +68,7 @@ test("near a rail does not force rail bridging when the actual support is on clo
   );
   assert.equal(c.kind, BridgeKind.CLOSED_BRIDGE);
 });
-test("all seven real-layout families keep the actual skin clear and thumb/index visible in both hands and stroke extremes", async () => {
+test("all seven real-layout families keep supported skin clear and the ball visible from the real head", async () => {
   const raw = readFileSync(
       new URL("../assets/models/bridge-hand.glb", import.meta.url),
     ),
@@ -136,6 +136,15 @@ test("all seven real-layout families keep the actual skin clear and thumb/index 
           );
         else bonesAtRest = boneState;
         const m = hand.inspect(g.bridge, direction, balls, profile);
+        if (stroke === 0)
+          assert.ok(
+            m.minSupportClearance <= 0.001,
+            `${p.id}: shaft must contact the bridge at rest`,
+          );
+        assert.ok(
+          m.minSupportClearance <= 0.0026,
+          `${p.id}: hand must actually support the shaft: ${m.minSupportClearance}`,
+        );
         assert.ok(
           m.minCueClearance >= -0.0001,
           `${p.id}/${side}/${stroke}: cue ${m.minCueClearance}`,
@@ -153,19 +162,19 @@ test("all seven real-layout families keep the actual skin clear and thumb/index 
       hand.update(g.bridge, direction, 1);
       hand.applyFirstPersonVisibility(c);
       assert.equal(hand.group.visible, true);
-      let visible = 0;
-      const ids = hand.mesh.geometry.attributes.skinIndex;
-      for (let i = 0; i < ids.count; i++) {
-        if (![1, 2, 3, 13, 14, 15].includes(ids.getX(i))) continue;
-        hand.mesh.getVertexPosition(i, v);
-        v.applyMatrix4(hand.mesh.matrixWorld).project(c);
-        if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z > -1 && v.z < 1)
-          visible++;
-      }
+      const ballOnScreen = new T.Vector3(
+        balls[0].position.x,
+        balls[0].radius,
+        balls[0].position.z,
+      ).project(c);
       assert.ok(
-        visible > 20,
-        `${p.id}: physical thumb/index outside eye frustum`,
+        Math.abs(ballOnScreen.x) < 1 &&
+          Math.abs(ballOnScreen.y) < 1 &&
+          ballOnScreen.z > -1 &&
+          ballOnScreen.z < 1,
+        `${p.id}: cue ball must be visible`,
       );
+      assert.deepEqual(g.frame.eye, g.bridge.body.eye);
     }
   assert.deepEqual([...kinds].sort(), Object.values(BridgeKind).sort());
 });

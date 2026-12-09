@@ -1,7 +1,8 @@
+import { fitVirtualBody, bodyView } from "./bodyPosture.js";
 import { bridgeContext } from "./bridgeContext.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
 import { anatomicalHandPose } from "./anatomicalPose.js";
-import { createAimFrame, eyeFitsBody } from "./firstPersonRig.js";
+import { createAimFrame } from "./firstPersonRig.js";
 import { clamp } from "./shotGeometry.js";
 
 export const bridgeNames = {
@@ -114,8 +115,7 @@ export function handClear(candidate, balls, d, table) {
         dx * d.x + dz * d.z - center.z,
       ];
       if (
-        ellipsoidDistance(orientPalm(p, candidate.pose, true), radii) <
-        ball.radius + 0.002
+        ellipsoidDistance(orientPalm(p, candidate.pose, true), radii) < 0.000001
       )
         return false;
     }
@@ -147,7 +147,7 @@ export function handClear(candidate, balls, d, table) {
     for (const ball of v.flat ? [] : balls) {
       if (
         pointSegmentDistance({ ...ball.position, y: ball.radius }, a, b) <
-        ball.radius + v.r + 0.002
+        ball.radius - v.r
       )
         return false;
     }
@@ -236,98 +236,55 @@ function fitBody(
   human,
   cue,
   fixedFeet,
+  previousBody,
 ) {
   const r = rightOf(d);
   let best = null;
+  bridge.palmWorld = localToWorld(bridge.pose.palm, bridge.anchor, d);
+  bridge.bodyRejections = {};
   for (const gripDistance of human.gripDistances) {
     if (gripDistance < human.gripMinimum || gripDistance > human.gripMaximum)
       continue;
-    const grip = add(contact, mul(axis, -gripDistance));
-    // Start near the grip, then search the real floor perimeter on either side.
-    const ideal = add(grip, mul(r, -handedness * human.stanceLateralOffset));
-    const t = perimeterCoordinate(ideal, table, human.footClearance);
+    const grip = add(contact, mul(axis, -gripDistance)),
+      ideal = add(grip, mul(r, -handedness * human.stanceLateralOffset)),
+      t = perimeterCoordinate(ideal, table, human.footClearance);
     for (const shift of fixedFeet ? [0] : human.stanceOffsets) {
       const feet = fixedFeet
         ? { ...fixedFeet }
         : perimeterPoint(t + shift, table, human.footClearance);
-      if (onTable(feet, table, table.railWidth + human.bodyRadius)) continue;
-      const towardBridge = {
-        x: bridge.wrist.x - feet.x,
-        y: 0,
-        z: bridge.wrist.z - feet.z,
-      };
-      const length = Math.hypot(towardBridge.x, towardBridge.z) || 1;
-      for (const leanDirection of [d, mul(towardBridge, 1 / length)])
-        for (const lean of human.leanSteps.filter(
-          (v) => v <= human.maximumLean,
-        )) {
-          const shoulderY = clamp(
-            human.normalShoulderAboveCloth +
-              bridge.height * 0.9 +
-              Math.sin((bridge.elevation * Math.PI) / 180) * 0.54,
-            human.normalShoulderAboveCloth,
-            human.shoulderHeight - table.height,
-          );
-          const shoulders = add(add(feet, mul(leanDirection, lean)), {
-            x: 0,
-            y: table.height + shoulderY,
-            z: 0,
-          });
-          const bridgeShoulder = add(
-            shoulders,
-            mul(r, (-handedness * human.shoulderWidth) / 2),
-          );
-          const gripShoulder = add(
-            shoulders,
-            mul(r, (handedness * human.shoulderWidth) / 2),
-          );
-          const reach = distance(bridge.wrist, bridgeShoulder),
-            gripReach = distance(grip, gripShoulder);
-          if (
-            reach > human.armReach ||
-            gripReach > human.armReach ||
-            gripReach < human.minimumArmReach
-          )
-            continue;
-          const eye = bridge.frame.eye;
-          if (!eyeFitsBody(eye, shoulders, feet, human, table)) continue;
-          if (
-            pointSegmentDistance(
-              eye,
-              add(contact, mul(axis, 0.1)),
-              add(contact, mul(axis, -1.75)),
-            ) <
-            human.headRadius + 0.015
-          )
-            continue;
-          const score =
-            Math.abs(reach - 0.55) +
-            Math.abs(gripReach - 0.43) +
-            lean * 0.3 +
-            Math.abs(shift) * 0.3 +
-            Math.abs(gripDistance - 1.12) * 0.2;
-          if (best && score >= best.score) continue;
-          best = {
-            feet,
-            pelvis: { ...feet, y: human.hipHeight - table.height },
-            perimeter: fixedFeet
-              ? perimeterCoordinate(feet, table, human.footClearance)
-              : t + shift,
-            shoulders,
-            bridgeShoulder,
-            gripShoulder,
-            grip,
-            gripDistance,
-            eye,
-            reach,
-            gripReach,
-            lean,
-            score,
-          };
-        }
+      const result = fitVirtualBody(
+        feet,
+        bridge,
+        grip,
+        d,
+        handedness,
+        table,
+        human,
+        contact,
+        axis,
+        previousBody,
+      );
+      for (const [reason, count] of Object.entries(
+        result.rejected || { [result.reason]: 1 },
+      ))
+        bridge.bodyRejections[reason] =
+          (bridge.bodyRejections[reason] || 0) + count;
+      if (!result.body) continue;
+      const score =
+        result.body.score +
+        Math.abs(shift) * 0.15 +
+        Math.abs(gripDistance - 1.12) * 0.2;
+      if (!best || score < best.score)
+        best = {
+          ...result.body,
+          gripDistance,
+          perimeter: fixedFeet
+            ? perimeterCoordinate(feet, table, human.footClearance)
+            : t + shift,
+          score,
+        };
     }
   }
-  // Reach is a virtual body constraint; no rendered arm, elbow IK or arm collision.
   return best;
 }
 
@@ -344,6 +301,7 @@ export function solvePosture({
   style = "auto",
   fixedFeet = null,
   validateSkin = true,
+  previousBody = null,
 }) {
   const tipFrame = createAimFrame(
       ball,
@@ -355,7 +313,8 @@ export function solvePosture({
     ),
     contact = tipFrame.origin,
     axis = tipFrame.axis,
-    candidates = [];
+    candidates = [],
+    rejections = { hand: 0, arm: 0, neck: 0, head: 0, wrist: 0 };
   direction = tipFrame.direction;
   for (const length of human.bridgeLengths) {
     const support = add(contact, mul(axis, -length));
@@ -431,8 +390,10 @@ export function solvePosture({
             profile.cue,
             profile.table,
           ))
-      )
+      ) {
+        rejections.hand++;
         continue;
+      }
       if (!validateSkin) candidate.skinFollowLimit = Infinity;
       candidate.wrist = localToWorld(pose.wrist, anchor, direction);
       const body = fitBody(
@@ -445,8 +406,13 @@ export function solvePosture({
         human,
         profile.cue,
         fixedFeet,
+        previousBody,
       );
-      if (!body) continue;
+      if (!body) {
+        for (const [key, n] of Object.entries(candidate.bodyRejections || {}))
+          rejections[key] = (rejections[key] || 0) + n;
+        continue;
+      }
       candidate.body = body;
       candidate.score =
         body.score +
@@ -461,16 +427,30 @@ export function solvePosture({
   }
   candidates.sort((a, b) => a.score - b.score);
   const selected = candidates[0] || null;
+  const blockedConstraint = selected
+    ? null
+    : Object.entries(rejections).sort((a, b) => b[1] - a[1])[0][0];
+  const explanations = {
+    hand: "손이 공·쿠션을 피하면서 지지면에 놓일 수 없습니다.",
+    arm: "현재 발 위치에서 브리지·그립 팔이 닿지 않습니다.",
+    neck: "목 회전·머리 높이 범위를 벗어납니다.",
+    head: "가상 머리와 큐가 충돌합니다.",
+    wrist: "손목 방향의 허용 범위를 벗어납니다.",
+    "feet-inside-frame": "발이 당구대 내부에 있습니다.",
+  };
   return {
     blocked: !selected,
+    rejections,
+    blockedConstraint,
     reason: selected
       ? ""
-      : "손을 지지하고 양팔로 큐를 잡을 수 있는 자세가 없습니다.",
+      : explanations[blockedConstraint] ||
+        "손을 지지하고 양팔로 큐를 잡을 수 있는 자세가 없습니다.",
     bridge: selected,
     candidates,
     contact: tipFrame.contact,
     cueOrigin: contact,
-    frame: tipFrame,
+    frame: selected ? bodyView(tipFrame, selected.body) : tipFrame,
     elevation,
     axis,
   };

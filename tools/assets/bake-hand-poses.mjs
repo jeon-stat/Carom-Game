@@ -12,7 +12,12 @@ const families = [
   ["MASSE_BRIDGE", "masse", {}],
 ];
 // Deduplicate families whose shape is controlled by support height/elevation.
-const grids = [families[0], families[3], families[4]],
+const grids = [
+    families[0],
+    families[3],
+    families[4],
+    ["CORNER_BRIDGE", "closed", { wristRoll: 0.12, fingerSpread: -0.12 }],
+  ],
   data = [];
 for (const [, type, options] of grids)
   for (let hi = 0; hi <= 42; hi++)

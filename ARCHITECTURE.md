@@ -1,5 +1,7 @@
 # Architecture and source review
 
+> 최신 신체 자세·카메라 구조: [BODY_POSTURE.md](BODY_POSTURE.md). 이 문서의 이전 카메라/큐 축 강제 정렬·고정 눈 거리·기울기 반경 설명은 새 구조로 대체되었습니다.
+
 ## Existing implementation and decision
 
 The previous release already had deterministic cloth motion, 3D angular velocity, cue impulse, squirt, rough ball collisions, Han cushion response, continuous collision detection, a worker, and elapsed-time trajectory playback. These kernels and the static deployment remain. Replacing the entire engine would discard the independent numerical baseline without solving player posture.

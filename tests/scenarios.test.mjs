@@ -59,10 +59,13 @@ test("rail, high and massé presets select the intended physical supports", () =
   assert.equal(scenario("masse").g.bridge?.type, "masse");
   assert.equal(scenario("bridge-change").g.bridge?.type, "masse");
 });
-test("central shot is reachable, deliberately overreaching shot fails for both hands", () => {
+test("central and formerly rejected short-end reach are possible without extending the arms", () => {
   assert.equal(scenario("center").g.blocked, false);
-  for (const h of [1, -1])
-    assert.equal(scenario("unreachable", h).g.blocked, true);
+  for (const h of [1, -1]) {
+    const g = scenario("unreachable", h).g;
+    assert.equal(g.blocked, false);
+    assert.ok(g.bridge.body.reach <= human.armReach);
+  }
 });
 test("obstacle at one bridge hand blocks right handed shot but permits left handed shot", () => {
   assert.equal(scenario("handed", 1).g.blocked, true);

@@ -84,7 +84,7 @@ test("rounded leather tip and selected contact are tangent to the same ball at a
     false,
   );
 });
-test("all playable stances keep eye in the cue plane and bridge in the lower first-person foreground", () => {
+test("all playable stances derive eyes from a bounded body and keep the cue support on its physical axis", () => {
   let count = 0;
   for (const p of presets)
     for (const hand of [1, -1]) {
@@ -94,11 +94,13 @@ test("all playable stances keep eye in the cue plane and bridge in the lower fir
       const b = g.bridge,
         eye = b.body.eye,
         origin = g.cueOrigin;
+      assert.deepEqual(g.frame.eye, b.body.eye);
       assert.ok(
-        Math.abs(
-          (eye.x - origin.x) * direction.z - (eye.z - origin.z) * direction.x,
-        ) < 1e-12,
-        p.id,
+        Math.hypot(
+          eye.x - b.body.head.x,
+          eye.y - b.body.head.y,
+          eye.z - b.body.head.z,
+        ) < 0.08,
       );
       assert.equal(
         eyeFitsBody(eye, b.body.shoulders, b.body.feet, human, profile.table),
@@ -120,8 +122,15 @@ test("all playable stances keep eye in the cue plane and bridge in the lower fir
         b.support.y,
         b.support.z,
       ).project(camera);
-      assert.ok(Math.abs(channel.x) < 0.15, `${p.id}: channel x=${channel.x}`);
-      assert.ok(channel.y < -0.15, `${p.id}: channel y=${channel.y}`);
+      const visibleBall = new THREE.Vector3(
+        balls[0].position.x,
+        balls[0].radius,
+        balls[0].position.z,
+      ).project(camera);
+      assert.ok(
+        Math.abs(visibleBall.x) < 1 && Math.abs(visibleBall.y) < 1,
+        `${p.id}: ball visible from the physical eye`,
+      );
       const delta = new THREE.Vector3(
           b.support.x - origin.x,
           b.support.y - origin.y,

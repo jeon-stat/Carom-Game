@@ -41,7 +41,14 @@ test("a rail blocks low contact until sufficient elevation; same layout changes 
   assert.ok(low.blocked || low.minElevation > top.minElevation);
   assert.ok(top.minElevation >= 0);
   const back = solve(b, { direction: { x: 0, z: -1 } });
-  assert.ok(back.minElevation > top.minElevation + 20);
+  // The old extra 20° was caused by the prescribed eye position. Preserve the
+  // actual full-cue/rail test instead of retaining that camera restriction.
+  if (!back.blocked)
+    assert.equal(
+      cueSweepClear(back.cueOrigin, back.axis, [b], b.id, profile, 0, 0).clear,
+      true,
+    );
+  assert.ok(Number.isFinite(back.minElevation));
 });
 test("a ball off the tip ray can still collide with the thicker butt", () => {
   const b = ball(0, -0.3),

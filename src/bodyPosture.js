@@ -1,0 +1,348 @@
+// Bounded virtual body geometry, not a rendered skeleton or an iterative IK rig.
+// All dimensions are metres; bend/yaw constraints live in player-profile.json.
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const length = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const smooth = (a, b, v) => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+export function bodyView(frame, body) {
+  return { ...frame, eye: body.eye, focus: body.focus, head: body.head };
+}
+export function fitVirtualBody(
+  feet,
+  bridge,
+  grip,
+  d,
+  side,
+  table,
+  human,
+  contact,
+  axis,
+  previousBody = null,
+) {
+  const cfg = human.body,
+    halfX = table.length / 2 + table.railWidth,
+    halfZ = table.width / 2 + table.railWidth;
+  const outsideX = Math.abs(feet.x) - halfX,
+    outsideZ = Math.abs(feet.z) - halfZ;
+  if (outsideX < human.bodyRadius && outsideZ < human.bodyRadius)
+    return { body: null, reason: "feet-inside-frame" };
+  const edge = outsideX > outsideZ ? "x" : "z",
+    inward = { x: 0, z: 0 };
+  inward[edge] = -Math.sign(feet[edge]);
+  const baseYaw = Math.atan2(inward.x, inward.z),
+    advance = Math.min(
+      cfg.hipTranslation,
+      Math.max(0, (edge === "x" ? outsideX : outsideZ) - cfg.pelvisClearance),
+    );
+  const pelvis = {
+    x: feet.x + inward.x * advance,
+    y: human.hipHeight - table.height,
+    z: feet.z + inward.z * advance,
+  };
+  const mid = {
+    x: (bridge.wrist.x + grip.x) / 2,
+    z: (bridge.wrist.z + grip.z) / 2,
+  };
+  const toward = Math.atan2(mid.x - pelvis.x, mid.z - pelvis.z),
+    aimYaw = Math.atan2(d.x, d.z);
+  const normalBend = clamp(
+    cfg.normalBend - bridge.elevation * cfg.elevationBendFactor,
+    cfg.minimumBend,
+    cfg.maximumBend,
+  );
+  let best = null;
+  const rejected = { arm: 0, neck: 0, head: 0, wrist: 0 };
+  // Directions are derived from endpoints, not a fixed allowable shot yaw window.
+  for (const targetYaw of new Set([
+    aimYaw - side * cfg.stanceTwist,
+    toward,
+    baseYaw,
+  ])) {
+    const pelvicYaw =
+      baseYaw + clamp(wrap(targetYaw - baseYaw), -cfg.pelvisYaw, cfg.pelvisYaw);
+    const torsoYaw =
+      pelvicYaw +
+      clamp(wrap(targetYaw - pelvicYaw), -cfg.torsoYaw, cfg.torsoYaw);
+    const f = { x: Math.sin(torsoYaw), z: Math.cos(torsoYaw) },
+      r = { x: -f.z, z: f.x };
+    const projected =
+      (bridge.wrist.x - pelvis.x) * f.x + (bridge.wrist.z - pelvis.z) * f.z;
+    const requested = Math.asin(
+      clamp(
+        (projected - human.armReach * 0.82 - cfg.scapularAdvance) /
+          cfg.torsoLength,
+        0,
+        1,
+      ),
+    );
+    for (const bend of new Set([
+      normalBend,
+      clamp(requested, cfg.minimumBend, cfg.maximumBend),
+      cfg.maximumBend,
+    ])) {
+      const extension = smooth(
+        cfg.normalAdvance,
+        cfg.maximumAdvance,
+        cfg.torsoLength * Math.sin(bend) + cfg.scapularAdvance,
+      );
+      const protraction = cfg.scapularAdvance * (0.35 + 0.65 * extension);
+      const lean = cfg.torsoLength * Math.sin(bend) + protraction;
+      const wanted =
+        (mid.x - feet.x) * inward.x +
+        (mid.z - feet.z) * inward.z +
+        cfg.shoulderTargetForward;
+      const hipShift = clamp(
+        wanted - lean * (f.x * inward.x + f.z * inward.z),
+        -cfg.hipBackShift,
+        advance,
+      );
+      const bodyPelvis = {
+        x: feet.x + inward.x * hipShift,
+        y: human.hipHeight - table.height,
+        z: feet.z + inward.z * hipShift,
+      };
+      const shoulders = {
+        x: bodyPelvis.x + f.x * lean,
+        y: bodyPelvis.y + cfg.torsoLength * Math.cos(bend),
+        z: bodyPelvis.z + f.z * lean,
+      };
+      const bridgeShoulder = {
+        x: shoulders.x - (r.x * side * human.shoulderWidth) / 2,
+        y: shoulders.y,
+        z: shoulders.z - (r.z * side * human.shoulderWidth) / 2,
+      };
+      const gripShoulder = {
+        x: shoulders.x + (r.x * side * human.shoulderWidth) / 2,
+        y: shoulders.y,
+        z: shoulders.z + (r.z * side * human.shoulderWidth) / 2,
+      };
+      const reach = length(bridge.wrist, bridgeShoulder),
+        gripReach = length(grip, gripShoulder);
+      if (
+        reach > human.armReach ||
+        gripReach > human.armReach ||
+        gripReach < human.minimumArmReach
+      ) {
+        rejected.arm++;
+        continue;
+      }
+      const chestForward = {
+        x: f.x * Math.cos(bend),
+        y: -Math.sin(bend),
+        z: f.z * Math.cos(bend),
+      };
+      const posterior = (hand, shoulder) =>
+        (hand.x - shoulder.x) * chestForward.x +
+        (hand.y - shoulder.y) * chestForward.y +
+        (hand.z - shoulder.z) * chestForward.z;
+      if (
+        posterior(bridge.wrist, bridgeShoulder) < -cfg.posteriorArmAllowance ||
+        posterior(grip, gripShoulder) < -cfg.posteriorArmAllowance
+      ) {
+        rejected.arm++;
+        continue;
+      }
+      const gripDelta = {
+          x: grip.x - gripShoulder.x,
+          y: grip.y - gripShoulder.y,
+          z: grip.z - gripShoulder.z,
+        },
+        projection =
+          gripDelta.x * axis.x + gripDelta.y * axis.y + gripDelta.z * axis.z,
+        span = Math.sqrt(
+          Math.max(
+            0,
+            projection * projection + human.armReach ** 2 - gripReach ** 2,
+          ),
+        );
+      if (span - Math.abs(projection) < 0.002) {
+        rejected.arm++;
+        continue;
+      }
+      const palmBack = {
+          x: bridge.wrist.x - bridge.palmWorld.x,
+          y: bridge.wrist.y - bridge.palmWorld.y,
+          z: bridge.wrist.z - bridge.palmWorld.z,
+        },
+        arm = {
+          x: bridgeShoulder.x - bridge.wrist.x,
+          y: bridgeShoulder.y - bridge.wrist.y,
+          z: bridgeShoulder.z - bridge.wrist.z,
+        };
+      const wristAngle = Math.acos(
+        clamp(
+          (palmBack.x * arm.x + palmBack.y * arm.y + palmBack.z * arm.z) /
+            (Math.hypot(palmBack.x, palmBack.y, palmBack.z) * reach || 1),
+          -1,
+          1,
+        ),
+      );
+      if (wristAngle > cfg.maximumWristDeviation) {
+        rejected.wrist++;
+        continue;
+      }
+      const theta = (bridge.elevation * Math.PI) / 180;
+      for (const lateral of [
+        0,
+        side * cfg.neckLateral,
+        side * cfg.neckLateral * 0.5,
+      ]) {
+        // Neck displacement follows the torso, then head rotation looks at the shot.
+        const head = {
+          x:
+            shoulders.x +
+            f.x * cfg.neckForward * Math.sin(bend) +
+            r.x * lateral,
+          y:
+            shoulders.y -
+            cfg.neckDrop * Math.cos(theta) +
+            cfg.neckRise * Math.sin(theta),
+          z:
+            shoulders.z +
+            f.z * cfg.neckForward * Math.sin(bend) +
+            r.z * lateral,
+        };
+        // The neck can extend upward when its relaxed position would put the skull
+        // through the bed/rail. This moves the virtual head, not a camera offset.
+        const overTable =
+          Math.abs(head.x) < halfX + human.headRadius &&
+          Math.abs(head.z) < halfZ + human.headRadius;
+        if (overTable) {
+          const floor =
+            Math.abs(head.x) < table.length / 2 - human.headRadius &&
+            Math.abs(head.z) < table.width / 2 - human.headRadius
+              ? 0
+              : table.cushionHeight;
+          head.y = Math.max(head.y, floor + human.headRadius + 0.012);
+        }
+        const focus = {
+          x: contact.x + d.x * cfg.gazeAhead,
+          y: contact.y,
+          z: contact.z + d.z * cfg.gazeAhead,
+        };
+        const gazeYaw = Math.atan2(focus.x - head.x, focus.z - head.z),
+          neckYaw = wrap(gazeYaw - torsoYaw),
+          neckPitch = Math.atan2(
+            focus.y - head.y,
+            Math.hypot(focus.x - head.x, focus.z - head.z),
+          );
+        const gazeLength = Math.hypot(
+            focus.x - head.x,
+            focus.y - head.y,
+            focus.z - head.z,
+          ),
+          eye = {
+            x: head.x + ((focus.x - head.x) / gazeLength) * cfg.eyeInset,
+            y:
+              head.y +
+              ((focus.y - head.y) / gazeLength) * cfg.eyeInset +
+              cfg.eyeUp,
+            z: head.z + ((focus.z - head.z) / gazeLength) * cfg.eyeInset,
+          };
+        if (
+          Math.abs(neckYaw) > cfg.neckYaw ||
+          neckPitch < cfg.neckPitchMinimum ||
+          neckPitch > cfg.neckPitchMaximum ||
+          eye.y < cfg.minimumEyeHeight ||
+          eye.y > human.standingEyeHeight - table.height ||
+          length(eye, shoulders) > human.neckReach
+        ) {
+          rejected.neck++;
+          continue;
+        }
+        const v = {
+            x: head.x - contact.x,
+            y: head.y - contact.y,
+            z: head.z - contact.z,
+          },
+          along = clamp(v.x * axis.x + v.y * axis.y + v.z * axis.z, -1.75, 0.1);
+        if (
+          Math.hypot(
+            v.x - along * axis.x,
+            v.y - along * axis.y,
+            v.z - along * axis.z,
+          ) <
+          human.headRadius + 0.015
+        ) {
+          rejected.head++;
+          continue;
+        }
+        const lateralEye = Math.abs(
+            (eye.x - contact.x) * d.z - (eye.z - contact.z) * d.x,
+          ),
+          sideWeight = smooth(0.1, 0.35, lateralEye);
+        const forwardWeight =
+          smooth(0.02, cfg.hipTranslation, Math.max(0, hipShift)) * extension;
+        const weights = {
+          normal: (1 - forwardWeight) * (1 - sideWeight),
+          forward: forwardWeight * (1 - sideWeight),
+          lateral: sideWeight,
+        };
+        const type =
+          sideWeight > 0.55
+            ? "LATERAL_EXTENSION"
+            : forwardWeight > 0.55
+              ? "FORWARD_EXTENSION"
+              : "NORMAL";
+        const temporal =
+          previousBody && length(feet, previousBody.feet) < 1e-6
+            ? length(eye, previousBody.eye) * 0.35 +
+              Math.abs(wrap(torsoYaw - previousBody.torsoYaw)) * 0.04 +
+              Math.abs(bend - previousBody.bend) * 0.06
+            : 0;
+        const score =
+          temporal +
+          Math.abs(reach - 0.55) +
+          Math.abs(gripReach - 0.43) +
+          lean * 0.1 +
+          Math.abs(neckYaw) * 0.025 +
+          wristAngle * 0.015 +
+          lateralEye * 0.16 +
+          Math.abs(wrap(gazeYaw - aimYaw)) * 0.06 +
+          Math.abs(bend - normalBend) * 0.025 +
+          Math.abs(lateral) * 0.05;
+        if (!best || score < best.score)
+          best = {
+            feet,
+            pelvis: bodyPelvis,
+            hipShift,
+            pelvicYaw,
+            torsoYaw,
+            bend,
+            shoulders,
+            bridgeShoulder,
+            gripShoulder,
+            grip,
+            chest: {
+              x: bodyPelvis.x + f.x * cfg.torsoLength * Math.sin(bend),
+              y: shoulders.y,
+              z: bodyPelvis.z + f.z * cfg.torsoLength * Math.sin(bend),
+            },
+            protraction,
+            eye,
+            head,
+            focus,
+            neckYaw,
+            neckPitch,
+            reach,
+            gripReach,
+            wristAngle,
+            lean,
+            type,
+            weights,
+            score,
+          };
+      }
+    }
+  }
+  return {
+    body: best,
+    reason: best
+      ? ""
+      : Object.entries(rejected).sort((a, b) => b[1] - a[1])[0][0],
+    rejected,
+  };
+}

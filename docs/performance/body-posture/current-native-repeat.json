@@ -1,0 +1,240 @@
+[
+  {
+    "version": "body-posture-v2",
+    "validation": {
+      "phase": "aim",
+      "hit": false,
+      "trajectoryFrames": 0,
+      "posturePending": false
+    },
+    "scenario": "idle",
+    "handVisible": true,
+    "durationMs": 8000.600000143051,
+    "frames": 469,
+    "fps": 58.62719851959505,
+    "frameMs": {
+      "mean": 17.056929637628322,
+      "p50": 16.700000047683716,
+      "p95": 17,
+      "p99": 33.40000009536743,
+      "max": 34.200000047683716
+    },
+    "mainCpuMs": {
+      "mean": 1.253617022899871,
+      "p50": 1.2000000476837158,
+      "p95": 1.6000001430511475,
+      "p99": 1.9000000953674316,
+      "max": 2.200000047683716
+    },
+    "over25Ms": 11,
+    "over50Ms": 0,
+    "longTasks": [],
+    "spans": {
+      "playback": {
+        "calls": 470,
+        "totalMs": 1.5999994277954102,
+        "maxMs": 0.20000004768371582
+      },
+      "hand": {
+        "calls": 470,
+        "totalMs": 25.900001049041748,
+        "maxMs": 0.20000004768371582
+      },
+      "update": {
+        "calls": 470,
+        "totalMs": 107.90000534057617,
+        "maxMs": 0.6000001430511475
+      },
+      "render": {
+        "calls": 470,
+        "totalMs": 442.7999987602234,
+        "maxMs": 2
+      }
+    },
+    "heapDeltaBytes": 2971732,
+    "renderer": {
+      "frame": 559,
+      "calls": 44,
+      "triangles": 22664,
+      "points": 0,
+      "lines": 50,
+      "memory": {
+        "geometries": 65,
+        "textures": 5
+      }
+    },
+    "viewport": [
+      1707,
+      932
+    ],
+    "dpr": 1.5,
+    "visibility": "visible"
+  },
+  {
+    "version": "body-posture-v2",
+    "validation": {
+      "phase": "aim",
+      "hit": false,
+      "trajectoryFrames": 0,
+      "posturePending": true
+    },
+    "scenario": "aim",
+    "handVisible": true,
+    "durationMs": 8001.600000143051,
+    "frames": 438,
+    "fps": 54.75273763590274,
+    "frameMs": {
+      "mean": 18.26392694096587,
+      "p50": 16.700000047683716,
+      "p95": 33.39999985694885,
+      "p99": 33.60000014305115,
+      "max": 35.59999990463257
+    },
+    "mainCpuMs": {
+      "mean": 1.2462414581846268,
+      "p50": 1.2000000476837158,
+      "p95": 1.9000000953674316,
+      "p99": 2.200000047683716,
+      "max": 2.5
+    },
+    "over25Ms": 42,
+    "over50Ms": 0,
+    "longTasks": [],
+    "spans": {
+      "ui": {
+        "calls": 460,
+        "totalMs": 145.50000548362732,
+        "maxMs": 1.0999999046325684
+      },
+      "playback": {
+        "calls": 439,
+        "totalMs": 1.0999996662139893,
+        "maxMs": 0.10000014305114746
+      },
+      "hand": {
+        "calls": 439,
+        "totalMs": 14.699999332427979,
+        "maxMs": 0.20000004768371582
+      },
+      "update": {
+        "calls": 439,
+        "totalMs": 47.29999780654907,
+        "maxMs": 0.3000001907348633
+      },
+      "render": {
+        "calls": 439,
+        "totalMs": 354.6000018119812,
+        "maxMs": 1.7000000476837158
+      },
+      "postureWorkerWall": {
+        "calls": 229,
+        "totalMs": 1606.0000007152557,
+        "maxMs": 11.900000095367432
+      }
+    },
+    "heapDeltaBytes": -819757,
+    "renderer": {
+      "frame": 1082,
+      "calls": 44,
+      "triangles": 22664,
+      "points": 0,
+      "lines": 50,
+      "memory": {
+        "geometries": 65,
+        "textures": 5
+      }
+    },
+    "viewport": [
+      1707,
+      932
+    ],
+    "dpr": 1.5,
+    "visibility": "visible"
+  },
+  {
+    "version": "body-posture-v2",
+    "validation": {
+      "phase": "aim",
+      "hit": false,
+      "trajectoryFrames": 0,
+      "posturePending": false
+    },
+    "scenario": "elevation",
+    "handVisible": true,
+    "durationMs": 8002.899999856949,
+    "frames": 436,
+    "fps": 54.50068125949029,
+    "frameMs": {
+      "mean": 18.348394495084744,
+      "p50": 16.700000047683716,
+      "p95": 33.39999985694885,
+      "p99": 33.700000047683716,
+      "max": 49.799999952316284
+    },
+    "mainCpuMs": {
+      "mean": 2.1052631491654523,
+      "p50": 1.5,
+      "p95": 5,
+      "p99": 5.700000047683716,
+      "max": 7
+    },
+    "over25Ms": 43,
+    "over50Ms": 0,
+    "longTasks": [],
+    "spans": {
+      "ui": {
+        "calls": 310,
+        "totalMs": 97.4999988079071,
+        "maxMs": 1.0999999046325684
+      },
+      "playback": {
+        "calls": 437,
+        "totalMs": 1.3999993801116943,
+        "maxMs": 0.10000014305114746
+      },
+      "hand": {
+        "calls": 437,
+        "totalMs": 431.00000166893005,
+        "maxMs": 6.200000047683716
+      },
+      "update": {
+        "calls": 437,
+        "totalMs": 473.6999979019165,
+        "maxMs": 6.299999952316284
+      },
+      "render": {
+        "calls": 437,
+        "totalMs": 328.3999993801117,
+        "maxMs": 1.8000001907348633
+      },
+      "postureWorkerWall": {
+        "calls": 155,
+        "totalMs": 964.6000018119812,
+        "maxMs": 11.100000143051147
+      },
+      "skinCorrection": {
+        "calls": 155,
+        "totalMs": 399.1000006198883,
+        "maxMs": 5.599999904632568
+      }
+    },
+    "heapDeltaBytes": -7927589,
+    "renderer": {
+      "frame": 1606,
+      "calls": 45,
+      "triangles": 23108,
+      "points": 0,
+      "lines": 50,
+      "memory": {
+        "geometries": 65,
+        "textures": 5
+      }
+    },
+    "viewport": [
+      1707,
+      932
+    ],
+    "dpr": 1.5,
+    "visibility": "visible"
+  }
+]

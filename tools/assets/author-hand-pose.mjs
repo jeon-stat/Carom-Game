@@ -65,7 +65,7 @@ export function anatomicalHandPose(
     lowRail = options.frozen ? 1 - smooth(0.02, 0.045, height) : 0;
   const closure = rail
     ? 0
-    : Math.max(1 - smooth(0.055, 0.09, height), masseBlend);
+    : (1 - smooth(0.055, 0.08, height)) * (1 - smooth(12, 26, elevation));
   const closed = closure > 0;
   const tilt = (((-1 + amount * 43) * Math.PI) / 180) * (1 - lowRail),
     roll =
@@ -82,7 +82,7 @@ export function anatomicalHandPose(
   // The old 28 mm loop stopped above the shaft with a 35 mm open gap.
   const loopRadius = 0.022 - 0.0015 * masseBlend,
     loopStart = ((-170 + 35 * masseBlend) * Math.PI) / 180,
-    loopAxial = amount * 0.035 * closure;
+    loopAxial = amount * 0.035 * Math.max(closure, masseBlend);
   const loopPoints = [];
   if (closed) {
     let a = loopStart;
@@ -96,9 +96,19 @@ export function anatomicalHandPose(
       );
     }
   }
-  const openRoot = ring(-0.016, -0.007, -0.006).map(
-      (v, i) => v * (1 - lowRail) + [-0.016, 0.016, -0.006][i] * lowRail,
-    ),
+  const openRoot = ring(-0.016, -0.007, -0.006)
+      .map(
+        (v, i) =>
+          v * (1 - masseBlend) +
+          (ring(
+            loopRadius * Math.cos(loopStart),
+            loopRadius * Math.sin(loopStart),
+            loopAxial,
+          )[i] +
+            (i === 0 ? -0.008 : 0)) *
+            masseBlend,
+      )
+      .map((v, i) => v * (1 - lowRail) + [-0.016, 0.016, -0.006][i] * lowRail),
     indexRoot = closed
       ? openRoot.map((v, i) => v * (1 - closure) + loopPoints[0][i] * closure)
       : openRoot;
@@ -175,14 +185,16 @@ export function anatomicalHandPose(
     fingerIK(
       thumbRoot,
       thumb.lengths,
-      ring(0.004, rail ? -0.01 : -0.016, -0.002).map((v, i) => {
-        const meeting =
-          closed && !rail ? loopPoints[3][i] + [0, -0.006, -0.004][i] : v;
-        const target =
-          v * (1 - closure * (1 - masseBlend)) +
-          meeting * closure * (1 - masseBlend);
-        return target * (1 - lowRail) + [0.014, 0.01, -0.005][i] * lowRail;
-      }),
+      ring(0.004, rail ? -0.01 : -0.0085 - 0.0075 * closure, -0.002).map(
+        (v, i) => {
+          const meeting =
+            closed && !rail ? loopPoints[3][i] + [0, -0.006, -0.004][i] : v;
+          const target =
+            v * (1 - closure * (1 - masseBlend)) +
+            meeting * closure * (1 - masseBlend);
+          return target * (1 - lowRail) + [0.014, 0.01, -0.005][i] * lowRail;
+        },
+      ),
       [-0.3, Math.sin(theta) * 0.25, 1],
       [1, -0.8 * Math.cos(theta), -0.8 * Math.sin(theta)],
     ),

@@ -12,7 +12,7 @@ export function anatomicalHandPose(
   options = {},
 ) {
   const rail = options.rail || type === "rail",
-    grid = rail ? (options.frozen ? 2 : 1) : 0;
+    grid = rail ? (options.frozen ? 2 : 1) : options.corner ? 3 : 0;
   const floors = options.fingerFloors || [0, 0, 0, 0, 0];
   const key = [grid, height, handedness, elevation, ...floors].join(",");
   if (cache.has(key)) return cache.get(key);
@@ -94,7 +94,11 @@ export function anatomicalHandPose(
   const closure = sample(7),
     highBlend = sample(8),
     theta = (elevation * Math.PI) / 180,
-    axial = clamp((height - 0.035) / 0.1, 0, 1) * 0.035 * closure;
+    masseT = clamp((elevation - 45) / 15, 0, 1),
+    axial =
+      clamp((height - 0.035) / 0.1, 0, 1) *
+      0.035 *
+      Math.max(closure, masseT * masseT * (3 - 2 * masseT));
   const palm = rotate([-0.013, 0, 0.063]).map((v, i) => v + w[i]);
   const pose = {
     palm: point(...palm),

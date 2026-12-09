@@ -48,13 +48,13 @@ test("a normal reachable shot has supported bridge and bounded virtual reach", (
     result.bridge.body.eye.y < human.standingEyeHeight - profile.table.height,
   );
 });
-test("handedness changes body while both eyes remain in the cue sagittal plane", () => {
+test("handedness mirrors the virtual body and both eyes follow the neck envelope", () => {
   const b = ball(0, -0.35),
     one = solve(b, 5, 1).bridge,
     two = solve(b, 5, -1).bridge;
   assert.ok(one && two);
   assert.ok(Math.abs(one.body.feet.x - two.body.feet.x) > 0.1);
-  assert.equal(one.body.eye.x, two.body.eye.x);
+  assert.ok(Math.abs(one.body.eye.x + two.body.eye.x) < 1e-9);
   assert.equal(
     handPose("open", 0.04, 1).palm.x,
     -handPose("open", 0.04, -1).palm.x,
@@ -74,8 +74,13 @@ test("walking follows perimeter rather than a line through the table", () => {
     );
   }
 });
-test("overhead support beyond human reach is rejected", () => {
-  assert.equal(solve(ball(0, 0), 80).blocked, true);
+test("elevated reach distinguishes a supported body from a grip behind the chest", () => {
+  const supported = solve(ball(0, 0), 60);
+  assert.equal(supported.blocked, false);
+  assert.ok(supported.bridge.body.reach <= human.armReach);
+  const behind = solve(ball(0, 0), 80);
+  assert.equal(behind.blocked, true);
+  assert.equal(behind.blockedConstraint, "arm");
 });
 
 test("ellipsoid distance detects a ball near a flattened palm without treating it as a sphere", () => {

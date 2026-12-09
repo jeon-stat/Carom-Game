@@ -1,51 +1,18 @@
 import { cueTipFrame } from "./shotGeometry.js";
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-// Eye is defined by the cue's sagittal plane, never by a camera orbit around a
-// visible hand. The body solver must fit this eye, rather than moving it later.
-export function aimingEye(
-  contact,
-  direction,
-  elevation,
-  human,
-  back = human.aimEyeDistance,
-) {
-  const u = Math.max(0, Math.min(1, (elevation - 30) / 30)),
-    blend = u * u * (3 - 2 * u);
-  back +=
-    ((human.highAngleEyeDistance ?? human.aimEyeDistance) -
-      human.aimEyeDistance) *
-    blend;
-  const t = (elevation * Math.PI) / 180,
-    s = Math.sin(t),
-    c = Math.cos(t),
-    h = human.eyeAboveCue;
-  return {
-    x: contact.x - direction.x * (back * c - h * s),
-    y: contact.y + back * s + h * c,
-    z: contact.z - direction.z * (back * c - h * s),
-  };
-}
+// View locations come from a feasible virtual body, never from the cue frame.
 export function eyeFitsBody(eye, shoulders, feet, human, table) {
   return (
     eye.y <= human.standingEyeHeight - table.height &&
     eye.y >= 0.08 &&
     Math.hypot(eye.x - feet.x, eye.z - feet.z) <=
-      human.maximumLean + human.headForward &&
+      human.body.hipTranslation +
+        human.body.torsoLength +
+        human.body.scapularAdvance +
+        human.neckReach &&
     distance(eye, shoulders) <= human.neckReach
   );
-}
-function aimingFocus(ball, direction, elevation, human, origin) {
-  const eye = aimingEye(origin, direction, elevation, human),
-    v = { x: origin.x - eye.x, y: origin.y - eye.y, z: origin.z - eye.z };
-  const pitch =
-    Math.atan2(-v.y, Math.hypot(v.x, v.z)) -
-    ((human.gazeLeadDegrees ?? 7) * Math.PI) / 180;
-  return {
-    x: eye.x + direction.x * Math.cos(pitch),
-    y: eye.y - Math.sin(pitch),
-    z: eye.z + direction.z * Math.cos(pitch),
-  };
 }
 export function aimDirection(direction) {
   const length = Math.hypot(direction.x, direction.z);
@@ -54,7 +21,7 @@ export function aimDirection(direction) {
   return { x: direction.x / length, z: direction.z / length };
 }
 // Single immutable shot-space authority. Contact Q is on the ball; origin is
-// the rounded tip pole. Looking toward Q/ball centre would introduce yaw error.
+// the rounded tip pole. The camera gaze is independent; this frame alone defines the physical shot axis.
 export function createAimFrame(
   ball,
   direction,
@@ -69,8 +36,6 @@ export function createAimFrame(
     direction: forward,
     right: { x: -forward.z, y: 0, z: forward.x },
     ...cap,
-    eye: aimingEye(cap.origin, forward, elevation, human),
-    focus: aimingFocus(ball, forward, elevation, human, cap.origin),
   };
   for (const value of Object.values(frame))
     if (value && typeof value === "object") Object.freeze(value);

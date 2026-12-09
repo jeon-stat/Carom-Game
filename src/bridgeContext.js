@@ -32,9 +32,8 @@ export function bridgeContext(
     Math.abs(support.x) >= table.length / 2 ||
     Math.abs(support.z) >= table.width / 2;
   const corner =
-    rail &&
-    Math.abs(support.x) > table.length / 2 - 0.09 &&
-    Math.abs(support.z) > table.width / 2 - 0.09;
+    Math.abs(support.x) > table.length / 2 - 0.16 &&
+    Math.abs(support.z) > table.width / 2 - 0.16;
   const obstacles = balls.filter((b) => {
     if (b.id === ball.id) return false;
     const x = b.position.x - ball.position.x,

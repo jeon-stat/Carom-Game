@@ -1,5 +1,7 @@
 # First-person composition contract
 
+> 최신 신체 자세·카메라 구조: [BODY_POSTURE.md](BODY_POSTURE.md). 이 문서의 이전 카메라/큐 축 강제 정렬·고정 눈 거리·기울기 반경 설명은 새 구조로 대체되었습니다.
+
 > 2026-12-09 최신 변경: 팔·전완과 팔꿈치 IK를 제거하고 사전 정의 손 포즈·비동기 자세 탐색으로 교체했습니다. 아래의 팔/전완 관련 설명은 이전 구현 기록입니다. 현재 구조·FPS·스크린샷은 [BRIDGE_PERFORMANCE.md](BRIDGE_PERFORMANCE.md)를 보세요.
 
 The camera is the virtual player's eye. The hand is not positioned in screen space, and the camera is never moved sideways to display the hand.

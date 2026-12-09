@@ -46,6 +46,14 @@ export class FrameProfiler {
   }
   bind(hooks) {
     this.hooks = hooks;
+    if (
+      this.enabled &&
+      new URLSearchParams(location.search).get("suite") === "1"
+    ) {
+      this.suite = ["idle", "aim", "elevation"];
+      this.suiteResults = [];
+      setTimeout(() => this.start(this.suite.shift()), 0);
+    }
   }
   start(scenario) {
     if (!this.enabled) return;
@@ -161,5 +169,19 @@ export class FrameProfiler {
     );
     document.getElementById("perf-status").textContent =
       "측정 완료 · " + this.scenario;
+    if (this.suite) {
+      this.suiteResults.push(this.result);
+      if (this.suite.length)
+        setTimeout(() => this.start(this.suite.shift()), 250);
+      else {
+        document.getElementById("perf-results").textContent = JSON.stringify(
+          this.suiteResults,
+          null,
+          2,
+        );
+        document.getElementById("perf-status").textContent =
+          "전체 측정 완료 · 타격 없음";
+      }
+    }
   }
 }
