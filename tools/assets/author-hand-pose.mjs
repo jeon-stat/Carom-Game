@@ -167,7 +167,7 @@ export function anatomicalHandPose(
       const total = f.lengths.reduce((s, v) => s + v, 0),
         drop = Math.max(0, root[1] - padHeight),
         spread =
-          -0.05 - i * 0.14 - masseBlend * 1.05 + (options.fingerSpread || 0);
+          -0.05 - i * 0.14 - masseBlend * 1.05 + (i > 0 ? 0.32 * referenceClosed : 0) + (options.fingerSpread || 0);
       const reach =
         Math.sqrt(Math.max(0.000001, total * total - drop * drop)) *
         ((0.82 - 0.4 * highBlend) * (1 - referenceClosed) +
