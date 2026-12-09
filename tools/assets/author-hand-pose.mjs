@@ -8,13 +8,14 @@ const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0),
   norm = (a) => Math.hypot(...a),
   unit = (a) => mul(a, 1 / (norm(a) || 1));
 const point = (a) => ({ x: a[0], y: a[1], z: a[2] });
-export function rotatePalm(p, tilt, roll) {
+export function rotatePalm(p, tilt, roll, yaw = 0) {
   const y = p[1] * Math.cos(tilt) + p[2] * Math.sin(tilt),
     z = -p[1] * Math.sin(tilt) + p[2] * Math.cos(tilt);
+  const x = p[0] * Math.cos(roll) - y * Math.sin(roll);
   return [
-    p[0] * Math.cos(roll) - y * Math.sin(roll),
+    x * Math.cos(yaw) + z * Math.sin(yaw),
     p[0] * Math.sin(roll) + y * Math.cos(roll),
-    z,
+    z * Math.cos(yaw) - x * Math.sin(yaw),
   ];
 }
 // Three fixed anatomical links. No stretch: an unreachable target is approached
@@ -67,11 +68,25 @@ export function anatomicalHandPose(
     ? 0
     : (1 - smooth(0.055, 0.08, height)) * (1 - smooth(12, 26, elevation));
   const closed = closure > 0;
-  const tilt = (((-1 + amount * 43) * Math.PI) / 180) * (1 - lowRail),
+  // Attached closed-bridge reference: heel down, wrist oblique to the shaft,
+  // and the three supporting fingers tucked instead of extended forward.
+  // Authored/baked only; other grids and high/open poses keep their old shape.
+  const referenceClosed =
+    type === "closed" && !rail && !options.wristRoll
+      ? (1 - smooth(0.052, 0.065, height)) * (1 - smooth(10, 20, elevation))
+      : 0;
+  const yaw = (referenceClosed * 15 * Math.PI) / 180;
+  const tilt =
+      (((-1 + amount * 43) * Math.PI) / 180) *
+        (1 - lowRail) *
+        (1 - referenceClosed) +
+      (referenceClosed * 14 * Math.PI) / 180,
     roll =
       ((amount * (rail ? 43 : 43 + 21 * highBlend) * Math.PI) / 180) *
         (1 - lowRail) +
       (options.wristRoll || 0);
+  const palmRoll =
+    roll * (1 - referenceClosed) + (referenceClosed * 3 * Math.PI) / 180;
   const theta = (elevation * Math.PI) / 180;
   const ring = (x, y, z = 0) => [
     x,
@@ -119,13 +134,13 @@ export function anatomicalHandPose(
   }
   const wrist = sub(
     indexRoot,
-    rotatePalm(handRigData.fingers.index.points[0], tilt, roll),
+    rotatePalm(handRigData.fingers.index.points[0], tilt, palmRoll, yaw),
   );
   const fingers = [],
     names = ["index", "middle", "ring", "pinky", "thumb"];
   for (let i = 0; i < 4; i++) {
     const f = handRigData.fingers[names[i]],
-      root = add(wrist, rotatePalm(f.points[0], tilt, roll));
+      root = add(wrist, rotatePalm(f.points[0], tilt, palmRoll, yaw));
     {
       const padHeight =
         (options.fingerFloors?.[i] || 0) +
@@ -137,7 +152,8 @@ export function anatomicalHandPose(
           -0.05 - i * 0.14 - masseBlend * 1.05 + (options.fingerSpread || 0);
       const reach =
         Math.sqrt(Math.max(0.000001, total * total - drop * drop)) *
-        (0.82 - 0.4 * highBlend) *
+        ((0.82 - 0.4 * highBlend) * (1 - referenceClosed) +
+          (0.4 + i * 0.015) * referenceClosed) *
         (options.frozen && i === 0 ? 0.72 : 1);
       const tip = [
         root[0] + reach * Math.sin(spread),
@@ -151,15 +167,21 @@ export function anatomicalHandPose(
         tip,
         unit(
           add(
+            mul([0.05, -0.45, -0.89], i > 0 ? referenceClosed : 0),
             mul(
-              [
-                Math.sin(spread) * Math.sqrt(1 - down * down),
-                -down,
-                Math.cos(spread) * Math.sqrt(1 - down * down),
-              ],
-              1 - highBlend,
+              add(
+                mul(
+                  [
+                    Math.sin(spread) * Math.sqrt(1 - down * down),
+                    -down,
+                    Math.cos(spread) * Math.sqrt(1 - down * down),
+                  ],
+                  1 - highBlend,
+                ),
+                mul(unit(sub(tip, root)), highBlend),
+              ),
+              i > 0 ? 1 - referenceClosed : 1,
             ),
-            mul(unit(sub(tip, root)), highBlend),
           ),
         ),
         [0, 1, 0],
@@ -180,7 +202,7 @@ export function anatomicalHandPose(
     }
   }
   const thumb = handRigData.fingers.thumb,
-    thumbRoot = add(wrist, rotatePalm(thumb.points[0], tilt, roll));
+    thumbRoot = add(wrist, rotatePalm(thumb.points[0], tilt, palmRoll, yaw));
   fingers.push(
     fingerIK(
       thumbRoot,
@@ -199,7 +221,21 @@ export function anatomicalHandPose(
       [1, -0.8 * Math.cos(theta), -0.8 * Math.sin(theta)],
     ),
   );
-  const palm = add(wrist, rotatePalm([-0.013, 0, 0.063], tilt, roll));
+  const palm = add(wrist, rotatePalm([-0.013, 0, 0.063], tilt, palmRoll, yaw));
+  const baseQ = [
+    -Math.sin(tilt / 2) * Math.cos(palmRoll / 2),
+    -Math.sin(tilt / 2) * Math.sin(palmRoll / 2),
+    Math.cos(tilt / 2) * Math.sin(palmRoll / 2),
+    Math.cos(tilt / 2) * Math.cos(palmRoll / 2),
+  ];
+  const cy = Math.cos(yaw / 2),
+    sy = Math.sin(yaw / 2);
+  const palmQ = [
+    cy * baseQ[0] + sy * baseQ[2],
+    cy * baseQ[1] + sy * baseQ[3],
+    cy * baseQ[2] - sy * baseQ[0],
+    cy * baseQ[3] - sy * baseQ[1],
+  ];
   const mirror = (p) => ({ x: p[0] * handedness, y: p[1], z: p[2] });
   return {
     palm: mirror(palm),
@@ -210,13 +246,8 @@ export function anatomicalHandPose(
     high,
     highBlend,
     tilt,
-    roll,
-    palmRotation: [
-      -Math.sin(tilt / 2) * Math.cos(roll / 2),
-      -Math.sin(tilt / 2) * Math.sin(roll / 2),
-      Math.cos(tilt / 2) * Math.sin(roll / 2),
-      Math.cos(tilt / 2) * Math.cos(roll / 2),
-    ],
+    roll: palmRoll,
+    palmRotation: palmQ,
     channel: {
       origin: point(ring(0, 0, loopAxial)),
       axis: { x: 0, y: -Math.sin(theta), z: Math.cos(theta) },
