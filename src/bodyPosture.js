@@ -302,7 +302,15 @@ export function fitVirtualBody(
           wristAngle * 0.015 +
           lateralEye * 0.16 +
           Math.abs(wrap(gazeYaw - aimYaw)) * 0.06 +
-          Math.abs(bend - normalBend) * 0.025 +
+          Math.abs(bend - normalBend) * (bridge.elevation < 20 ? 0.8 : 0.025) +
+          (bridge.elevation < 20
+            ? Math.max(0, -neckPitch - 0.65) * 0.45 +
+              Math.max(
+                0,
+                0.4 - Math.hypot(eye.x - contact.x, eye.z - contact.z),
+              ) *
+                0.6
+            : 0) +
           Math.abs(lateral) * 0.05;
         if (!best || score < best.score)
           best = {

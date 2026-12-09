@@ -1,5 +1,6 @@
 import { matchPresets } from "./matchPresets.js";
 import { newMatch, resolveShot } from "./matchRules.js";
+import { lookFocus } from "./lookFocus.js";
 import { bodyPresets } from "./bodyPresets.js";
 import { LatestJob } from "./latestJob.js";
 import { FrameProfiler } from "./frameProfiler.js";
@@ -72,6 +73,9 @@ export async function mountGame({
     style: "auto",
     standing: false,
     space: false,
+    lookMode: false,
+    lookYaw: 0,
+    lookPitch: 0,
     viewYaw: 0,
     viewPitch: 0,
     shot: null,
@@ -241,14 +245,19 @@ export async function mountGame({
       match.last?.outcome === "off-table" ||
       locked ||
       posturePending ||
+      state.lookMode ||
       standing ||
       g.blocked ||
       walking ||
       headBlend < 1 ||
       $("reviewView").value !== "eye";
     $("targetScore").disabled = locked;
-    spin.disabled = locked;
-    $("centerTip").disabled = locked;
+    $("lookButton").disabled =
+      locked || standing || headBlend < 1 || posturePending;
+    $("lookButton").setAttribute("aria-pressed", String(state.lookMode));
+    $("lookButton").textContent = state.lookMode ? "시선 복귀" : "시선 전환";
+    spin.disabled = locked || state.lookMode;
+    $("centerTip").disabled = locked || state.lookMode;
     $("undoButton").disabled = locked || !history.length;
     $("viewButton").disabled =
       posturePending ||
@@ -257,10 +266,12 @@ export async function mountGame({
       state.phase === "stroke";
     $("viewButton").textContent = standing ? "조준하기" : "일어서기";
     $("viewButton").setAttribute("aria-pressed", String(standing));
-    $("aimHint").textContent = standing
-      ? "좌우 드래그 · 당구대 둘레 자리 이동"
-      : "좌우 드래그 · 현재 자리에서 정밀 조준";
-    $("elevation").disabled = locked;
+    $("aimHint").textContent = state.lookMode
+      ? "드래그 · 시선 이동 / 시선 복귀 후 타격"
+      : standing
+        ? "좌우 드래그 · 당구대 둘레 자리 이동"
+        : "좌우 드래그 · 현재 자리에서 정밀 조준";
+    $("elevation").disabled = locked || state.lookMode;
     $("applyPreset").disabled = locked;
     $("applyPositions").disabled = locked;
     $("angleValue").textContent =
@@ -280,7 +291,7 @@ export async function mountGame({
       state.phase === "stroke";
     $("stepBack").textContent =
       state.retreat >= 1.4 ? "자리로 돌아가기" : "뒤로 한 걸음";
-    $("handButton").disabled = locked;
+    $("handButton").disabled = locked || state.lookMode;
     $("handButton").textContent = state.handedness === 1 ? "오른손" : "왼손";
     $("bridgeLabel").textContent = g.bridge
       ? `${bridgeLabels[g.bridge.kind] || bridgeNames[g.bridge.type]} 브리지 · ${g.elevation.toFixed(1)}°`
@@ -367,6 +378,9 @@ export async function mountGame({
     actualPerimeter = null;
     state.yaw = initialYaw;
     state.standing = false;
+    state.lookMode = false;
+    state.lookYaw = 0;
+    state.lookPitch = 0;
     state.space = false;
     state.retreat = 0;
     state.hit = false;
@@ -391,6 +405,7 @@ export async function mountGame({
       match.last?.outcome === "off-table" ||
       state.standing ||
       state.space ||
+      state.lookMode ||
       walking ||
       headBlend < 1 ||
       $("reviewView").value !== "eye"
@@ -530,7 +545,28 @@ export async function mountGame({
     state.tip = { x: 0, y: 0 };
     syncTip();
   };
+  $("lookButton").onclick = () => {
+    if (
+      busy() ||
+      state.standing ||
+      state.space ||
+      posturePending ||
+      headBlend < 1
+    )
+      return;
+    aim = null;
+    pendingAimEvent = null;
+    state.lookMode = !state.lookMode;
+    if (!state.lookMode) {
+      state.lookYaw = 0;
+      state.lookPitch = 0;
+    }
+    sync();
+  };
   $("viewButton").onclick = () => {
+    state.lookMode = false;
+    state.lookYaw = 0;
+    state.lookPitch = 0;
     cancelPull();
     if (posturePending) return;
     if (match.winner !== null || match.last?.outcome === "off-table") return;
@@ -600,8 +636,26 @@ export async function mountGame({
   };
   function applyAimPointer(e) {
     if (aim?.id !== e.pointerId) return;
-    const dx = e.clientX - aim.x;
+    const dx = e.clientX - aim.x,
+      dy = e.clientY - aim.y;
     aim.x = e.clientX;
+    aim.y = e.clientY;
+    if (state.lookMode && !(state.standing || state.space)) {
+      const body = geometryCache?.bridge?.body;
+      if (body) {
+        state.lookYaw = clamp(
+          state.lookYaw - dx * 0.004,
+          Math.max(-1.05, -human.body.neckYaw - body.neckYaw),
+          Math.min(1.05, human.body.neckYaw - body.neckYaw),
+        );
+        state.lookPitch = clamp(
+          state.lookPitch - dy * 0.004,
+          Math.max(-0.65, human.body.neckPitchMinimum - body.neckPitch),
+          Math.min(0.65, human.body.neckPitchMaximum - body.neckPitch),
+        );
+      }
+      return;
+    }
     if (state.standing || state.space) {
       if (match.last?.outcome !== "off-table" && match.winner === null)
         resultMessage = "";
@@ -641,6 +695,7 @@ export async function mountGame({
     chooseTip(next);
   }
   function chooseTip(next) {
+    if (state.lookMode) return;
     const g = solveMeasured({
       ball: cueBall,
       balls,
@@ -745,6 +800,9 @@ export async function mountGame({
     if (e.code === "Space" && !busy()) {
       e.preventDefault();
       if (!e.repeat) {
+        state.lookMode = false;
+        state.lookYaw = 0;
+        state.lookPitch = 0;
         cancelPull();
         state.space = true;
         state.viewYaw = 0;
@@ -908,6 +966,8 @@ export async function mountGame({
     } else if (g.bridge) {
       eye = g.bridge.body.eye;
       focus = g.frame.focus;
+      if (state.lookMode)
+        focus = lookFocus(eye, focus, state.lookYaw, state.lookPitch);
       lastAimView = { eye, focus };
     } else {
       eye = lastAimView.eye;
@@ -1170,6 +1230,9 @@ export async function mountGame({
     }
   }
   function place(positions) {
+    state.lookMode = false;
+    state.lookYaw = 0;
+    state.lookPitch = 0;
     lastAimView = null;
     placementPending = true;
     for (const b of balls) {

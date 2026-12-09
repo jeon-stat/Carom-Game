@@ -686,3 +686,101 @@ input[type="range"] {
     bottom: 155px;
   }
 }
+
+#lookButton[aria-pressed="true"] {
+  background: #e9c388;
+  color: #10212a;
+  border-color: #fff;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar {
+    padding: 5px 10px;
+  }
+  .top-actions button {
+    padding: 6px;
+  }
+  .shot-bar {
+    bottom: 5px;
+    left: 8px;
+    right: 8px;
+  }
+  .shot-options {
+    bottom: 65px;
+    right: 8px;
+    padding: 6px;
+  }
+  .shot-options small {
+    display: none;
+  }
+  .tip-control {
+    width: 64px;
+    height: 64px;
+  }
+  #spinPad {
+    width: 56px;
+    height: 56px;
+  }
+  .tip-caption {
+    display: none;
+  }
+  .action-control {
+    gap: 4px;
+  }
+  #lookButton,
+  #handButton,
+  #viewButton {
+    font-size: 11px;
+    padding: 8px 6px;
+  }
+  #shootButton {
+    width: 110px;
+    min-width: 110px;
+    padding: 7px 4px;
+  }
+  .bridge-label,
+  .aim-hint {
+    display: none;
+  }
+  #matchScore {
+    top: 38px;
+  }
+}
+#lookButton,
+#handButton,
+#viewButton {
+  white-space: nowrap;
+  min-height: 44px;
+}
+@media (max-width: 1050px) {
+  .shot-bar {
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+  .tip-control {
+    padding: 5px;
+  }
+  .tip-caption {
+    display: none;
+  }
+  .action-control {
+    gap: 5px;
+  }
+  #lookButton,
+  #handButton,
+  #viewButton {
+    padding: 8px;
+    font-size: 12px;
+  }
+  #shootButton {
+    min-width: 125px;
+    width: 125px;
+  }
+  .shot-options {
+    right: 10px;
+    bottom: 100px;
+  }
+  .shot-options small {
+    display: none;
+  }
+}
