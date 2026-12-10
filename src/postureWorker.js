@@ -1,9 +1,13 @@
-import { solveAutomaticElevation } from "./automaticElevation.js";
-import { constrainAimYaw } from "./aimBoundary.js";
+// Register the listener synchronously. The solver imports pose data with
+// top-level await; a static import can lose the first message while it loads.
+const solver = import("./automaticElevation.js");
+const boundary = import("./aimBoundary.js");
 
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   const start = performance.now();
   try {
+    const { solveAutomaticElevation } = await solver;
+    const { constrainAimYaw } = await boundary;
     const options = { ...data.options };
     const poses = new Map();
     const atYaw = (yaw) => {
