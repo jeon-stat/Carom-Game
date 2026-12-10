@@ -1,3 +1,4 @@
+import {railBreaks,railEndWidth,railSurfaceHeight} from "./tableGeometry.js";
 import { bodyView } from "./bodyPosture.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
 import { aimDirection, createAimFrame } from "./firstPersonRig.js";
@@ -41,11 +42,19 @@ export function cueSweepClear(
     ["z", profile.table.width / 2],
   ]) {
     if (Math.abs(reverse[key]) < 1e-10) continue;
-    for (const extent of [half, half + profile.table.railWidth])
+    const outer=key==="x"?railEndWidth(profile.table):profile.table.railWidth;
+    for (const extent of railBreaks(profile.table).filter(d=>d<=outer).map(d=>half+d).concat(half+outer-.004,half+outer))
       for (const side of [-1, 1]) {
         const s = (side * extent - contact[key]) / reverse[key];
         if (s > start && s < end) points.push(s);
       }
+  }
+  // Miter roofs use max(outside-x,outside-z); split where that choice changes.
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    const den=sx*reverse.x-sz*reverse.z;
+    if(Math.abs(den)<1e-10)continue;
+    const s=(profile.table.length/2-profile.table.width/2-sx*contact.x+sz*contact.z)/den;
+    if(s>start && s<end)points.push(s);
   }
   points.sort((a, b) => a - b);
   for (let i = 0; i < points.length - 1; i++) {
@@ -57,8 +66,9 @@ export function cueSweepClear(
       onTable(mid, profile.table, profile.table.railWidth);
     const cloth = onTable(mid, profile.table);
     if (!rail && !cloth) continue;
-    const floor = rail ? profile.table.cushionHeight : 0;
-    if (Math.min(at(a).y - radius(a), at(b).y - radius(b)) < floor + 0.001)
+    const floorA=rail ? railSurfaceHeight(at(a),profile.table) : 0;
+    const floorB=rail ? railSurfaceHeight(at(b),profile.table) : 0;
+    if (Math.min(at(a).y-radius(a)-(floorA ?? 0),at(b).y-radius(b)-(floorB ?? 0)) < 0.001)
       return {
         clear: false,
         reason: rail
@@ -135,6 +145,8 @@ export function solveShot({
   previousBody = null,
   minimumElevationHint = null,
   followCueHeight = false,
+  reuseBridgeLength = null,
+  probeOnly = false,
 }) {
   direction = aimDirection(direction);
   const tipFrame = createAimFrame(
@@ -245,6 +257,7 @@ export function solveShot({
     validateSkin: false,
     previousBody,
     followCueHeight,
+    reuseBridgeLength,
   });
   if (!p.blocked) {
     const ready = p.candidates.filter((candidate) => {
@@ -296,7 +309,7 @@ export function solveShot({
       maxSpeed: 0,
       comfortableSpeed: 0,
     };
-  if (!computeRange) {
+  if (!computeRange && !probeOnly) {
     const clear =
       bodySweepClear(p.bridge, a, 0.002, 0.002, human) &&
       cueSweepClear(c, a, balls, ball.id, profile, 0.002, 0.002).clear;
@@ -319,6 +332,22 @@ export function solveShot({
     human.maximumBackswing,
     supportLength - human.minimumTipAheadOfBridge,
   );
+  if (probeOnly) {
+    // Certify the minimum usable stroke, not its entire maximum envelope.
+    // Use the same 2 mm grid, strength formula and exact sweeps as the full path.
+    const stability = Math.min(human.bridgeStability[p.bridge.type],
+      p.bridge.context?.elevated ? human.bridgeStability.raised : 1);
+    const angleFactor = Math.max(human.minimumStrengthAngleFactor,Math.cos(elevation*Math.PI/180));
+    const back = Math.max(.002, Math.ceil((profile.cue.minSpeed**2 /
+      (2*human.maximumAcceleration*stability*angleFactor)-1e-12)/.002)*.002);
+    const clear = back <= supportedBack+1e-9 && p.bridge.skinFollowLimit >= .002 &&
+      bodySweepClear(p.bridge,a,back,.002,human) &&
+      cueSweepClear(c,a,balls,ball.id,profile,back,.002).clear;
+    return { ...p, blocked:!clear, minElevation,maxElevation,
+      maxBack:clear?back:0,maxFollow:clear ? .002 : 0,
+      maxSpeed:clear?Math.sqrt(2*human.maximumAcceleration*back*stability*angleFactor):0,
+      stability,angleFactor };
+  }
   for (let b = 0.002; b <= supportedBack + 1e-9; b += 0.002) {
     if (
       !bodySweepClear(p.bridge, a, b, 0, human) ||

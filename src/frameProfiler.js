@@ -8,6 +8,9 @@ export class FrameProfiler {
     this.active = false;
     this.renderer = renderer;
     if (!this.enabled) return;
+    this.gl=renderer.getContext();
+    this.gpuExtension=this.gl.getExtension("EXT_disjoint_timer_query_webgl2");
+    this.gpuQueries=[];
     const box = document.createElement("section");
     box.id = "performance-panel";
     box.style.cssText =
@@ -20,6 +23,8 @@ export class FrameProfiler {
       [
         ["idle", "정지"],
         ["aim", "빠른 조준"],
+        ["standing", "서서 이동"],
+        ["touch", "터치 입력 경로"],
         ["elevation", "연속 큐 각도"],
         ["stroke", "타격·공 이동"],
       ]
@@ -34,7 +39,7 @@ export class FrameProfiler {
         .join("") +
       '</div><output id="perf-status">준비</output><pre id="perf-results" style="max-height:220px;overflow:auto;white-space:pre-wrap"></pre>';
     document.body.append(box);
-    for (const id of ["idle", "aim", "elevation", "stroke"])
+    for (const id of ["idle", "aim", "standing", "touch", "elevation", "stroke"])
       document.getElementById("perf-" + id).onclick = () => this.start(id);
     try {
       this.observer = new PerformanceObserver((list) => {
@@ -58,6 +63,8 @@ export class FrameProfiler {
   start(scenario) {
     if (!this.enabled) return;
     this.active = false;
+    for(const query of this.gpuQueries)this.gl.deleteQuery(query);
+    this.gpuQueries=[];
     this.preparing = true;
     this.scenario = scenario;
     this.hooks.prepare();
@@ -68,9 +75,13 @@ export class FrameProfiler {
   measure(name, fn) {
     if (!this.active) return fn();
     const t = performance.now();
+    const query=name==="render" && this.gpuExtension && this.gpuQueries.length<8 &&
+      this.frames.length%4===0 ? this.gl.createQuery() : null;
+    if(query)this.gl.beginQuery(this.gpuExtension.TIME_ELAPSED_EXT,query);
     try {
       return fn();
     } finally {
+      if(query){this.gl.endQuery(this.gpuExtension.TIME_ELAPSED_EXT);this.gpuQueries.push(query);}
       const d = performance.now() - t,
         s =
           this.stats[name] ||
@@ -78,6 +89,7 @@ export class FrameProfiler {
       s.calls++;
       s.totalMs += d;
       s.maxMs = Math.max(s.maxMs, d);
+      (this.samples[name] ||= []).push(d);
     }
   }
   sample(name, duration) {
@@ -88,9 +100,10 @@ export class FrameProfiler {
     sample.calls++;
     sample.totalMs += duration;
     sample.maxMs = Math.max(sample.maxMs, duration);
+    (this.samples[name] ||= []).push(duration);
   }
-  count(name) {
-    if (this.active) this.stats[name] = (this.stats[name] || 0) + 1;
+  count(name,amount=1) {
+    if (this.active) this.stats[name] = (this.stats[name] || 0) + amount;
   }
   beginFrame(now) {
     this.frameStart = performance.now();
@@ -102,11 +115,18 @@ export class FrameProfiler {
       this.frames = [];
       this.cpu = [];
       this.stats = {};
+      this.samples = {};
       this.longTasks = [];
       this.heapStart = performance.memory?.usedJSHeapSize;
       this.hooks.begin(this.scenario);
     }
     if (this.active) {
+      while(this.gpuQueries.length && this.gl.getQueryParameter(this.gpuQueries[0],this.gl.QUERY_RESULT_AVAILABLE)) {
+        const query=this.gpuQueries.shift();
+        if(!this.gl.getParameter(this.gpuExtension.GPU_DISJOINT_EXT))
+          this.sample("gpuRender",this.gl.getQueryParameter(query,this.gl.QUERY_RESULT)/1e6);
+        this.gl.deleteQuery(query);
+      }
       const t = (now - this.startTime) / 1000;
       this.hooks.input(this.scenario, t);
       if (now - this.previous > 0) this.frames.push(now - this.previous);
@@ -150,7 +170,9 @@ export class FrameProfiler {
       over25Ms: this.frames.filter((x) => x > 25).length,
       over50Ms: this.frames.filter((x) => x > 50).length,
       longTasks: this.longTasks,
-      spans: this.stats,
+      spans: Object.fromEntries(Object.entries(this.stats).map(([name,s])=>[name,
+        typeof s==='number'?s:{...s,meanMs:s.totalMs/s.calls,p95Ms:summarize(this.samples[name]||[]).p95}])),
+      gpuTimerAvailable:Boolean(this.gpuExtension),
       heapDeltaBytes: performance.memory
         ? performance.memory.usedJSHeapSize - this.heapStart
         : null,

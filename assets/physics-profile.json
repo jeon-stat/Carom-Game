@@ -1,17 +1,20 @@
 {
-  "id": "carom-615-spatial-v3",
+  "id": "korean-medium-655-v1",
   "table": {
     "tableType": "billiard",
-    "length": 2.84,
-    "width": 1.42,
-    "height": 0.75,
-    "cushionHeight": 0.037,
-    "railWidth": 0.125,
-    "pocketRadius": 0
+    "length": 2.448,
+    "width": 1.224,
+    "height": 0.746,
+    "cushionHeight": 0.04,
+    "railWidth": 0.138,
+    "pocketRadius": 0,
+    "railEndWidth": 0.136,
+    "railTopHeight": 0.044,
+    "cushionWidth": 0.05
   },
   "ball": {
-    "radius": 0.03075,
-    "mass": 0.21,
+    "radius": 0.03275,
+    "mass": 0.255,
     "slidingFriction": 0.2,
     "rollingFriction": 0.01,
     "spinFrictionFactor": 0.4444444444444444,
@@ -19,7 +22,7 @@
     "cushionRestitution": 0.85,
     "cushionFriction": 0.15,
     "slateRestitution": 0.35,
-    "minimumBounceHeight": 5e-5
+    "minimumBounceHeight": 5e-05
   },
   "cue": {
     "length": 1.45,

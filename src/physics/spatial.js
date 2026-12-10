@@ -1,3 +1,4 @@
+import {railEndWidth,railTop,railSurfaceHeight} from "../tableGeometry.js";
 /* 3D extension. Slate impulse follows pooltool's Apache-2.0 frictional inelastic
  * table model; see THIRD_PARTY_NOTICES.md. Coefficients are exposed in profile.
  * No artificial curve: airborne motion is ballistic, ground slip uses models.js.
@@ -139,27 +140,51 @@ export function railImpulse(b, n, profile) {
   classifySpatial(b);
 }
 
+const railBoxCache=new WeakMap();
 export function railBoxes(profile) {
+  if(profile.table.railTopHeight){
+    if(railBoxCache.has(profile.table))return railBoxCache.get(profile.table);
+    const t=profile.table,w=t.width/2,l=t.length/2,boxes=[];
+    const cuts=[0,.0005,.001,.0015,.002];
+    for(let d=.006;d<t.cushionWidth-.006;d+=.004)cuts.push(d);
+    cuts.push(t.cushionWidth-.006,t.cushionWidth,t.railWidth);
+    for(let i=0;i<cuts.length-1;i++){
+      const a=cuts[i],b=cuts[i+1];
+      const roof=Math.max(railSurfaceHeight({x:0,z:w+a},t),railSurfaceHeight({x:0,z:w+b},t));
+      for(const side of [-1,1]){
+        const z0=side>0?w+a:-w-b,z1=side>0?w+b:-w-a;
+        boxes.push([[z0,-l-a,.003], [z1,l+a,roof]]);
+        const end=Math.min(b,railEndWidth(t));if(end<=a)continue;
+        const x0=side>0?l+a:-l-end,x1=side>0?l+end:-l-a;
+        // physics coordinates are [view.z, view.x, view.y].
+        boxes.push([[-w-end,x0,.003],[w+end,x1,roof]]);
+      }
+    }
+    railBoxCache.set(t,boxes);return boxes;
+  }
+  return legacyRailBoxes(profile);
+}
+function legacyRailBoxes(profile) {
   const w = profile.table.width / 2,
     l = profile.table.length / 2,
     r = profile.table.railWidth,
-    h = profile.table.cushionHeight;
+    h = railTop(profile.table), e = railEndWidth(profile.table);
   return [
     [
-      [-w - r, -l - r, -0.02],
-      [-w, l + r, h],
+      [-w - r, -l - e, -0.02],
+      [-w, l + e, h],
     ],
     [
-      [w, -l - r, -0.02],
-      [w + r, l + r, h],
+      [w, -l - e, -0.02],
+      [w + r, l + e, h],
     ],
     [
-      [-w, -l - r, -0.02],
+      [-w, -l - e, -0.02],
       [w, -l, h],
     ],
     [
       [-w, l, -0.02],
-      [w, l + r, h],
+      [w, l + e, h],
     ],
   ];
 }

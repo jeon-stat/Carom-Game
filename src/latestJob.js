@@ -1,9 +1,10 @@
 // At most one active job and one replaceable latest request. No unbounded queue.
 export class LatestJob {
-  constructor(worker, receive, publishActive = false) {
+  constructor(worker, receive, publishActive = false, cancelSuperseded = false) {
     this.worker = worker;
     this.receive = receive;
     this.publishActive = publishActive;
+    this.cancelSuperseded=cancelSuperseded;
     this.active = null;
     this.pending = null;
     worker.onmessage = ({ data }) => {
@@ -20,6 +21,10 @@ export class LatestJob {
   }
   request(job) {
     this.pending = job;
+    if(this.cancelSuperseded && this.active && !this.active.cancelSent) {
+      this.active.cancelSent=true;
+      this.worker.postMessage({cancel:true,key:this.active.key});
+    }
     this.flush();
   }
   flush() {

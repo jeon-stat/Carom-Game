@@ -1,3 +1,4 @@
+// These historical metre-valued layouts use the explicit 61.5mm/dadae fixture profile.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import {
   ellipsoidDistance,
 } from "../src/posture.js";
 const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
-const profile = load("../assets/physics-profile.json"),
+const profile = load("./fixtures/carom-615-profile.json"),
   human = load("../assets/player-profile.json");
 const ball = (x, z, id = "white") => ({
   id,

@@ -1,3 +1,4 @@
+import {railSurfaceHeight} from "./tableGeometry.js";
 import { fitVirtualBody, bodyView } from "./bodyPosture.js";
 import { bridgeContext } from "./bridgeContext.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
@@ -29,11 +30,7 @@ export function onTable(p, table, margin = 0) {
     Math.abs(p.z) < table.width / 2 + margin
   );
 }
-export function surfaceHeight(p, table) {
-  if (onTable(p, table)) return 0;
-  if (onTable(p, table, table.railWidth)) return table.cushionHeight;
-  return null;
-}
+export function surfaceHeight(p,table){return railSurfaceHeight(p,table);}
 
 // A shared articulated pose supplies both rendered geometry and collision volumes.
 // Coordinates: +z toward the ball, +x player's right, +y above the support.
@@ -238,12 +235,14 @@ function fitBody(
   fixedFeet,
   previousBody,
   followCueHeight,
+  reuseOnly,
 ) {
   const r = rightOf(d);
   let best = null;
   bridge.palmWorld = localToWorld(bridge.pose.palm, bridge.anchor, d);
   bridge.bodyRejections = {};
-  for (const gripDistance of human.gripDistances) {
+  for (const gripDistance of reuseOnly ? [previousBody?.gripDistance] : human.gripDistances) {
+    if (!Number.isFinite(gripDistance)) continue;
     if (gripDistance < human.gripMinimum || gripDistance > human.gripMaximum)
       continue;
     const grip = add(contact, mul(axis, -gripDistance)),
@@ -265,6 +264,7 @@ function fitBody(
         axis,
         previousBody,
         followCueHeight,
+        reuseOnly,
       );
       for (const [reason, count] of Object.entries(
         result.rejected || { [result.reason]: 1 },
@@ -307,6 +307,7 @@ export function solvePosture({
   validateSkin = true,
   previousBody = null,
   followCueHeight = false,
+  reuseBridgeLength = null,
 }) {
   const tipFrame = createAimFrame(
       ball,
@@ -321,7 +322,7 @@ export function solvePosture({
     candidates = [],
     rejections = { hand: 0, arm: 0, neck: 0, head: 0, wrist: 0 };
   direction = tipFrame.direction;
-  for (const length of human.bridgeLengths) {
+  for (const length of Number.isFinite(reuseBridgeLength) ? [reuseBridgeLength] : human.bridgeLengths) {
     const support = add(contact, mul(axis, -length));
     const ground = surfaceHeight(support, profile.table);
     if (ground === null) continue;
@@ -416,6 +417,7 @@ export function solvePosture({
         fixedFeet,
         previousBody,
         followCueHeight,
+        Number.isFinite(reuseBridgeLength),
       );
       if (!body) {
         for (const [key, n] of Object.entries(candidate.bodyRejections || {}))

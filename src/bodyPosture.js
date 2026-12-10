@@ -22,12 +22,14 @@ export function fitVirtualBody(
   axis,
   previousBody = null,
   followCueHeight = false,
+  reuseOnly = false,
 ) {
   const cfg = human.body,
     halfX = table.length / 2 + table.railWidth,
     halfZ = table.width / 2 + table.railWidth;
   const prior = previousBody && length(feet, previousBody.feet) < 1e-6
     ? previousBody : null;
+  if (reuseOnly && !prior) return { body: null, reason: "arm" };
   const outsideX = Math.abs(feet.x) - halfX,
     outsideZ = Math.abs(feet.z) - halfZ;
   if (outsideX < human.bodyRadius && outsideZ < human.bodyRadius)
@@ -59,7 +61,7 @@ export function fitVirtualBody(
   let best = null;
   const rejected = { arm: 0, neck: 0, head: 0, wrist: 0 };
   // Directions are derived from endpoints, not a fixed allowable shot yaw window.
-  for (const targetYaw of new Set([
+  for (const targetYaw of new Set(reuseOnly ? [prior.torsoYaw + wrap(aimYaw-(prior.aimYaw ?? aimYaw))] : [
     ...(prior ? [prior.torsoYaw] : []),
     aimYaw - side * cfg.stanceTwist,
     toward,
@@ -82,7 +84,9 @@ export function fitVirtualBody(
         1,
       ),
     );
-    for (const bend of new Set([
+    for (const bend of new Set(reuseOnly ? [clamp(prior.bend +
+      ((prior.elevation ?? bridge.elevation)-bridge.elevation)*cfg.elevationBendFactor,
+      cfg.minimumBend,cfg.maximumBend)] : [
       ...(prior ? [prior.bend] : []),
       normalBend,
       clamp(requested, cfg.minimumBend, cfg.maximumBend),
@@ -228,7 +232,7 @@ export function fitVirtualBody(
             Math.abs(head.x) < table.length / 2 - human.headRadius &&
             Math.abs(head.z) < table.width / 2 - human.headRadius
               ? 0
-              : table.cushionHeight;
+              : (table.railTopHeight ?? table.cushionHeight);
           head.y = Math.max(head.y, floor + human.headRadius + 0.012);
         }
         // When raising the cue, extend the neck above the shaft rather than
@@ -349,6 +353,8 @@ export function fitVirtualBody(
             (alignedAim === best.alignedAim && score < best.score))))
           best = {
             alignedAim,
+            aimYaw,
+            elevation: bridge.elevation,
             viewComfort,
             feet,
             pelvis: bodyPelvis,

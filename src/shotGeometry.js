@@ -96,7 +96,7 @@ export function resolveShotGeometry(ball, forward, tip, profile, balls = []) {
       (distance) =>
         distance > profile.cue.length + 0.32 ||
         contact.y + distance * Math.tan(theta) >=
-          profile.table.cushionHeight + shaftRadiusAt(distance) + 0.002,
+          (profile.table.railTopHeight ?? profile.table.cushionHeight) + shaftRadiusAt(distance) + 0.002,
     );
     for (const other of balls) {
       if (other.id === ball.id) continue;

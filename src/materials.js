@@ -9,7 +9,7 @@ function texture(draw, size = 256) {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   return map;
 }
-export function tableMaterials(renderer) {
+export function tableMaterials(renderer, table = {length:2.84,width:1.42}) {
   const weave = texture((ctx, n) => {
     const pixels = ctx.createImageData(n, n);
     for (let y = 0; y < n; y++)
@@ -24,7 +24,7 @@ export function tableMaterials(renderer) {
       }
     ctx.putImageData(pixels, 0, 0);
   });
-  weave.repeat.set(2.84 / 0.05, 1.42 / 0.05);
+  weave.repeat.set(table.length / 0.05, table.width / 0.05);
   weave.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const grain = texture((ctx, n) => {
     ctx.fillStyle = "#87735c";
@@ -54,14 +54,14 @@ export function tableMaterials(renderer) {
       bumpScale: 0.00009,
     }),
     wood: new THREE.MeshPhysicalMaterial({
-      color: 0x342015,
+      color: 0x80654d,
       map: grain,
       roughness: 0.34,
       clearcoat: 0.4,
       clearcoatRoughness: 0.26,
     }),
     frame: new THREE.MeshStandardMaterial({
-      color: 0x09151f,
+      color: 0x17212a,
       metalness: 0.48,
       roughness: 0.3,
     }),

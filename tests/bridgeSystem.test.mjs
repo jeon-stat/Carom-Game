@@ -1,3 +1,4 @@
+// These historical metre-valued layouts use the explicit 61.5mm/dadae fixture profile.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { anatomicalHandPose } from "../src/anatomicalPose.js";
 import { handRigData } from "../src/handRigData.js";
 import { bridgeContext, BridgeKind } from "../src/bridgeContext.js";
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url))),
-  profile = read("../assets/physics-profile.json"),
+  profile = read("./fixtures/carom-615-profile.json"),
   human = read("../assets/player-profile.json");
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 test("seven bridge families preserve every anatomical link and blend without threshold jumps", () => {

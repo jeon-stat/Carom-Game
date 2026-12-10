@@ -2,7 +2,7 @@
 
 ## Coordinates and retained baseline
 
-SI units throughout: metres, kilograms, seconds, radians per second. The view is Y-up; the solver uses `[view.z, view.x, view.y]`, Z-up. Four balls have R = 0.03075 m, m = 0.210 kg; table L = 2.84 m, W = 1.42 m. Coefficients live in assets/physics-profile.json.
+SI units throughout: metres, kilograms, seconds, radians per second. The view is Y-up; the solver uses `[view.z, view.x, view.y]`, Z-up. Current domestic-medium gameplay uses four balls with R = 0.03275 m, m = 0.255 kg; table L = 2.448 m, W = 1.224 m, nose height 0.040 m. See TABLE_AUDIT.md for sources, geometry and unmeasured section assumptions. Historical metre-valued 61.5mm/dadae regression layouts have an explicit test fixture profile. Coefficients live in assets/physics-profile.json.
 
 The retained 2D path uses pooltool 0.6.0 instantaneous cue impulse/squirt, frictional-inelastic ball collisions, and Han (2005) ground cushion impacts. For cloth contact, `u = v + ω × (0,0,-R)`. Sliding friction is opposite u; torque changes the horizontal angular velocity. Rolling and spinning transitions are integrated analytically. The slip direction can differ from translational velocity, so curved motion follows naturally. No Bézier path, spline, lateral attraction or trajectory correction is added.
 
@@ -16,10 +16,10 @@ Gameplay requests `dimensionality: 3`; omitted dimensionality preserves the plan
 - Airborne state integrates `p += v dt + g dt²/2`, `v += g dt`; angular velocity is unchanged during flight. Drag is neglected.
 - Ball/slate contact uses a normal restitution impulse and Coulomb-limited tangential impulse, capped at the no-slip impulse. It updates velocity and spin. Small bounces below the configured height settle onto the analytical cloth model.
 - Airborne ball/ball collisions use 3D rough-sphere impulse and conserve linear momentum. Ground/ground interactions retain the validated billiards kernel.
-- Airborne ball/rail contacts use finite 37 mm high box volumes. Closest box features are split at face crossings; their sphere distance equation is solved continuously. The spatial rail impulse is a rigid rough-contact approximation, rather than the planar Han model.
+- Airborne ball/rail contacts use cached finite boxes partitioned from the shared domestic cushion/rail section. Closest box features are split at face crossings; their sphere distance equation is solved continuously. The spatial rail impulse is a rigid rough-contact approximation, rather than the planar Han model.
 - A ball crossing beyond the outer rail produces an off-table event. The simulator freezes that lost ball at exit and asks for a new layout; falling to the room floor and returning a lost ball are not simulated.
 
-The slate restitution 0.35 and 0.05 mm settling threshold are engineering estimates, **not measured values for this table**. Spatial rail boxes simplify the visible cushion's sloped profile. Ground Han collisions still suppress airborne cushion launch. Airborne tests establish analytic/invariant behavior, not experimental accuracy of jump shots or high-angle massé.
+The slate restitution 0.35 and 0.05 mm settling threshold are engineering estimates, **not measured values for this table**. Spatial rail boxes conservatively simplify the shared cushion profile (including its underside and outer wood bevel); see TABLE_AUDIT.md for remaining tolerances. Ground Han collisions still suppress airborne cushion launch. Airborne tests establish analytic/invariant behavior, not experimental accuracy of jump shots or high-angle massé.
 
 ## Stroke and contact limits
 

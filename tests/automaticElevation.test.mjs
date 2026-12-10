@@ -1,9 +1,10 @@
+// These historical metre-valued layouts use the explicit 61.5mm/dadae fixture profile.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { solveShot, cueSweepClear } from '../src/shotConstraints.js';
 import { solveAutomaticElevation } from '../src/automaticElevation.js';
-const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url)));
+const profile=JSON.parse(fs.readFileSync(new URL('./fixtures/carom-615-profile.json',import.meta.url)));
 const human=JSON.parse(fs.readFileSync(new URL('../assets/player-profile.json',import.meta.url)));
 const ball=(id,x,z)=>({id,radius:profile.ball.radius,position:{x,y:profile.ball.radius,z}});
 const direction=yaw=>({x:Math.sin(yaw),z:Math.cos(yaw)});

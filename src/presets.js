@@ -138,14 +138,29 @@ export const presets = [
     tip: [0.35, 0],
   },
 ];
-export function presetPositions(preset) {
+export function presetPositions(preset, profile = null) {
   const defaults = {
     white: [-0.72, -0.18],
     red: [0.62, 0.3],
     red2: [1.05, 0.45],
     yellow: [-0.85, 0.4],
   };
-  return Object.fromEntries(
-    Object.entries(defaults).map(([id, pos]) => [id, preset[id] || pos]),
-  );
+  const positions=Object.fromEntries(Object.entries(defaults).map(([id,pos])=>[id,[...(preset[id] || pos)]]));
+  if(!profile || profile.table.length===2.84)return positions;
+  // Port the old metre-valued developer fixtures to the smaller equipment.
+  // Preserve each near-rail gap; ordinary spacing is not globally compressed.
+  const R=profile.ball.radius,limits=[profile.table.length/2-R,profile.table.width/2-R];
+  for(const p of Object.values(positions))for(let a=0;a<2;a++){
+    const oldLimit=(a===0?2.84:1.42)/2-.03075;
+    if(Math.abs(p[a])>limits[a]-.12){const gap=Math.max(0,oldLimit-Math.abs(p[a]));p[a]=Math.sign(p[a])*(limits[a]-gap);}
+    p[a]=Math.max(-limits[a],Math.min(limits[a],p[a]));
+  }
+  // Larger 65.5mm balls need their authored small gaps preserved too.
+  // Only test layouts are adapted here; user placements remain strict/unchanged.
+  const ids=Object.keys(positions);
+  for(let pass=0;pass<8;pass++)for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+    const a=positions[ids[i]],b=positions[ids[j]],dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz),minimum=2*R+.001;
+    if(d<minimum){const ux=d>1e-9?dx/d:1,uz=d>1e-9?dz/d:0;b[0]=Math.max(-limits[0],Math.min(limits[0],a[0]+ux*minimum));b[1]=Math.max(-limits[1],Math.min(limits[1],a[1]+uz*minimum));}
+  }
+  return positions;
 }

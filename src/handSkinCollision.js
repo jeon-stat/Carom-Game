@@ -1,3 +1,4 @@
+import {railSurfaceAt} from "./tableGeometry.js";
 import { joints, skin } from "./handCollisionData.js";
 import { handFrames } from "./handSkeletonFrames.js";
 // Evaluate the actual bind vertices, not expanded finger spheres. The same
@@ -85,10 +86,7 @@ export function skinClearsBalls(candidate, balls, d, cue, table) {
       Math.abs(wx) <= table.length / 2 + table.railWidth &&
       Math.abs(wz) <= table.width / 2 + table.railWidth
     ) {
-      const floor =
-        Math.abs(wx) >= table.length / 2 || Math.abs(wz) >= table.width / 2
-          ? table.cushionHeight
-          : 0;
+      const floor = railSurfaceAt(wx,wz,table) ?? 0;
       if (wy < floor - 0.003999) return false;
     }
     if (cue) {

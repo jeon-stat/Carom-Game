@@ -1,3 +1,4 @@
+import {railSurfaceHeight} from "./tableGeometry.js";
 import { fingerNormal } from "./handSkeletonFrames.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { GLTFLoader } from "../vendor/addons/GLTFLoader.js";
@@ -214,7 +215,7 @@ export class BridgeHand {
           profile.table.length / 2 + profile.table.railWidth &&
         Math.abs(target.z) <= profile.table.width / 2 + profile.table.railWidth
       ) {
-        const floor = rail ? profile.table.cushionHeight : 0;
+        const floor = railSurfaceHeight(target,profile.table) ?? 0;
         if (target.y < floor && target.y > floor - 0.004)
           target.y = floor + 0.0001;
       }
@@ -274,7 +275,7 @@ export class BridgeHand {
         Math.abs(at.x) <= profile.table.length / 2 + profile.table.railWidth &&
         Math.abs(at.z) <= profile.table.width / 2 + profile.table.railWidth
       ) {
-        const clear = at.y - (rail ? profile.table.cushionHeight : 0);
+        const clear = at.y - (railSurfaceHeight(at,profile.table) ?? 0);
         if (clear < minCloth) {
           minCloth = clear;
           worstSurface = {

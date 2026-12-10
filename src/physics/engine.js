@@ -1,3 +1,4 @@
+import {railEndWidth} from "../tableGeometry.js";
 import { contactReport } from "./contact.js";
 import {
   strikeSpatial,
@@ -155,7 +156,7 @@ function nextImpact(balls, accelerations, horizon, profile, spatial = false) {
           const bound =
             sign *
             ((k === 0 ? profile.table.width : profile.table.length) / 2 +
-              profile.table.railWidth +
+              (k===0?profile.table.railWidth:railEndWidth(profile.table)) +
               ball.r);
           for (const t of rootsInInterval(
             [ball.p[k] - bound, ball.v[k], a[k] / 2],
