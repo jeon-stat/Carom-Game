@@ -30,3 +30,15 @@ test('visual collision check distinguishes cloth, rail and clear arm segments',(
   assert.equal(segmentTableCollision(v(0,.04,.75),v(.2,.04,.75),.03,table),true);
   assert.equal(segmentTableCollision(v(0,-.4,1.2),v(.2,-.4,1.2),.03,table),false);
 });
+
+import {armGeometry} from '../src/riggedAvatar.js';
+test('first-person mesh keeps only triangles weighted to selected arm bones',()=>{
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0,2,0,0,2,1,0,3,0,0],3));
+  g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute([1,0,0,0,1,0,0,0,2,0,0,0,3,0,0,0,3,0,0,0,3,0,0,0],4));
+  g.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0],4));
+  g.setIndex([0,1,2,3,4,5]);
+  const filtered=armGeometry(g,new Set([1,2]));
+  assert.deepEqual(Array.from(filtered.index.array),[0,1,2]);
+  assert.equal(g.index.count,6);
+});

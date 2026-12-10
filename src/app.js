@@ -962,7 +962,8 @@ export async function mountGame({
     riggedAvatar.update({body: g.bridge?.body, bridge:g.bridge, axis, pull, feet,
       direction, standing:observing || !aimingReady, firstPerson,
       handedness:state.handedness});
-    if(!firstPerson) avatar.group.visible=false;
+    // The local bridge arm and remote body both come from the same rigged asset.
+    avatar.group.visible=false;
     idleCue.visible = observing && !firstPerson;
     if (idleCue.visible) {
       const grip = riggedAvatar.point(state.handedness === -1 ? "LeftHand" : "RightHand");
