@@ -326,7 +326,10 @@ export function fitVirtualBody(
           Math.abs(lateral) * 0.05;
         // For a normal low cue, choose an aligned feasible body first.
         // Side-looking candidates remain available when no aligned body fits.
-        const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03;
+        const behindEye = (contact.x-eye.x)*d.x+(contact.z-eye.z)*d.z;
+        const aimPitch = Math.atan2(eye.y-contact.y, Math.max(.01,behindEye));
+        const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03 &&
+          behindEye >= .38 && aimPitch <= .45;
         if (!best || (alignedAim && !best.alignedAim) ||
             (alignedAim === best.alignedAim && score < best.score))
           best = {

@@ -20,13 +20,16 @@ self.onmessage = async ({ data }) => {
       yaw = constrainAimYaw(
         data.aimFrom,
         requested,
-        (value) =>
-          !solveShot({
+        (value) => {
+          const result=solveShot({
             ...options,
             direction: { x: Math.sin(value), z: Math.cos(value) },
             computeRange: false,
             enumerateAngles: false,
-          }).blocked,
+          });
+          return !result.blocked && (!options.previousBody?.alignedAim ||
+            options.requestedElevation > 15 || result.bridge?.body.alignedAim);
+        },
       );
       options.direction = { x: Math.sin(yaw), z: Math.cos(yaw) };
     }

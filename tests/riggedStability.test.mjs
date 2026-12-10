@@ -26,8 +26,8 @@ test('the actual rig keeps one contact vertex stable and tracks the cue while ai
   previous=rig.bones.LeftUpperArm.quaternion.clone();
   const arm=rig.firstPersonArms.Left,point=new THREE.Vector3().fromBufferAttribute(arm.geometry.getAttribute('position'),tipIndex);
   arm.skeleton.update();arm.applyBoneTransform(tipIndex,point);arm.localToWorld(point);
-  let down=new THREE.Vector3(0,-1,0).addScaledVector(axis,axis.y).normalize();
-  const target=new THREE.Vector3(g.bridge.support.x,g.bridge.support.y,g.bridge.support.z).addScaledVector(down,.008);
+  let down=new THREE.Vector3(.022,-.008,0).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+  const target=new THREE.Vector3(g.bridge.support.x,g.bridge.support.y,g.bridge.support.z).add(down);
   assert.ok(point.distanceTo(target)<1e-5,`contact drift ${point.distanceTo(target)}`);
  }
 });

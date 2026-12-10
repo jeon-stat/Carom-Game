@@ -8,7 +8,7 @@ export function prepareAim(options) {
   const d = options.direction, n = Math.hypot(d.x, d.z),
     f = { x: d.x / n, z: d.z / n }, r = { x: -f.z, z: f.x };
   let best = null, bestCost = Infinity;
-  for (const back of [0, .12, .24, -.12]) for (const side of [0, -.12, .12]) {
+  for (const back of [0, .18, .36, .54, .72, -.18]) for (const side of [0, -.18, .18]) {
     const fixedFeet = { x: feet.x - f.x * back + r.x * side, y: feet.y,
       z: feet.z - f.z * back + r.z * side };
     const g = solveShot({ ...options, fixedFeet, enumerateAngles: false });

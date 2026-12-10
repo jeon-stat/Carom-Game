@@ -1024,7 +1024,10 @@ export async function mountGame({
       dt, direction, table: profile.table, handedness: state.handedness,
     });
     const firstPerson = $("reviewView").value === "eye";
-    riggedAvatar.update({body: g.bridge?.body, bridge:g.bridge, axis, pull, feet,
+    const visualBridge = firstPerson && g.bridge ? { ...g.bridge, support: {
+      x:g.contact.x-g.axis.x*.22, y:g.contact.y-g.axis.y*.22,
+      z:g.contact.z-g.axis.z*.22 } } : g.bridge;
+    riggedAvatar.update({body: g.bridge?.body, bridge:visualBridge, axis, pull, feet,
       direction, standing:observing || !aimingReady, firstPerson, dt,
       handedness:state.handedness});
     // The local bridge arm and remote body both come from the same rigged asset.
