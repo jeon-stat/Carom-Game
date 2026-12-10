@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{solveAutomaticElevation}from '../src/automaticElevation.js';import{prepareAim}from '../src/aimEntry.js';import{bridgePresets}from '../src/bridgePresets.js';import{presetPositions}from '../src/presets.js';import{headSupportHeight}from '../src/bodyPosture.js';import{cueSweepClear}from '../src/shotConstraints.js';
+const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url))),human=JSON.parse(fs.readFileSync(new URL('../assets/player-profile.json',import.meta.url)));
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),direction=y=>({x:Math.sin(y),z:Math.cos(y)});
+function fixture(id,handedness=1){const p=bridgePresets.find(p=>p.id===id),balls=Object.entries(presetPositions(p,profile)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));const o={ball:balls[0],balls,profile,human,handedness,direction:direction(p.yaw),tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};let g=solveAutomaticElevation(o);if(g.bridge&&g.elevation>p.elevation+1){const entry=prepareAim({...o,automaticElevation:true,fixedFeet:g.bridge.body.feet});if(!entry.blocked && entry.elevation<g.elevation)g=entry;}return{p,o,g};}
+test('sphere head clearance crosses bed and rail boundaries without a height step',()=>{
+ let previous;for(let x=profile.table.length/2-.2;x<profile.table.length/2+.2;x+=.0001){const y=headSupportHeight({x,z:0},profile.table,human.headRadius);if(Number.isFinite(y)&&Number.isFinite(previous))assert.ok(Math.abs(y-previous)<.005);previous=y;}
+});
+test('unchanged aiming input does not reselect or accumulate a different body pose',()=>{
+ for(const id of ['b-closed','b-auto-obstacle','b-frozen-long','b-corner-frozen']){let{g,o}=fixture(id);assert.ok(!g.blocked,id);const start=g;
+ for(let i=0;i<8;i++){g=solveAutomaticElevation({...o,continuousAim:true,fixedFeet:g.bridge.body.feet,previousBody:g.bridge.body,previousBridgeLength:g.bridge.length,previousType:g.bridge.type});assert.ok(!g.blocked,id);assert.ok(distance(g.bridge.body.eye,start.bridge.body.eye)<1e-8,id);assert.equal(g.elevation,start.elevation,id);assert.equal(g.bridge.length,start.bridge.length,id);}}
+});
+test('real worker keeps a connected body through repeated aim reversals and stops at its boundary',async()=>{
+ const savedSelf=globalThis.self;let response;globalThis.self={postMessage:d=>response=d};
+ try{await import('../src/postureWorker.js');for(const id of ['b-closed','b-auto-obstacle','b-frozen-long','b-corner-frozen']){
+ let{g,o,p}=fixture(id),yaw=p.yaw;let travelled=0;
+ for(let i=1;i<=36;i++){const target=p.yaw+.08*Math.sin(i/36*Math.PI*4),old=g,from=yaw;
+ await self.onmessage({data:{key:id+i,aimFrom:from,profile:true,options:{...o,direction:direction(target),fixedFeet:old.bridge.body.feet,previousBody:old.bridge.body,previousBridgeLength:old.bridge.length,previousType:old.bridge.type}}});assert.ok(!response.error,response.error);g=response.geometry;assert.ok(!g.blocked,id+' '+i);yaw=response.yaw;travelled+=Math.abs(yaw-from);
+ const turn=Math.abs(yaw-from);assert.ok(distance(g.bridge.body.eye,old.bridge.body.eye)<=.004+turn*.9+1e-8,id);assert.deepEqual(g.bridge.body.feet,old.bridge.body.feet);assert.equal(response.metrics.fullSearches||0,0);assert.ok(cueSweepClear(g.cueOrigin,g.axis,o.balls,'white',profile,g.maxBack,g.maxFollow).clear);}
+ assert.ok(travelled>.05,id+' must actually move, not merely freeze all input');}}
+ finally{globalThis.self=savedSelf;}
+});

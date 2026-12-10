@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ManualStroke,holdDistance,inputIntent,walkStep,FpsControls,keyCode} from '../src/fpsControls.js';
+import fs from 'node:fs';
+const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url)));
+test('modifier arbitration never mixes body, cue and tip channels',()=>{
+ const keys=new Set(['KeyW','KeyD']);assert.deepEqual(inputIntent(keys),{mode:'body',x:1,z:1});
+ keys.add('ShiftLeft');assert.equal(inputIntent(keys).mode,'cue');
+ keys.add('ControlRight');assert.equal(inputIntent(keys).mode,'tip');
+ keys.add('KeyA');keys.add('KeyS');assert.deepEqual(inputIntent(keys),{mode:'tip',x:0,z:0});
+});
+test('a held cue key integrates identically at 30, 60, 144 FPS; a tap stays fine',()=>{
+ const run=fps=>Array.from({length:fps*2},(_,i)=>holdDistance(i/fps,1/fps,.012,.20)).reduce((a,b)=>a+b,0);
+ assert.ok(Math.abs(run(30)-run(144))<1e-12);assert.ok(Math.abs(run(60)-run(144))<1e-12);
+ assert.ok(holdDistance(0,.05,.012,.20)<.001);assert.ok(holdDistance(1,.05,.012,.20)>.007);
+});
+test('free movement cannot tunnel through table, room walls or wall furniture',()=>{
+ const table=profile.table,p={x:-2,y:-table.height,z:0};
+ const a=walkStep(p,5,0,table);assert.ok(a.x<-table.length/2-table.railWidth-.16);
+ const b=walkStep(p,0,10,table);assert.ok(b.z<=2.25);
+ const c=walkStep({x:0,y:0,z:1.4},0,1,table);assert.ok(c.z<=1.71);
+});
+test('manual cue follows mouse displacement and measures speed in event time',()=>{
+ const g={maxBack:.25,maxFollow:.20};const a=new ManualStroke(g,0);
+ a.move(100,100);assert.ok(Math.abs(a.offset-.080)<1e-12);
+ a.move(-50,120);assert.equal(a.hit,false);const speed=a.move(-100,140);
+ assert.ok(Math.abs(speed-2.4375)<1e-8);assert.ok(a.offset<0);
+ a.hit=true;assert.equal(a.move(-100,160),null);assert.equal(a.move(1000,180),null);assert.equal(a.offset,.25);
+ const b=new ManualStroke(g,0);for(let i=0;i<10;i++)b.move(10,(i+1)*10);
+ assert.ok(Math.abs(a.back-.25)<1e-10);assert.ok(Math.abs(b.offset-.080)<1e-10);
+});
+test('controller routing freezes all other channels during a held stroke',()=>{
+ const calls=[];const c=Object.create(FpsControls.prototype);
+ Object.assign(c,{canvas:{},keys:new Set(['KeyW','ShiftLeft']),stroke:{},cb:{cue:()=>calls.push('cue')},controlTime:0});
+ const old=globalThis.document;globalThis.document={pointerLockElement:c.canvas};
+ try{c.update(.016);assert.deepEqual(calls,[]);}finally{globalThis.document=old;}
+});
+
+test('head-only mouse never calls cue, tip or body, then right-return and stroke remain independent',()=>{
+ const calls=[],c=Object.create(FpsControls.prototype);
+ Object.assign(c,{yaw:1,pitch:0,returning:false,stroke:null,keys:new Set(),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,
+  cb:{minSpeed:.25,standing:()=>false,aimView:()=>({yaw:1,pitch:0}),canControl:()=>true,
+   cue:()=>calls.push('cue'),tip:()=>calls.push('tip'),move:()=>calls.push('move'),
+   begin:()=>({maxBack:.3,maxFollow:.2}),hit:()=>calls.push('hit'),end:()=>calls.push('end')}});
+ c.pointerMotion(100,-30,10);assert.equal(c.yaw,.78);assert.equal(c.pitch,.066);assert.deepEqual(calls,[]);
+ c.returning=true;for(let i=0;i<60;i++)c.stepInput(1/60);
+ assert.ok(Math.abs(c.yaw-1)<.001);
+ c.beginStroke(1000);const yaw=c.yaw,pitch=c.pitch;
+ c.pointerMotion(400,100,1100);c.keys=new Set(['ControlLeft','KeyW']);c.stepInput(.1);
+ c.pointerMotion(400,-180,1140);assert.equal(c.yaw,yaw);assert.equal(c.pitch,pitch);
+ assert.deepEqual(calls,['hit']);c.endStroke();assert.deepEqual(calls,['hit','end']);
+});
+test('very short tip taps are flushed, and tip travel stays independent of frame rate',()=>{
+ const run=fps=>{let x=0;const c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ControlLeft','KeyD']),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,stroke:null,
+  cb:{canControl:()=>true,tip:a=>x+=a,standing:()=>false}});
+  for(let i=0;i<fps;i++)c.stepInput(1/fps);c.flushFineInput();return x;};
+ assert.ok(Math.abs(run(30)-run(144))<1e-12);
+});
+
+test('trusted accessibility keyboard events without scan codes retain WASD, Space and modifier bindings',()=>{
+ assert.equal(keyCode({code:'',key:' '}),'Space');assert.equal(keyCode({code:'',key:'W'}),'KeyW');
+ assert.equal(keyCode({code:'',key:'Control'}),'ControlLeft');assert.equal(keyCode({code:'KeyA',key:'q'}),'KeyA');
+});

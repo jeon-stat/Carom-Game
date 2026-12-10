@@ -12,6 +12,13 @@ function* elevationSteps(options) {
   const maximum=Math.min(profile.cue.maxElevation,human.maximumElevation);
   let last;
   const visible=g=>g.bridge && comfortableCueView(g.bridge.body.eye,g.contact,options.direction,g.elevation,human);
+  const connected=g=>{
+    if(!options.continuousAim || !options.previousBody)return true;
+    const b=options.previousBody,n=g.bridge.body,yaw=Math.atan2(options.direction.x,options.direction.z);
+    const turn=Math.abs(Math.atan2(Math.sin(yaw-b.aimYaw),Math.cos(yaw-b.aimYaw)));
+    return Math.hypot(n.eye.x-b.eye.x,n.eye.y-b.eye.y,n.eye.z-b.eye.z)<=.004+turn*.9 &&
+      Math.hypot(n.shoulders.x-b.shoulders.x,n.shoulders.y-b.shoulders.y,n.shoulders.z-b.shoulders.z)<=.006+turn;
+  };
   const solve=(elevation,reuse,probeOnly)=>{
     count(probeOnly ? "poseProbes" : "envelopeSolves");
     return solveShot({...options,requestedElevation:elevation,minimumElevationHint:elevation,
@@ -26,10 +33,19 @@ function* elevationSteps(options) {
     let g;
     if(options.previousBody && Number.isFinite(options.previousBridgeLength)) {
       count("reuseAttempts");
-      g=solve(elevation,true,true);
-      if(!g.blocked && visible(g)) count("reuseHits"); else g=null;
+      const saved=options.previousBridgeLength;
+      const lengths=options.continuousAim ? [saved,saved-.004,saved+.004,saved-.008,saved+.008] : [saved];
+      for(const length of lengths){
+        if(length<Math.min(...human.bridgeLengths) || length>Math.max(...human.bridgeLengths))continue;
+        options.previousBridgeLength=length;
+        g=solve(elevation,true,true);
+        if(!g.blocked && visible(g) && connected(g)){count("reuseHits");break;}
+        g=null;
+      }
+      options.previousBridgeLength=saved;
     }
-    if(!g) { count("fullSearches");g=solve(elevation,false,true); }
+    if(!g && !options.continuousAim) { count("fullSearches");g=solve(elevation,false,true); }
+    if(!g)return null;
     last=g;
     if(g.blocked || !visible(g)) return null;
     if(!options.probeOnly) {
@@ -39,13 +55,39 @@ function* elevationSteps(options) {
       options.previousBody=g.bridge.body;options.previousBridgeLength=g.bridge.length;
       g=solve(elevation,true,false);
       options.previousBody=savedBody;options.previousBridgeLength=savedLength;
-      if(g.blocked || !visible(g)) {
+      if((g.blocked || !visible(g)) && !options.continuousAim) {
         g=solve(elevation,false,false);
         if(g.blocked || !visible(g)) return null;
       }
+      if(g.blocked || !visible(g))return null;
     }
+    if(!connected(g))return null;
     return {...g,baseElevation:base,automaticElevation:elevation>base+.001};
   };
+  if(options.continuousAim && options.previousBody && Number.isFinite(options.previousBridgeLength)){
+    const old=options.previousBody.elevation;
+    if(Number.isFinite(options.minimumElevationHint)){
+      const g=attempt(options.minimumElevationHint);if(g)return g;
+    }else{
+      const yaw=Math.atan2(options.direction.x,options.direction.z),prior=options.previousBody.aimYaw ?? yaw;
+      const turn=Math.abs(Math.atan2(Math.sin(yaw-prior),Math.cos(yaw-prior)))*180/Math.PI;
+      const start=Math.max(base,old),limit=Math.min(maximum,old+.5+turn*3);
+      let g=attempt(start);
+      if(g){
+        // Walk down the connected angle interval; never jump across an invalid
+        // gap to an unrelated low-angle body just because it scores better.
+        let best=g;
+        for(let e=Math.max(base,Math.ceil(start*4-1)/4);e<start && e>=base;e=Math.max(base,e-.25)){
+          const next=attempt(e);if(!next)break;best=next;yield;if(e===base)break;
+        }
+        return best;
+      }
+      yield;
+      for(let e=Math.floor(start*4+1)/4;e<=limit;e+=.25){g=attempt(e);if(g)return g;yield;}
+    }
+    return {blocked:true,maxSpeed:0,baseElevation:base,elevation:old,automaticElevation:old>base+.001,
+      reason:"이 자세에서 이어서 조준할 수 있는 범위의 끝입니다. 일어서서 자리를 바꿔 주세요."};
+  }
   const start=Math.max(base,options.minimumElevationHint ?? base);
   let result=attempt(start);
   if(result) return result;

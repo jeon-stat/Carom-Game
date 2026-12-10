@@ -1,0 +1,176 @@
+// Input only. This module never derives a shot direction from the camera.
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+export const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a));
+export function keyCode(e){
+  if(e.code)return e.code;
+  // Accessibility/virtual keyboards can send trusted events without a scan code.
+  if(/^[wasd]$/i.test(e.key))return `Key${e.key.toUpperCase()}`;
+  return ({' ':'Space',Spacebar:'Space',Shift:'ShiftLeft',Control:'ControlLeft',Escape:'Escape'})[e.key] || '';
+}
+export function inputIntent(keys) {
+  const x=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const z=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
+  return {x,z,mode:keys.has('ControlLeft') || keys.has('ControlRight') ? 'tip'
+    :keys.has('ShiftLeft') || keys.has('ShiftRight') ? 'cue':'body'};
+}
+// Integral of the hold acceleration, so a tap and a held key are independent of FPS.
+export function holdDistance(t,dt,slow,fast,ramp=1.2) {
+  const integral=s=>slow*s+(fast-slow)*(s<ramp?s*s/(2*ramp):s-ramp/2);
+  return integral(t+dt)-integral(t);
+}
+export function walkStep(p,dx,dz,table,radius=.18) {
+  const ex=table.length/2+(table.railEndWidth??table.railWidth)+radius;
+  const ez=table.width/2+table.railWidth+radius;
+  const valid=(x,z)=>Math.abs(x)<=2.8 && z>=-2.25 && z<=2.25 &&
+    !(Math.abs(x)<ex && Math.abs(z)<ez) &&
+    ![-2.15,0,2.15].some(cx=>z>1.70 && x>cx-.75 && x<cx+.50);
+  let x=p.x,z=p.z;
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.02));
+  for(let i=0;i<n;i++) {
+    if(valid(x+dx/n,z+dz/n)){x+=dx/n;z+=dz/n;}
+    else {if(valid(x+dx/n,z))x+=dx/n;if(valid(x,z+dz/n))z+=dz/n;}
+  }
+  return {...p,x,z};
+}
+export class ManualStroke {
+  constructor(g,time) {
+    this.offset=Math.min(.015,g.maxBack);this.maxBack=g.maxBack;this.maxFollow=g.maxFollow;
+    this.start=time;this.last=time;this.samples=[];this.back=this.offset;this.hit=false;
+    this.speed=0;this.follow=0;this.released=false;
+  }
+  move(pixels,time) {
+    const next=clamp(this.offset+pixels*.00065,-this.maxFollow,this.maxBack);
+    const travel=this.offset-next;
+    this.samples.push({travel,time,previousTime:this.last});
+    while(this.samples.length>1 && this.samples[0].time<=time-40)this.samples.shift();
+    // Keep the integration window in event time, not in rendered frames.
+    const first=this.samples[0], elapsed=Math.max(8,time-first.previousTime);
+    this.speed=this.samples.reduce((s,p)=>s+p.travel,0)/(elapsed/1000);
+    this.last=time;this.offset=next;this.back=Math.max(this.back,next);this.follow=Math.max(this.follow,-next);
+    return !this.hit && next<=0 && travel>0 ? Math.max(0,this.speed) : null;
+  }
+}
+export class FpsControls {
+  constructor(canvas,menu,callbacks) {
+    this.canvas=canvas;this.menu=menu;this.cb=callbacks;this.keys=new Set();
+    this.yaw=0;this.pitch=0;this.ready=false;this.returning=false;this.stroke=null;
+    this.hold=0;this.signature='';this.tipClock=0;this.moveClock=0;this.tipTravel=0;this.pendingTip=null;this.pendingMove=null;this.disposers=[];this.controlTime=performance.now();
+    const on=(el,name,fn,options)=>{el.addEventListener(name,fn,options);this.disposers.push(()=>el.removeEventListener(name,fn,options));};
+    const clear=()=>{this.keys.clear();this.hold=0;this.endStroke();};
+    on(document,'pointerlockchange',()=>{
+      menu.hidden=this.locked;clear();callbacks.menu?.(!this.locked);
+      if(this.locked){canvas.focus();this.ready=true;}
+      else {navigator.keyboard?.unlock();document.exitFullscreen?.().catch(()=>{});}
+    });
+    on(document,'pointerlockerror',()=>{menu.hidden=false;menu.querySelector('[data-error]').textContent=
+      document.hasFocus() ? '마우스 잠금을 시작하지 못했습니다. 게임 시작을 다시 눌러 주세요.'
+        : '게임 창에 키보드 포커스가 없습니다. 이 창을 활성화하고 게임 시작을 눌러 주세요.';});
+    on(window,'blur',clear);
+    on(document,'visibilitychange',()=>{if(document.hidden)clear();});
+    on(window,'keydown',e=>{
+      this.lastKey={code:e.code,key:e.key,trusted:e.isTrusted};
+      const code=keyCode(e);
+      if(!this.locked){if(code==='Escape'){menu.hidden=false;callbacks.menu?.(true);}return;}
+      if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Escape'].includes(code)){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(code==='Escape'){document.exitPointerLock();return;}
+        this.update(clamp((e.timeStamp-this.controlTime)/1000,0,.05),e.timeStamp);
+        this.keys.add(code);
+        if(code==='Space' && !e.repeat && !this.stroke)callbacks.toggle();
+      }
+    },true);
+    on(window,'keyup',e=>{
+      if(this.locked){e.preventDefault();e.stopImmediatePropagation();this.update(clamp((e.timeStamp-this.controlTime)/1000,0,.05),e.timeStamp);}
+      this.flushFineInput();
+      this.keys.delete(keyCode(e));
+    },true);
+    on(window,'mousemove',e=>{
+      if(!this.locked)return;
+      this.pointerMotion(e.movementX,e.movementY,e.timeStamp);
+    },true);
+    on(window,'mousedown',e=>{
+      if(!this.locked)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      if(e.button===2 && !this.stroke && !callbacks.standing())this.returning=true;
+      if(e.button===0)this.beginStroke(e.timeStamp);
+    },true);
+    on(window,'mouseup',e=>{if(this.locked){e.preventDefault();e.stopImmediatePropagation();if(e.button===0)this.endStroke();}},true);
+    on(canvas,'contextmenu',e=>e.preventDefault());
+    // No legacy pointer-drag listeners remain. Do not cancel pointerdown here:
+    // cancelling it suppresses the compatibility mousedown needed by stroking.
+    menu.querySelector('[data-start]').onclick=async()=>{
+      callbacks.resume?.();
+      canvas.focus();
+      try {
+        // Keyboard Lock in fullscreen also captures browser shortcuts such as Ctrl+W.
+        // Unsupported browsers keep the warning visible; never silently claim support.
+        // Pointer Lock checks activation without consuming it. Fullscreen consumes
+        // activation, so it must be requested second, before awaiting either promise.
+        const pointer=canvas.requestPointerLock();
+        const full=document.fullscreenElement ? Promise.resolve() : document.documentElement.requestFullscreen?.();
+        await full;
+        await pointer;
+        try {if(!navigator.keyboard?.lock)throw new Error('Keyboard Lock unavailable');await navigator.keyboard.lock(['KeyW','KeyA','KeyS','KeyD']);}
+        catch {const warning='Ctrl 키 잠금을 사용할 수 없습니다. Ctrl+W는 탭을 닫을 수 있으므로 Chrome/Edge에서 키보드 잠금을 허용해 주세요.';
+          menu.querySelector('[data-error]').textContent=warning;
+          callbacks.warning?.(warning);
+        }
+      }catch(error){menu.querySelector('[data-error]').textContent=`게임 시작 실패: ${error.message}`;}
+    };
+  }
+  get locked(){return document.pointerLockElement===this.canvas;}
+  beginStroke(time){if(!this.stroke){this.flushFineInput();const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time);}}}
+  pointerMotion(dx,dy,time){
+    if(dx===0 && dy===0)return;
+    if(this.stroke){const speed=this.stroke.move(dy,time);
+      if(speed!==null && speed>=this.cb.minSpeed && !this.stroke.hit){
+        this.stroke.hit=true;this.stroke.impactSpeed=speed;this.cb.hit(speed,this.stroke);
+      }
+    }else{
+      this.returning=false;this.yaw-=dx*.0022;this.pitch=clamp(this.pitch-dy*.0022,-1.35,1.35);
+      if(!this.cb.standing()){
+        const a=this.cb.aimView();this.yaw=a.yaw+clamp(wrapAngle(this.yaw-a.yaw),-1.4,1.4);
+        this.pitch=clamp(this.pitch,a.pitch-.8,a.pitch+.8);
+      }
+    }
+  }
+  endStroke(){if(this.stroke){const s=this.stroke;s.released=true;this.stroke=null;this.cb.end(s);}}
+  setView(yaw,pitch){this.yaw=yaw;this.pitch=pitch;this.ready=true;}
+  flushFineInput(){
+    if(this.pendingTip){this.cb.tip(...this.pendingTip);this.pendingTip=null;this.tipTravel=0;this.tipClock=0;}
+    if(this.pendingMove){this.cb.move(...this.pendingMove);this.pendingMove=null;this.moveClock=0;}
+  }
+  update(dt,now=performance.now()) {
+    this.controlTime=now;
+    if(!this.locked || this.stroke)return;
+    this.stepInput(dt);
+  }
+  stepInput(dt) {
+    if(this.stroke)return;
+    if(this.returning){const a=this.cb.aimView(),k=1-Math.exp(-dt*12);
+      this.yaw+=wrapAngle(a.yaw-this.yaw)*k;this.pitch+=(a.pitch-this.pitch)*k;
+      if(Math.abs(wrapAngle(a.yaw-this.yaw))+Math.abs(a.pitch-this.pitch)<.001)this.returning=false;
+    }
+    if(!this.cb.canControl())return;
+    const i=inputIntent(this.keys),signature=`${i.mode}/${i.x}/${i.z}`;
+    if(signature!==this.signature){this.flushFineInput();this.hold=0;this.signature=signature;this.tipClock=this.moveClock=0;}
+    if(!i.x && !i.z)return;
+    if(i.mode==='cue')this.cb.cue(i.x*holdDistance(this.hold,dt,.012,.20),i.z*holdDistance(this.hold,dt,.6,12));
+    else if(i.mode==='tip'){
+      this.tipClock+=dt;
+      this.tipTravel+=holdDistance(this.hold,dt,.12,.35);
+      this.pendingTip=[i.x*this.tipTravel,i.z*this.tipTravel];
+      if(this.tipClock>=1/30)this.flushFineInput();
+    }else{
+      const n=Math.hypot(i.x,i.z),speed=this.cb.standing()?1.15:.045;
+      // yaw points along +Z, screen-right is (-cos(yaw),0,sin(yaw)).
+      const dx=(Math.sin(this.yaw)*i.z-Math.cos(this.yaw)*i.x)/n*speed;
+      const dz=(Math.cos(this.yaw)*i.z+Math.sin(this.yaw)*i.x)/n*speed;
+      if(this.cb.standing())this.cb.move(dx*dt,dz*dt);
+      else {this.moveClock+=dt;this.pendingMove=[dx*this.moveClock,dz*this.moveClock];if(this.moveClock>=1/30)this.flushFineInput();}
+    }
+    this.hold+=dt;
+  }
+  applyCamera(camera){if(this.ready){camera.rotation.order='YXZ';camera.rotation.set(this.pitch,this.yaw+Math.PI,0,'YXZ');}}
+  dispose(){this.endStroke();for(const off of this.disposers)off();navigator.keyboard?.unlock();}
+}

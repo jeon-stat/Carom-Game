@@ -1,3 +1,4 @@
+import { FpsControls, walkStep } from "./fpsControls.js";
 import { matchPresets } from "./matchPresets.js";
 import { newMatch, resolveShot } from "./matchRules.js";
 import { lookFocus } from "./lookFocus.js";
@@ -18,6 +19,7 @@ import { bridgeNames, perimeterPoint, perimeterCoordinate } from "./posture.js";
 import { BridgeHand } from "./bridgeHand.js";
 import { RiggedAvatar } from "./riggedAvatar.js";
 import { solveShot } from "./shotConstraints.js";
+import {solveAutomaticElevation} from "./automaticElevation.js";
 import { prepareAim } from "./aimEntry.js";
 import { makeStroke, strokeAt } from "./stroke.js";
 import { presets, presetPositions } from "./presets.js";
@@ -43,7 +45,7 @@ export async function mountGame({
   camera.up.set(0, 1, 0);
   camera.fov = human.aimFieldOfView;
   camera.updateProjectionMatrix();
-  const perf = new FrameProfiler(renderer, "drag-continuation-v1");
+  const perf = new FrameProfiler(renderer, "pc-fps-v1");
   const $ = (id) => document.getElementById(id),
     canvas = $("scene"),
     shoot = $("shootButton"),
@@ -86,7 +88,7 @@ export async function mountGame({
     elevation: 0,
     handedness: 1,
     style: "auto",
-    standing: false,
+    standing: true,
     space: false,
     lookMode: false,
     lookYaw: 0,
@@ -107,6 +109,10 @@ export async function mountGame({
     previousType = null,
     actualPerimeter = null,
     aimFeet = null,
+    freeFeet = null,
+    aimAnchor = null,
+    fps = null,
+    pendingFinish = false,
     entryFeet = null,
     autoReturn = null,
     walking = false,
@@ -129,7 +135,7 @@ export async function mountGame({
     }),
     (data) => {
       if(data.cancelled){perf.count("supersededJobs");perf.sample("cancelledWorkerWall",data.elapsed || 0);return;}
-      if (busy() || !cacheKey) return;
+      if (busy() || !cacheKey || state.standing) {if(state.standing)posturePending=false;return;}
       const latest = data.key === cacheKey;
       if (!latest) {
         // A completed yaw is useful during a continuous drag, but a result
@@ -152,6 +158,8 @@ export async function mountGame({
         postureJobs.pending.options.previousBody = data.geometry.bridge.body;
         postureJobs.pending.options.previousType = data.geometry.bridge.type;
         postureJobs.pending.options.previousBridgeLength = data.geometry.bridge.length;
+        if(postureJobs.pending.aimFrom!==null && postureJobs.pending.aimFrom!==undefined)
+          postureJobs.pending.aimFrom=Math.atan2(data.geometry.frame.direction.x,data.geometry.frame.direction.z);
       }
       placementPending = false;
       if (latest && data.yaw !== undefined) {
@@ -179,6 +187,7 @@ export async function mountGame({
       postureJobs.dispose();
       mapWorker?.terminate();
       client.dispose?.();
+      fps?.dispose();
     },
     { once: true },
   );
@@ -201,7 +210,7 @@ export async function mountGame({
   const busy = () =>
     ["calculating", "backswing", "stroke", "playing"].includes(state.phase);
   const currentFeet = () =>
-    aimFeet || (actualPerimeter === null
+    freeFeet || aimFeet || (actualPerimeter === null
       ? null
       : perimeterPoint(actualPerimeter, profile.table, human.footClearance));
   function geometryKey() {
@@ -219,7 +228,7 @@ export async function mountGame({
   function geometry() {
     if (state.shot) return state.shot.geometry;
     // Keep the last pose while walking; solve once after reaching the new spot.
-    if ((autoReturn || ((state.standing || state.space) && aim)) && geometryCache) return geometryCache;
+    if ((autoReturn || state.standing || ((state.standing || state.space) && aim)) && geometryCache) return geometryCache;
     const key = geometryKey();
     if (key === cacheKey) return geometryCache;
     mapWorker?.terminate();
@@ -258,9 +267,16 @@ export async function mountGame({
       return geometryCache;
     }
     posturePending = false;
-    const p = solveMeasured(options);
+    let p = perf.measure("solver",()=>solveAutomaticElevation(options));
+    if(!options.fixedFeet && p.bridge && p.elevation>options.requestedElevation+1){
+      const entry=prepareAim({...options,automaticElevation:true,fixedFeet:p.bridge.body.feet});
+      if(!entry.blocked && entry.elevation<p.elevation){
+        p=entry;aimFeet={...entry.bridge.body.feet};actualPerimeter=entry.bridge.body.perimeter;
+      }
+    }
     geometryCache = p;
-    cacheKey = key;
+    placementPending=false;
+    cacheKey = geometryKey();
     if (p.bridge) previousType = p.bridge.type;
     $("tipMap").getContext("2d").clearRect(0, 0, 140, 140);
     scheduleTipMap();
@@ -318,12 +334,12 @@ export async function mountGame({
     uiText($("aimHint"), state.lookMode
       ? "드래그 · 시선 이동 / 시선 복귀 후 타격"
       : standing
-        ? "좌우 드래그 · 당구대 둘레 자리 이동"
-        : "좌우 드래그 · 현재 자리에서 정밀 조준");
+        ? "WASD 이동 · 마우스 시선 · Space 조준"
+        : "Shift+WASD 큐 · Ctrl+WASD 당점 · 우클릭 시선 복귀");
     uiDisabled($("elevation"), locked || state.lookMode);
     uiDisabled($("applyPreset"), locked);
     uiDisabled($("applyPositions"), locked);
-    uiText($("angleValue"), `${g.elevation.toFixed(1)}°${g.elevation > state.elevation + .01 ? ` · 자동 (기본 ${state.elevation}°)` : ""}`);
+    uiText($("angleValue"), `${g.elevation.toFixed(1)}°${g.elevation > state.elevation + .01 ? ` · 자동 (기본 ${state.elevation.toFixed(1)}°)` : ""}`);
     $("elevation").max = profile.cue.maxElevation;
     uiText($("angleRange"), g.angleRanges?.length
       ? `가능 각도 ${g.angleRanges.map((r) => (r[0] === r[1] ? `${r[0]}°` : `${r[0]}–${r[1]}°`)).join(" · ")}`
@@ -354,13 +370,15 @@ export async function mountGame({
                 : g.blocked
                   ? "타격 불가"
                   : state.phase === "pull"
-                    ? "놓으면 타격"
-                    : "당겨서 치기");
+                    ? "수동 스트로크"
+                    : "좌클릭 + 앞뒤");
+    $("lookButton").hidden=true;
+    $("shootButton").setAttribute('aria-label','좌클릭을 누르고 마우스를 앞뒤로 움직여 직접 스트로크');
     $("powerFill").style.width =
       state.phase === "pull" ? `${state.pull * 100}%` : "0%";
     uiText($("powerLabel"), state.phase === "pull"
         ? `${Math.round(state.pull * 100)}% · 오른쪽으로 밀면 취소`
-        : `최대 ${Math.round((g.blocked ? 0 : limitPull(1)) * 100)}% · ← 당기기`);
+        : "누른 채 뒤로 당기고 앞으로 밀기");
     $("powerLimit").style.left = `${(g.blocked ? 0 : limitPull(1)) * 100}%`;
     $("comfortableLimit").style.left =
       `${Math.max(0, ((Math.max(profile.cue.minSpeed, g.comfortableSpeed || 0) - profile.cue.minSpeed) / (profile.cue.maxSpeed - profile.cue.minSpeed)) ** (1 / 1.35)) * 100}%`;
@@ -375,7 +393,7 @@ export async function mountGame({
               : walking
                 ? "당구대 바깥을 따라 자리를 잡고 있습니다."
                 : standing
-                  ? "좌우로 드래그하여 타격할 자리를 잡으세요."
+                  ? "WASD로 자리를 잡고 타격 방향을 바라본 뒤 Space로 조준하세요."
                   : `${match.turn === 0 ? "흰 공" : "노란 공"}을 조준하세요.`,
       );
   }
@@ -418,10 +436,10 @@ export async function mountGame({
     state.phase = "aim";
     state.shot = null;
     state.tip = { x: 0, y: 0 };
-    actualPerimeter = null; aimFeet = null;
+    actualPerimeter = null; aimFeet = null; freeFeet = null; aimAnchor = null; geometryCache=null;fps?.endStroke();
     autoReturn = null;
     state.yaw = initialYaw;
-    state.standing = false;
+    state.standing = true;
     state.lookMode = false;
     state.lookYaw = 0;
     state.lookPitch = 0;
@@ -442,7 +460,7 @@ export async function mountGame({
     }
     syncTip();
   }
-  async function strike(pull = 0.42) {
+  async function strike(pull = 0.42, manual = null) {
     if (
       busy() ||
       match.winner !== null ||
@@ -469,7 +487,7 @@ export async function mountGame({
     const request = buildShotRequest({
       cueDirection: direction,
       cueBallId: cueBall.id,
-      power: Math.min(speedFromPull(state.pull, profile), g.maxSpeed),
+      power: Math.min(manual ? manual.speed : speedFromPull(state.pull, profile), g.maxSpeed),
       tipOffset: state.tip,
       elevation: g.elevation,
       balls,
@@ -478,13 +496,18 @@ export async function mountGame({
     });
     request.dimensionality = 3;
     request.stroke = makeStroke(request.cue.speed, g, human);
+    if (manual) {
+      request.stroke.back = manual.back;
+      request.stroke.hitTime = Math.max(.001,(manual.last-manual.start)/1000);
+    }
     state.shot = {
       geometry: g,
+      manual,
       direction,
       origin: cueBall.position.clone(),
       request,
       stroke: makeStroke(request.cue.speed, g, human),
-      feet: perimeterPoint(actualPerimeter, profile.table, human.footClearance),
+      feet: { ...currentFeet() },
     };
     state.phase = "calculating";
     controller = new AbortController();
@@ -503,7 +526,12 @@ export async function mountGame({
       state.shot.stroke = trajectory.stroke || state.shot.stroke;
       state.elapsed = 0;
       state.hit = false;
-      state.phase = "backswing";
+      if (manual) {
+        state.hit = true;
+        sound.impact("cue", request.cue.speed / 3);
+        playback.start();
+        state.phase = manual.released ? "playing" : "stroke";
+      } else state.phase = "backswing";
       message("");
     } catch (error) {
       if (token !== state.token) return;
@@ -518,6 +546,8 @@ export async function mountGame({
     }
   }
   function finish() {
+    if(fps?.stroke?.hit){pendingFinish=true;return;}
+    pendingFinish=false;
     state.phase = "aim";
     state.shot = null;
     state.hit = false;
@@ -537,18 +567,8 @@ export async function mountGame({
     cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
     aimFeet = null; entryFeet = null;
     state.tip = { x: 0, y: 0 };
-    // The new active player's cue ball determines the nearest cushion.
-    autoReturn = actualPerimeter !== null && !lastTrajectory?.events?.some((e) => e.kind === "off-table")
-      ? makeReturnWalk(actualPerimeter,
-          perimeterCoordinate(cueBall.position, profile.table, human.footClearance),
-          profile.table, human.footClearance)
-      : null;
-    const feet = currentFeet();
-    if (feet)
-      state.yaw = Math.atan2(
-        cueBall.position.x - feet.x,
-        cueBall.position.z - feet.z,
-      );
+    // FPS movement is deliberate: keep the shot position and gaze after a turn.
+    autoReturn = null;
     cacheKey = "";
     lastAimView = null;
     for (const b of balls) {
@@ -616,18 +636,24 @@ export async function mountGame({
     sync();
   };
   $("viewButton").onclick = () => {
-    if(autoReturn){autoReturn=null;cacheKey="";const feet=currentFeet();if(feet)state.yaw=Math.atan2(cueBall.position.x-feet.x,cueBall.position.z-feet.z)}
+    autoReturn=null;
     state.lookMode = false;
     state.lookYaw = 0;
     state.lookPitch = 0;
     cancelPull();
-    if (posturePending) return;
+    if(posturePending){
+      if(postureJobs.active)postureJobs.worker.postMessage({cancel:true,key:postureJobs.active.key});
+      postureJobs.pending=null;posturePending=false;
+    }
     if (match.winner !== null || match.last?.outcome === "off-table") return;
     resultMessage = "";
+    // Entering aim chooses a cue direction from the current gaze once. Subsequent
+    // head movement is independent, including when returning from a menu.
+    if(state.standing && fps?.ready)state.yaw=fps.yaw;
     const entry = state.standing ? prepareAim({ ball: cueBall, balls,
       direction: forward(), tip: state.tip, requestedElevation: state.elevation,
       profile, human, handedness: state.handedness, style: state.style,
-      fixedFeet: currentFeet() }) : null;
+      fixedFeet: currentFeet(),automaticElevation:true }) : null;
     if (entry?.blocked) {
       message(
         "현재 자리에서는 조준할 수 없습니다. 일어선 채 자리를 옮겨 주세요.",
@@ -637,6 +663,8 @@ export async function mountGame({
     if (entry?.bridge) {
       entryFeet = currentFeet() ? { ...currentFeet() } : null;
       aimFeet = { ...entry.bridge.body.feet };
+      freeFeet = { ...aimFeet };
+      aimAnchor = { ...aimFeet };
       actualPerimeter = entry.bridge.body.perimeter;
       geometryCache = entry;
       previousType = entry.bridge.type;
@@ -644,6 +672,8 @@ export async function mountGame({
       headBlend = 0;
     }
     state.standing = !state.standing;
+    if(!state.standing && fps)fps.returning=true;
+    cacheKey = geometryKey();
     if (!state.standing) state.retreat = 0;
     state.viewYaw = 0;
     state.viewPitch = 0;
@@ -669,98 +699,7 @@ export async function mountGame({
   let aim = null,
     tipPointer = null,
     pullPointer = null;
-  canvas.onpointerdown = (e) => {
-    e.preventDefault?.();
-    if (autoReturn && (state.standing || state.space)) {
-      autoReturn=null;cacheKey="";sync();
-    }
-    if (
-      $("reviewView").value !== "eye" ||
-      e.button !== 0 ||
-      busy() ||
-      state.phase === "pull" ||
-      (!(state.standing || state.space) && headBlend < 1)
-    )
-      return;
-    aim = {
-      id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      yaw: state.yaw,
-      viewYaw: state.viewYaw,
-      pitch: state.viewPitch,
-    };
-    canvas.setPointerCapture(e.pointerId);
-  };
-  let pendingAimEvent = null,
-    pendingElevation = null;
-  canvas.onpointermove = (e) => {
-    if (aim?.id === e.pointerId)
-      pendingAimEvent = {
-        pointerId: e.pointerId,
-        clientX: e.clientX,
-        clientY: e.clientY,
-        receivedAt:performance.now(),
-      };
-  };
-  function applyAimPointer(e) {
-    if (aim?.id !== e.pointerId) return;
-    lastAimInputAt=e.receivedAt || performance.now();
-    if(e.receivedAt) perf.sample("inputToDispatch",performance.now()-e.receivedAt);
-    const dx = e.clientX - aim.x,
-      dy = e.clientY - aim.y;
-    aim.x = e.clientX;
-    aim.y = e.clientY;
-    if (state.lookMode && !(state.standing || state.space)) {
-      const body = geometryCache?.bridge?.body;
-      if (body) {
-        state.lookYaw = clamp(
-          state.lookYaw - dx * 0.004,
-          Math.max(-1.05, -human.body.neckYaw - body.neckYaw),
-          Math.min(1.05, human.body.neckYaw - body.neckYaw),
-        );
-        state.lookPitch = clamp(
-          state.lookPitch - dy * 0.004,
-          Math.max(-0.65, human.body.neckPitchMinimum - body.neckPitch),
-          Math.min(0.65, human.body.neckPitchMaximum - body.neckPitch),
-        );
-      }
-      renderInputAt=lastAimInputAt;
-      lastAimInputAt=0;
-      return;
-    }
-    if (state.standing || state.space) {
-      if (match.last?.outcome !== "off-table" && match.winner === null)
-        resultMessage = "";
-      aimFeet = null;
-      actualPerimeter += dx * human.standingDragMetresPerPixel;
-      const feet = currentFeet();
-      state.yaw = Math.atan2(
-        cueBall.position.x - feet.x,
-        cueBall.position.z - feet.z,
-      );
-      renderInputAt=lastAimInputAt;
-      lastAimInputAt=0;
-    } else {
-      geometry();
-      const requested = state.yaw - dx * human.aimDragRadiansPerPixel;
-      nextAimFrom = Math.atan2(
-        geometryCache.frame.direction.x,
-        geometryCache.frame.direction.z,
-      );
-      state.yaw = requested;
-    }
-
-    sync();
-    scheduleTipMap();
-  }
-  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
-    canvas.addEventListener(name, () => {
-      if (pendingAimEvent) applyAimPointer(pendingAimEvent);
-      pendingAimEvent = null;
-      aim = null;
-      scheduleTipMap();
-    });
+  let pendingAimEvent = null, pendingElevation = null;
   function tipEvent(e) {
     const r = spin.getBoundingClientRect();
     const next = constrainTip(
@@ -789,6 +728,7 @@ export async function mountGame({
       message("선택한 당점에서는 큐·손·스트로크 공간을 확보할 수 없습니다.");
       return;
     }
+    nextAimFrom=state.yaw;
     state.tip = next;
     syncTip();
   }
@@ -828,88 +768,8 @@ export async function mountGame({
       );
     }
   };
-  shoot.onpointerdown = (e) => {
-    if (shoot.disabled || posturePending || e.button !== 0) return;
-    pullPointer = { id: e.pointerId, x: e.clientX, cancel: false };
-    state.phase = "pull";
-    state.pull = limitPull(0.42);
-    shoot.setPointerCapture(e.pointerId);
-    sync();
-  };
-  shoot.onpointermove = (e) => {
-    if (pullPointer?.id !== e.pointerId) return;
-    const delta = pullPointer.x - e.clientX;
-    pullPointer.cancel = delta < -45;
-    state.pull = limitPull(delta > 8 ? clamp(delta / 150, 0.02, 1) : 0.42);
-    sync();
-    if (pullPointer.cancel) $("shootLabel").textContent = "놓으면 취소";
-  };
-  shoot.onpointerup = (e) => {
-    if (pullPointer?.id !== e.pointerId) return;
-    const cancel = pullPointer.cancel,
-      pull = state.pull;
-    pullPointer = null;
-    state.phase = "aim";
-    if (cancel) sync();
-    else void strike(pull);
-  };
-  for (const name of ["pointercancel", "lostpointercapture"])
-    shoot.addEventListener(name, () => {
-      pullPointer = null;
-      cancelPull();
-    });
-  shoot.onclick = (e) => {
-    if (e.detail === 0) void strike(0.42);
-  };
-  window.addEventListener("keydown", (e) => {
-    if (
-      ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) ||
-      e.target === spin
-    )
-      return;
-    if (e.key === "Escape") {
-      pullPointer = null;
-      cancelPull();
-      help(false);
-      return;
-    }
-    if (e.code === "Space" && !busy()) {
-      e.preventDefault();
-      if (!e.repeat) {
-        state.lookMode = false;
-        state.lookYaw = 0;
-        state.lookPitch = 0;
-        cancelPull();
-        state.space = true;
-        state.viewYaw = 0;
-        sync();
-      }
-      return;
-    }
-    if (
-      e.key === "Enter" &&
-      (e.target === canvas || e.target === document.body)
-    ) {
-      e.preventDefault();
-      void strike(0.42);
-      return;
-    }
-  });
-  window.addEventListener("keyup", (e) => {
-    if (e.code === "Space") {
-      state.space = false;
-      if (geometry().blocked) state.standing = true;
-      if (!state.standing) state.retreat = 0;
-      sync();
-    }
-  });
-  window.addEventListener("blur", () => {
-    aim = null;
-    pullPointer = null;
-    cancelPull();
-    state.space = false;
-    sync();
-  });
+  // All actual play uses Pointer Lock; the button only explains the gesture.
+  shoot.onclick = () => message("마우스를 잠근 뒤 좌클릭을 누르고 앞뒤로 움직여 치세요.");
   document.addEventListener("visibilitychange", () => {
     lastTime = performance.now();
   });
@@ -950,7 +810,7 @@ export async function mountGame({
             ).back
           : Math.min(0.015, g.maxBack || 0.015),
       withdraw = 0;
-    if (state.shot) {
+    if (state.shot && !state.shot.manual) {
       pull = Math.min(0.015, g.maxBack || 0.015);
       if (state.phase === "backswing") {
         state.elapsed += dt;
@@ -982,6 +842,10 @@ export async function mountGame({
         withdraw = clamp(state.elapsed / 0.35, 0, 1);
       }
     }
+    if (state.shot?.manual) {
+      pull=state.shot.manual.offset;
+      if(state.phase === "playing"){state.elapsed+=dt;withdraw=clamp(state.elapsed/.35,0,1);}
+    } else if(fps?.stroke) pull=fps.stroke.offset;
     if (!state.shot && $("reviewView").value !== "eye") {
       const t = Number($("reviewStroke").value);
       pull = t >= 0 ? t * g.maxBack : t * g.maxFollow;
@@ -1019,6 +883,7 @@ export async function mountGame({
       );
     // Keep the existing hand geometry for collision diagnostics only.
     hand.group.visible = false;
+    if(!freeFeet && g.bridge){freeFeet={...g.bridge.body.feet};aimAnchor={...freeFeet};}
     const solvedFeet =
       currentFeet() ||
       g.bridge?.body.feet ||
@@ -1186,6 +1051,8 @@ export async function mountGame({
     } else camera.fov += (targetFov - camera.fov) * mix;
     camera.updateProjectionMatrix();
     camera.lookAt(look);
+    if(fps && !fps.ready){const d=new THREE.Vector3();camera.getWorldDirection(d);fps.setView(Math.atan2(d.x,d.z),Math.asin(d.y));}
+    fps?.applyCamera(camera);
     hand.applyFirstPersonVisibility(camera);
     debug.inspectCamera(camera, feet);
     initialized = true;
@@ -1253,7 +1120,7 @@ export async function mountGame({
     if (pendingAimEvent) {
       const e = pendingAimEvent;
       pendingAimEvent = null;
-      applyAimPointer(e);
+      // No legacy pointer-drag action in FPS mode; consumed by FpsControls.
     }
     if (pendingElevation !== null) {
       const value = pendingElevation;
@@ -1308,7 +1175,8 @@ export async function mountGame({
     }
   }
   function place(positions) {
-    aimFeet = null; entryFeet = null;
+    aimFeet = null; entryFeet = null; freeFeet=null; aimAnchor=null;
+    geometryCache=null;fps?.endStroke();
     autoReturn = null;
     state.lookMode = false;
     state.lookYaw = 0;
@@ -1412,7 +1280,7 @@ export async function mountGame({
   window.addEventListener("resize", resize);
   window.visualViewport?.addEventListener("resize", resize);
   const benchmarkAmplitude=Number(new URLSearchParams(location.search).get('dragAmplitude')) || 12;
-  let benchmarkMotion;
+  let benchmarkMotion,benchmarkLastYaw=0;
   perf.bind({
     prepare() {
       benchmarkMotion={minElevation:Infinity,maxElevation:-Infinity,minYaw:Infinity,maxYaw:-Infinity};
@@ -1426,7 +1294,7 @@ export async function mountGame({
     },
     ready: () => !busy() && !posturePending && headBlend >= 1,
     begin(scenario) {
-      aim = null;
+      aim = null;benchmarkLastYaw=0;
       if (["aim","standing","touch"].includes(scenario)) {
         state.standing=scenario==="standing";
         aim = { id: -99, x: 500, y:350, boundarySide: 0 };
@@ -1441,14 +1309,12 @@ export async function mountGame({
         benchmarkMotion.minYaw=Math.min(benchmarkMotion.minYaw,yaw);
         benchmarkMotion.maxYaw=Math.max(benchmarkMotion.maxYaw,yaw);
       }
-      if (["aim","standing","touch"].includes(scenario))
-        canvas.onpointermove({
-          pointerId: -99,
-          clientX: 500 - benchmarkAmplitude *
-            (0.5-0.5*Math.cos(t*Math.PI*4)),
-          clientY:350,
-          pointerType:scenario==="touch"?"touch":"mouse",
-        });
+      if (["aim","standing","touch"].includes(scenario)) {
+        const yaw=benchmarkAmplitude*human.aimDragRadiansPerPixel*(.5-.5*Math.cos(t*Math.PI*4));
+        if(scenario==='standing')fps.cb.move((yaw-benchmarkLastYaw)*2,0);
+        else fps.cb.cue(-(yaw-benchmarkLastYaw),0);
+        benchmarkLastYaw=yaw;
+      }
       if (scenario === "elevation") {
         const n = Math.round(5 + 10 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2)));
         if (n !== Number($("elevation").value)) {
@@ -1466,7 +1332,7 @@ export async function mountGame({
       motion:benchmarkMotion,
     }),
     end() {
-      if (pendingAimEvent) applyAimPointer(pendingAimEvent);
+
       pendingAimEvent = null;
       aim = null;
     },
@@ -1495,6 +1361,70 @@ export async function mountGame({
       practice(false);
     }
   }
+  const menu=document.createElement("section");
+  menu.id="fpsMenu";menu.setAttribute("aria-label","게임 메뉴");
+  menu.innerHTML=`<div><h1>CAROM</h1><p>마우스로 둘러보고, 몸과 큐를 따로 움직입니다.</p>
+    <dl><dt>WASD</dt><dd>이동 · 조준 중에는 몸 미세 이동</dd><dt>Space</dt><dd>조준 / 일어서기</dd>
+    <dt>Shift + WASD</dt><dd>큐 방향 / 기울기 · 길게 누르면 가속</dd><dt>Ctrl + WASD</dt><dd>당점</dd>
+    <dt>좌클릭 유지 + 마우스 앞뒤</dt><dd>직접 스트로크</dd><dt>우클릭</dt><dd>큐 방향으로 시선 복귀</dd>
+    <dt>Esc</dt><dd>마우스 해제 · 메뉴</dd></dl><p data-error role="status"></p>
+    <button data-start>게임 시작 / 계속</button><button data-settings>설정·연습 보기</button></div>`;
+  $("app").append(menu);
+  menu.querySelector('[data-settings]').onclick=()=>{menu.hidden=true;practice(true);};
+  const pause=document.createElement('button');pause.id='fpsResume';pause.textContent='게임으로 돌아가기';
+  pause.onclick=()=>{menu.hidden=false;practice(false);help(false);};$("app").append(pause);
+  fps=new FpsControls(canvas,menu,{
+    inspect:()=>({standing:state.standing,phase:state.phase,pending:posturePending,ready:headBlend>=1,
+      cueYaw:state.yaw,tip:{...state.tip},feet:{...currentFeet()},base:state.elevation,
+      actual:geometryCache?.elevation,bridge:geometryCache?.bridge?.support,
+      direction:geometryCache?.frame?.direction,eye:camera.position.toArray(),fov:camera.fov}),
+    minSpeed:profile.cue.minSpeed,
+    standing:()=>state.standing || state.phase==='playing',
+    aimView:()=>{const g=geometryCache;const eye=g?.bridge?.body.eye,focus=g?.frame?.focus;
+      if(!eye || !focus)return {yaw:state.yaw,pitch:0};
+      return {yaw:Math.atan2(focus.x-eye.x,focus.z-eye.z),pitch:Math.atan2(focus.y-eye.y,Math.hypot(focus.x-eye.x,focus.z-eye.z))};},
+    canControl:()=>(!busy() || state.phase==='playing') && $("reviewView").value==='eye',
+    toggle:()=>{if(!busy())$("viewButton").onclick();},
+    menu:open=>{pause.hidden=!open;sync();},
+    warning:text=>{let warning=$("fpsWarning");if(!warning){warning=document.createElement('p');warning.id='fpsWarning';warning.style.cssText='position:fixed;left:20%;right:20%;top:100px;z-index:95;background:#4b2e1de8;color:#fff;padding:10px;font-size:13px';$("app").append(warning);}warning.textContent=text;},
+    resume:()=>{$("reviewView").value='eye';practice(false);help(false);state.lookMode=false;},
+    move:(dx,dz)=>{
+      const old=currentFeet();if(!old)return;
+      const next=walkStep(old,dx,dz,profile.table,human.bodyRadius);
+      if(state.standing || state.phase==='playing'){freeFeet=next;aimFeet=null;autoReturn=null;return;}
+      if(posturePending || !geometryCache?.bridge || !aimAnchor || Math.hypot(next.x-aimAnchor.x,next.z-aimAnchor.z)>.18)return;
+      const g=geometryCache,prior={...g.bridge.body,feet:next};
+      const result=solveAutomaticElevation({ball:cueBall,balls,direction:g.frame.direction,tip:state.tip,
+        requestedElevation:state.elevation,profile,human,handedness:state.handedness,style:state.style,
+        fixedFeet:next,previousBody:prior,previousType:g.bridge.type,previousBridgeLength:g.bridge.length,
+        continuousAim:true,enumerateAngles:false});
+      if(result.blocked)return;
+      freeFeet=aimFeet=next;geometryCache=result;cacheKey=geometryKey();sync();
+    },
+    cue:(yaw,elevation)=>{
+      if(busy())return;
+      const g=geometryCache;
+      nextAimFrom=g?.frame ? Math.atan2(g.frame.direction.x,g.frame.direction.z):null;
+      state.yaw-=yaw;state.elevation=clamp(state.elevation+elevation,0,profile.cue.maxElevation);
+      $("elevation").value=state.elevation;lastAimInputAt=performance.now();sync();
+    },
+    tip:(x,y)=>{if(!busy() && !state.standing && !posturePending)chooseTip(constrainTip(state.tip.x+x,state.tip.y+y,profile.cue.maxTipOffset));},
+    begin:()=>{
+      if(busy() || state.standing || headBlend<1 || posturePending || placementPending || match.winner!==null || match.last?.outcome==='off-table')return null;
+      const g=geometry();return g.blocked || g.maxSpeed<profile.cue.minSpeed?null:g;
+    },
+    hit:(speed,stroke)=>{stroke.speed=clamp(speed,profile.cue.minSpeed,Math.min(profile.cue.maxSpeed,geometry().maxSpeed));void strike(.42,stroke);},
+    end:stroke=>{
+      if(state.shot?.manual===stroke && state.phase==='stroke'){state.phase='playing';state.elapsed=0;sync();}
+      if(pendingFinish)finish();
+    },
+  });
+  document.addEventListener('pointerlockchange',()=>{$("app").classList.toggle('fps-locked',fps.locked);});
+  const fpsReadout=new URLSearchParams(location.search).has('fpsDebug') ? document.createElement('pre') : null;
+  if(fpsReadout){fpsReadout.id='fpsReadout';fpsReadout.style.cssText='position:fixed;left:18px;top:140px;z-index:70;pointer-events:none;background:#102029d9;color:white;font-size:12px;padding:8px';$("app").append(fpsReadout);}
+  if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('fpsReplay'))
+    import('../tools/fps-review.js').then(m=>m.runFpsReview(fps,menu));
+  let fpsReadoutTime=0;
   let shadowKey = "";
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
@@ -1502,9 +1432,11 @@ export async function mountGame({
     lastTime = now;
     if (document.hidden) return;
     perf.beginFrame(now);
+    if(fps)fps.update(Math.max(0,Math.min((now-fps.controlTime)/1000,.05)),now);
     flushInputs(now);
     perf.measure("playback", () => playback.update(dt));
     perf.measure("update", () => update(Math.min(dt, 0.1)));
+    if(fpsReadout && now-fpsReadoutTime>100){fpsReadoutTime=now;fpsReadout.textContent=JSON.stringify({locked:fps.locked,phase:state.phase,standing:state.standing,feet:currentFeet(),cueYaw:state.yaw,headYaw:fps.yaw,headPitch:fps.pitch,tip:state.tip,base:state.elevation,actual:geometryCache?.elevation,pending:posturePending,keys:[...fps.keys],lastKey:fps.lastKey,stroke:fps.stroke ? {offset:fps.stroke.offset,speed:fps.stroke.speed,hit:fps.stroke.hit}:null},null,2);}
     if(uiDirty){uiDirty=false;perf.measure("ui",syncImpl);}
     const review = $("reviewView").value,
       g = geometry();

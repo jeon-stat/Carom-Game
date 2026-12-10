@@ -251,3 +251,17 @@ body-normal의 같은 발 위치에서 수직 FOV 45/50/55/60도의 서 있는 �
 
 
 배포 CI에서 새 중대/65.5mm의 정면 완주 샘플이 Pooltool 자체의 동일 시각 위치 점프 검사를 실패했다. 완주 비교의 중앙/팔로우 샘플에15mm의 얇은 두께를 두어 기존 참조 라이브러리의 퇴화된 재충돌 경로를 피한다. 정면 초기0.5초 독립 비교와 게임 엔진의 전체 정면 위치 연속성 검사는 유지하며 허용 오차나 불연속 검사를 완화하지 않았다.
+
+
+## 조준 자세 연속성 · 2026-12-10
+
+112개 검사와 정적 빌드 통과. 기존 충돌/규격/경기 규칙 검사도 유지했다. 추가 검사는 동일 입력8회 반복의 눈·각도·브리지 길이 불변, 머리 구체의 레일 경계 연속 높이, 실제 Worker의 네 배치 왕복/경계 제한·발 고정·큐 스윕을 다룬다. 전역 후보 교체 없이 실제 yaw가 이동함을 검사했다. 일부 요청은 연속 가능한 해가 없어 제한되며, 이를 통과한 방향의 동일 범위 성능 개선으로 주장하지 않는다.
+
+앱 내 브라우저에서 배포판 문제를 재현하고 수정 후 일반·장애물·쿠션·코너에서 실제 마우스로 왕복/정지/재개를 실행했다. 일반5→6→5도, 코너18→19.3→18도 복귀를 확인했다. 장애물/일반의 연속 녹화와 프레임 시트를 확인했다. 짧은 코너 녹화의 프레임 수는 연속성 단독 증거로 부족하다. 별도8초 재현 입력 측정은60FPS/p99 17.3ms/입력→렌더p95 20.7ms였다. 실제 모바일과 모든 자세/방향의 장시간 검증은 미완료다. 자세한 조건과 남은 보수적 범위 제한은 AIM_CONTINUITY.md 참조.
+
+## PC FPS controls · 2026-12-11
+- Native Chrome observed: fullscreen + Pointer Lock, WASD movement, Space aim, Shift+D cue yaw, Ctrl+D tip, independent head look, aim micro movement / elevation key, forward left-drag contact, actual ball playback and score +1 / continuation; Escape. Native trusted key events lacked `code`, so an explicit key fallback was required and verified.
+- In-app browser input replay (explicitly not real Pointer Lock): standing movement, aim entry, head-only cue/tip/feet/bridge/direction invariant exact, RMB-return path, Shift yaw/elevation, Ctrl tip, aim micro movement, practice reversal, contact/follow-through, miss/turn switch. Contact 1.17 m/s; first replay median 16.7 ms, p95 16.8 ms. Evidence: ignored review-evidence/fps-replay.json and fps-native-result.txt.
+- Native long holds, Ctrl+W browser shortcut capture itself, repeated rail/obstacle stress and broad hardware performance remain unverified. Foreground checks stopped when user input was detected. Worker contact-to-playback latency and subsequent-contact estimation remain documented limitations. Full automated suite/build results recorded after the final checks below.
+
+- Final local validation: `npm test` 120/120 passed; `node tools/build.mjs` passed; `git diff --check` clean. Local replay canvas recording: `review-evidence/fps-input-replay.webm` (explicit input replay, not native Pointer Lock recording).

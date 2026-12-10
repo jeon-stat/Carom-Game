@@ -16,7 +16,7 @@
       <canvas
         id="scene"
         tabindex="0"
-        aria-label="당구대. 일어서서는 드래그로 자리 이동, 조준 중에는 드래그로 방향 조절."
+        aria-label="당구장. PC 마우스 시선, WASD 이동, Space 자세 전환."
       ></canvas>
       <header class="topbar">
         <div class="brand">
@@ -60,21 +60,10 @@
         </p>
       </div>
       <aside id="help" hidden>
-        <strong>조준하고, 당점을 고르고, 당겨서 치세요.</strong>
-        <p>
-          일어서기 드래그 · 자리 이동<br />조준하기 드래그 · 정밀 조준<br />시선
-          전환 · 고개 돌리기<br />작은 수구 · 당점 선택<br />타격 버튼을
-          왼쪽으로 당겼다가 놓기 · 힘과 타격
-        </p>
-        <p>
-          큐 각도 · 기울기 조절 / 연습 · 배치·진단<br />Space 누르기 ·
-          일어서기<br />Enter · 보통 힘으로 치기 / Esc · 타격 취소
-        </p>
-        <p>
-          브리지와 자세는 자동으로 선택됩니다. 오른손 버튼으로 손잡이를 바꿀 수
-          있습니다. 일어서기와 조준하기에서 모두 화면을 좌우로 드래그하면 같은
-          방향으로 조준합니다.
-        </p>
+        <strong>PC 1인칭 조작</strong>
+        <p>WASD · 이동 / Space · 조준·일어서기<br />마우스 · 고개 돌리기 / 우클릭 · 큐 방향 보기</p>
+        <p>Shift + A/D · 큐 좌우 / Shift + W/S · 큐 기울기<br />Ctrl + WASD · 당점<br />좌클릭 유지 + 마우스 앞뒤 · 직접 스트로크<br />Esc · 메뉴와 마우스 해제</p>
+        <p>Ctrl + W 등 브라우저 단축키와의 충돌을 막기 위해 전체 화면에서 시작합니다. Shift와 Ctrl을 함께 누르면 당점 조절이 우선합니다.</p>
         <button id="closeHelp">알겠습니다</button>
       </aside>
       <aside id="practice" hidden>

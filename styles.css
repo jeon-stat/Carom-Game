@@ -798,3 +798,17 @@ input[type="range"] {
   .shot-options { bottom: 150px; }
   .bridge-label { bottom: 205px; }
 }
+
+/* PC Pointer Lock play: fixed, compact status HUD; settings remain in the menu. */
+#fpsMenu {position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(8,15,22,.88);color:#edf2f4;overflow:auto;}
+#fpsMenu[hidden],#fpsResume[hidden]{display:none;}
+#fpsMenu>div{max-width:620px;padding:28px;border:1px solid #64727b;border-radius:16px;background:#17232c;}
+#fpsMenu h1{letter-spacing:.2em;margin:0 0 12px;}
+#fpsMenu dl{display:grid;grid-template-columns:auto 1fr;gap:12px 22px;font-size:14px;}
+#fpsMenu dt{color:#edcb88;}#fpsMenu dd{margin:0;}
+#fpsMenu button{margin:14px 12px 0 0;min-height:44px;}
+#fpsMenu [data-error]{color:#f4bf91;font-size:13px;}
+#fpsResume{position:fixed;right:18px;top:54px;z-index:55;}
+.fps-locked .top-actions,.fps-locked #viewButton,.fps-locked #handButton,.fps-locked #shootButton,.fps-locked #targetScore,.fps-locked #centerTip,.fps-locked #fpsResume{display:none;}
+.fps-locked #scene{cursor:none;}
+#powerFill,#powerLimit,#comfortableLimit{display:none;}

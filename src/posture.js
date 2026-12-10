@@ -241,7 +241,8 @@ function fitBody(
   let best = null;
   bridge.palmWorld = localToWorld(bridge.pose.palm, bridge.anchor, d);
   bridge.bodyRejections = {};
-  for (const gripDistance of reuseOnly ? [previousBody?.gripDistance] : human.gripDistances) {
+  for (const gripDistance of reuseOnly ? [previousBody?.gripDistance,
+    previousBody?.gripDistance-.006,previousBody?.gripDistance+.006] : human.gripDistances) {
     if (!Number.isFinite(gripDistance)) continue;
     if (gripDistance < human.gripMinimum || gripDistance > human.gripMaximum)
       continue;
@@ -272,6 +273,8 @@ function fitBody(
         bridge.bodyRejections[reason] =
           (bridge.bodyRejections[reason] || 0) + count;
       if (!result.body) continue;
+      if(reuseOnly)return {...result.body,gripDistance,
+        perimeter:fixedFeet ? perimeterCoordinate(feet,table,human.footClearance) : t+shift};
       const score =
         result.body.score +
         Math.abs(shift) * 0.15 +

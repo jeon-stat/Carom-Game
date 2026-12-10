@@ -10,6 +10,7 @@ self.onmessage=async({data})=>{
     const {constrainAimYawAsync}=await boundary;
     const solve=module.solveAutomaticElevationAsync || (async o=>module.solveAutomaticElevation(o));
     const options={...data.options},metrics=data.profile?{}:null;
+    options.continuousAim=data.aimFrom!==null && data.aimFrom!==undefined;
     options.metrics=metrics;
     const cancelled=()=>job.cancelled;
     const poses=new Map();
@@ -18,7 +19,7 @@ self.onmessage=async({data})=>{
         const g=await solve({...options,probeOnly:true,
           direction:{x:Math.sin(yaw),z:Math.cos(yaw)}},cancelled);
         poses.set(yaw,g);
-        if(!g.blocked && g.bridge){options.previousBody=g.bridge.body;options.previousBridgeLength=g.bridge.length;}
+        if(!options.continuousAim && !g.blocked && g.bridge){options.previousBody=g.bridge.body;options.previousBridgeLength=g.bridge.length;}
       }
       return poses.get(yaw);
     };

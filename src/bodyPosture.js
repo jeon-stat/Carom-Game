@@ -7,6 +7,20 @@ const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
+// Minimum centre height of a sphere over the bed/rail roof. At an edge the
+// horizontal sphere section shrinks continuously instead of switching the
+// entire rail height on when the head centre crosses a rectangle threshold.
+export function headSupportHeight(p,table,radius){
+  const x=Math.abs(p.x),z=Math.abs(p.z),hx=table.length/2,hz=table.width/2,
+    ex=hx+(table.railEndWidth ?? table.railWidth),ez=hz+table.railWidth;
+  let y=-Infinity;
+  const roof=(dx,dz,h)=>{const q=radius*radius-dx*dx-dz*dz;if(q>=0)y=Math.max(y,h+Math.sqrt(q)+.012);};
+  roof(Math.max(0,x-hx),Math.max(0,z-hz),0);
+  const h=table.railTopHeight ?? table.cushionHeight;
+  roof(Math.max(0,x-ex),Math.max(0,hz-z,z-ez),h);
+  roof(Math.max(0,hx-x,x-ex),Math.max(0,z-hz),h);
+  return y;
+}
 export function bodyView(frame, body) {
   return { ...frame, eye: body.eye, focus: body.focus, head: body.head };
 }
@@ -84,9 +98,11 @@ export function fitVirtualBody(
         1,
       ),
     );
-    for (const bend of new Set(reuseOnly ? [clamp(prior.bend +
+    const carriedBend=prior ? clamp(prior.bend+
       ((prior.elevation ?? bridge.elevation)-bridge.elevation)*cfg.elevationBendFactor,
-      cfg.minimumBend,cfg.maximumBend)] : [
+      cfg.minimumBend,cfg.maximumBend) : normalBend;
+    for (const bend of new Set(reuseOnly ? [carriedBend,
+      clamp(requested,Math.max(cfg.minimumBend,carriedBend-.012),Math.min(cfg.maximumBend,carriedBend+.012))] : [
       ...(prior ? [prior.bend] : []),
       normalBend,
       clamp(requested, cfg.minimumBend, cfg.maximumBend),
@@ -203,7 +219,14 @@ export function fitVirtualBody(
         alignedLateral = Math.abs(lateralEffect) > 1e-6
           ? clamp(-signedOffset / lateralEffect, -cfg.neckLateral, cfg.neckLateral)
           : 0;
-      for (const lateral of new Set([
+      const priorLateral=prior?.neckLateral ?? alignedLateral+(prior?.neckLateralOffset ?? 0);
+      // A regularized local neck solution stays defined when the torso is
+      // almost perpendicular to the cue. Dividing by lateralEffect used to
+      // flip the head between opposite neck limits near that singularity.
+      const continuedLateral=clamp(priorLateral+
+        ((prior?.headSide ?? 0)-signedOffset-priorLateral*lateralEffect)*lateralEffect/
+        (lateralEffect*lateralEffect+.1),-cfg.neckLateral,cfg.neckLateral);
+      for (const lateral of new Set(reuseOnly ? [continuedLateral] : [
         alignedLateral, 0, cfg.neckLateral, -cfg.neckLateral,
         side * cfg.neckLateral * 0.5,
       ])) {
@@ -227,20 +250,14 @@ export function fitVirtualBody(
         const overTable =
           Math.abs(head.x) < halfX + human.headRadius &&
           Math.abs(head.z) < halfZ + human.headRadius;
-        if (overTable) {
-          const floor =
-            Math.abs(head.x) < table.length / 2 - human.headRadius &&
-            Math.abs(head.z) < table.width / 2 - human.headRadius
-              ? 0
-              : (table.railTopHeight ?? table.cushionHeight);
-          head.y = Math.max(head.y, floor + human.headRadius + 0.012);
-        }
+        if (overTable) head.y=Math.max(head.y,headSupportHeight(head,table,human.headRadius));
         // When raising the cue, extend the neck above the shaft rather than
         // leaving the skull below it. The ordinary neck/reach bounds below
         // still reject any extension the virtual body cannot achieve.
         const headBack = (contact.x-head.x)*d.x+(contact.z-head.z)*d.z;
         const headSide = Math.abs((contact.x-head.x)*d.z-(contact.z-head.z)*d.x);
-        const neckLift = 1-smooth(35*Math.PI/180,60*Math.PI/180,theta);
+        const neckLift = smooth(15*Math.PI/180,35*Math.PI/180,theta)*
+          (1-smooth(35*Math.PI/180,60*Math.PI/180,theta));
         if (followCueHeight && headBack > 0 && headBack < human.gripMaximum && headSide < human.headRadius+.02)
           head.y += Math.max(0,contact.y+headBack*Math.tan(theta)+human.headRadius+.015-head.y)*neckLift;
         const focus = {
@@ -355,6 +372,9 @@ export function fitVirtualBody(
             alignedAim,
             aimYaw,
             elevation: bridge.elevation,
+            neckLateralOffset:lateral-alignedLateral,
+            neckLateral:lateral,
+            headSide:(head.x-contact.x)*d.z-(head.z-contact.z)*d.x,
             viewComfort,
             feet,
             pelvis: bodyPelvis,
@@ -385,6 +405,7 @@ export function fitVirtualBody(
             weights,
             score,
           };
+        if(reuseOnly && best)return {body:best,rejected};
       }
     }
   }

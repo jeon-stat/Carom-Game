@@ -204,3 +204,18 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 기존 대대 2840×1420/61.5mm 구성을 국내식 중대2448×1224/65.5mm·255g로 변경했다. 제조사 사진과 총판 규격을 대조했으며 외곽2720×1500, 프레임 상단790mm, 코40mm를 사용한다. 기존 메시의 bevel이 외곽을3140×1720으로 늘려 물리 경계와 달랐던 것을 제거했다. 단면을 둘레를 따라 연결해 코너 틈과 겹침을 없애고 내부 직각과 외부 마감, 목재·에이프론·석판·받침을 구분했다. tableGeometry를 큐 충돌/브리지 지지/진단과 공유한다. 기존 반사 알고리즘을 유지하고 비행용 박스는 새 단면을 분할·캐시한다. 일부 단면과 모따기는 실측 도면 없이 추정/보수 근사한 범위다.
 
 실제 게임에서 장/단쿠션 및 코너 밀착구 조준·타격과 턴 전환을 확인했고 녹화/전후 이미지를 보관했다. 두 쿠션의11ms 간격 연속 접촉은 실제 엔진 프레임을 별도로 표시해 대조했다. 새109개 전체 검사와 정적 빌드 통과, 드래그 스트레스 측정60FPS/p99 17.8ms. 이전 손 안정화·자동 각도·카메라·경기 규칙은 유지했다. 한 수 전 복원 후 배치/시점이 남는 사례는 별도 미해결 문제로 TABLE_AUDIT.md에 기록했다. 이번 변경은 로컬이며 배포하지 않았다.
+
+
+## 조준 자세의 불연속 선택 수정 · 2026-12-10
+
+배포판 실제 드래그에서 시점/팔 위치의 재선택을 확인했다. 초기 solveShot과 Worker 자동 각도의 경로 차이, 이전 자세 실패 후 전역 후보 교체, 이산 목 후보/정렬 나눗셈과 머리 레일 높이의 계단 판정을 정리했다. 초기/진입 계산을 통일하고 드래그는 이전 몸 자세의 국소 연속 해를 사용한다. 이전 각도에서 연결된 구간을 따라 자동 각도를 바꾸며, 연결되지 않는 자세로 튀는 대신 방향 경계에서 멈춘다. 대기 입력의 이전 yaw도 표시된 몸 자세와 함께 갱신한다. 감도나 카메라 지연 보간을 추가하지 않았다.
+
+일반·장애물·장쿠션·코너의 실제 마우스 드래그와 역방향 복귀를 확인했다. 새 검사는 정지 입력 드리프트, 실제 Worker 경계/왕복과 고정 발·큐 충돌을 포함한다. 전체112개와 빌드 통과, 8초 재현60FPS/프레임p99 17.3ms/입력→렌더p95 20.7ms. 자세가 연결되지 않는 방향을 막으므로 기존보다 조준 범위가 보수적일 수 있다. 상세와 영상 한계는 AIM_CONTINUITY.md에 기록했다. 이번 수정은 로컬이며 아직 배포하지 않았다.
+
+## 2026-12-11 · PC FPS controls
+- Implemented independent Pointer Lock head look, free gaze-relative standing WASD, constrained slow aim-body movement, Space posture toggle, Shift cue yaw/base elevation, Ctrl tip and direct left-held cue stroking. Legacy pointer aim drag and release-power inputs removed.
+- Reused continuous posture/auto elevation, stable local arm and original simulation/match systems; no table, room, avatar or physics kernel changes. Removed forced cue-ball standing orbit/automatic return for deliberate FPS movement.
+- Real Windows Chrome Pointer Lock and native input worked after fixing fullscreen activation order and trusted accessibility keys with empty scan codes. Actual left-held forward drag produced score +1 / continuation. Browser replay verified exact head-only shot invariants and full turn progression.
+- See FPS_CONTROLS.md for input units, proof/limits and remaining long-hold/Ctrl+W/stress checks. Local work only; not deployed.
+
+- Final local validation: `npm test` 120/120 passed; `node tools/build.mjs` passed; `git diff --check` clean. Local replay canvas recording: `review-evidence/fps-input-replay.webm` (explicit input replay, not native Pointer Lock recording).
