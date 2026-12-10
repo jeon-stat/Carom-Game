@@ -96,6 +96,18 @@ test("standing eye FOV stays fixed at every position and aspect without moving t
     }
 });
 
+test('standing cue focus keeps frozen rail and corner balls inside the view without changing FOV',()=>{
+ for(const aspect of [16/9,9/16,19.5/9]) for(const pos of [{x:-1.38925,z:0},{x:0,z:-.67925},{x:-1.38925,z:-.67925}])
+ for(const feet of [{x:-1.7,z:0},{x:0,z:-1},{x:-1.7,z:-1},{x:1.7,z:1}]){
+  const b={...pos,y:p.ball.radius};const s=standingView(feet,p.table,h,aspect,b);
+  const c=new T.PerspectiveCamera(s.fov,aspect,.015,40);
+  c.position.set(s.eye.x,s.eye.y,s.eye.z);c.lookAt(s.focus.x,s.focus.y,s.focus.z);c.updateMatrixWorld(true);
+  const projected=new T.Vector3(b.x,b.y,b.z).project(c);
+  assert.ok(Math.abs(projected.x)<.01);assert.ok(projected.y>-.6&&projected.y<0);
+  assert.equal(s.fov,h.standingFieldOfView);assert.equal(s.eye.x,feet.x);assert.equal(s.eye.z,feet.z);
+ }
+});
+
 
 test("stance is independent of display FOV; asynchronous range enumeration cannot change selected shot", () => {
   const b = { ...ball, position: { x: 0, y: ball.radius, z: -0.35 } },

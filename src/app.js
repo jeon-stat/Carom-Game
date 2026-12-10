@@ -150,7 +150,6 @@ export async function mountGame({
       placementPending = false;
       if (latest && data.yaw !== undefined) {
         state.yaw = data.yaw;
-        state.elevation = data.geometry.elevation;
         cacheKey = geometryKey();
       }
       if (actualPerimeter === null)
@@ -315,7 +314,7 @@ export async function mountGame({
     uiDisabled($("elevation"), locked || state.lookMode);
     uiDisabled($("applyPreset"), locked);
     uiDisabled($("applyPositions"), locked);
-    uiText($("angleValue"), `${g.elevation.toFixed(0)}°${state.elevation < g.minElevation ? " · 자동" : ""}`);
+    uiText($("angleValue"), `${g.elevation.toFixed(1)}°${g.elevation > state.elevation + .01 ? ` · 자동 (기본 ${state.elevation}°)` : ""}`);
     $("elevation").max = profile.cue.maxElevation;
     uiText($("angleRange"), g.angleRanges?.length
       ? `가능 각도 ${g.angleRanges.map((r) => (r[0] === r[1] ? `${r[0]}°` : `${r[0]}–${r[1]}°`)).join(" · ")}`
@@ -631,7 +630,6 @@ export async function mountGame({
       aimFeet = { ...entry.bridge.body.feet };
       actualPerimeter = entry.bridge.body.perimeter;
       geometryCache = entry;
-      state.elevation = entry.elevation;
       previousType = entry.bridge.type;
       cacheKey = geometryKey();
       headBlend = 0;
@@ -729,14 +727,13 @@ export async function mountGame({
         cueBall.position.z - feet.z,
       );
     } else {
-      const elevation = geometry().elevation;
+      geometry();
       const requested = state.yaw - dx * human.aimDragRadiansPerPixel;
       nextAimFrom = Math.atan2(
         geometryCache.frame.direction.x,
         geometryCache.frame.direction.z,
       );
       state.yaw = requested;
-      state.elevation = elevation;
     }
 
     sync();
@@ -1054,15 +1051,8 @@ export async function mountGame({
       };
       const standing = standingView(feet, profile.table, human, camera.aspect);
       targetFov = standing.fov;
-      const angle = Math.atan2(
-        cueBall.position.x - feet.x,
-        cueBall.position.z - feet.z,
-      );
-      focus = {
-        x: eye.x + Math.sin(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
-        y: state.viewPitch,
-        z: eye.z + Math.cos(angle) * Math.max(0.65, Math.hypot(feet.x, feet.z)),
-      };
+      focus = standingView(feet, profile.table, human, camera.aspect,
+        state.shot?.geometry.contact || { ...cueBall.position, y: cueBall.radius }).focus;
     } else if (g.bridge) {
       eye = g.bridge.body.eye;
       focus = g.frame.focus;
@@ -1208,6 +1198,7 @@ export async function mountGame({
         direction: forward(),
         tip: { ...state.tip },
         requestedElevation: g.elevation,
+        followCueHeight: true,
         profile,
         human,
         handedness: state.handedness,

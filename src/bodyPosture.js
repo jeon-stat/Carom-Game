@@ -21,6 +21,7 @@ export function fitVirtualBody(
   contact,
   axis,
   previousBody = null,
+  followCueHeight = false,
 ) {
   const cfg = human.body,
     halfX = table.length / 2 + table.railWidth,
@@ -230,6 +231,14 @@ export function fitVirtualBody(
               : table.cushionHeight;
           head.y = Math.max(head.y, floor + human.headRadius + 0.012);
         }
+        // When raising the cue, extend the neck above the shaft rather than
+        // leaving the skull below it. The ordinary neck/reach bounds below
+        // still reject any extension the virtual body cannot achieve.
+        const headBack = (contact.x-head.x)*d.x+(contact.z-head.z)*d.z;
+        const headSide = Math.abs((contact.x-head.x)*d.z-(contact.z-head.z)*d.x);
+        const neckLift = 1-smooth(35*Math.PI/180,60*Math.PI/180,theta);
+        if (followCueHeight && headBack > 0 && headBack < human.gripMaximum && headSide < human.headRadius+.02)
+          head.y += Math.max(0,contact.y+headBack*Math.tan(theta)+human.headRadius+.015-head.y)*neckLift;
         const focus = {
           x: contact.x + d.x * cfg.gazeAhead,
           y: contact.y,

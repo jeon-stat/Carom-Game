@@ -134,6 +134,7 @@ export function solveShot({
   fixedFeet = null,
   previousBody = null,
   minimumElevationHint = null,
+  followCueHeight = false,
 }) {
   direction = aimDirection(direction);
   const tipFrame = createAimFrame(
@@ -191,6 +192,7 @@ export function solveShot({
       fixedFeet,
       previousBody,
       computeRange: false,
+      followCueHeight,
       enumerateAngles: false,
     });
     if (!probe.blocked) {
@@ -242,6 +244,7 @@ export function solveShot({
     fixedFeet,
     validateSkin: false,
     previousBody,
+    followCueHeight,
   });
   if (!p.blocked) {
     const ready = p.candidates.filter((candidate) => {
@@ -371,6 +374,7 @@ export function solveShot({
         handedness,
         style,
         fixedFeet,
+        followCueHeight,
         computeRange: false,
       }).blocked === false;
     if (allowed) {

@@ -1,5 +1,7 @@
 // Developer fixtures are real ball layouts; no pose/visibility bypass switches.
 export const bridgePresets = [
+  { id: "b-auto-obstacle", name: "B00 자동 각도 · 장애물 왕복",
+    white: [0, -.35], red: [0, -.56], yaw: -.5, elevation: 3 },
   {
     id: "b-closed",
     name: "B01 클로즈드 5°",

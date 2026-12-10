@@ -237,6 +237,7 @@ function fitBody(
   cue,
   fixedFeet,
   previousBody,
+  followCueHeight,
 ) {
   const r = rightOf(d);
   let best = null;
@@ -263,6 +264,7 @@ function fitBody(
         contact,
         axis,
         previousBody,
+        followCueHeight,
       );
       for (const [reason, count] of Object.entries(
         result.rejected || { [result.reason]: 1 },
@@ -304,6 +306,7 @@ export function solvePosture({
   fixedFeet = null,
   validateSkin = true,
   previousBody = null,
+  followCueHeight = false,
 }) {
   const tipFrame = createAimFrame(
       ball,
@@ -412,6 +415,7 @@ export function solvePosture({
         profile.cue,
         fixedFeet,
         previousBody,
+        followCueHeight,
       );
       if (!body) {
         for (const [key, n] of Object.entries(candidate.bodyRejections || {}))
