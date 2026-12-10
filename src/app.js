@@ -7,6 +7,7 @@ import { FrameProfiler } from "./frameProfiler.js";
 import { bridgeLabels } from "./bridgeContext.js";
 import { bridgePresets } from "./bridgePresets.js";
 import { standingView } from "./firstPersonRig.js";
+import { makeReturnWalk, advanceReturnWalk } from "./returnToCue.js";
 import { BilliardSound } from "./sound.js";
 import * as THREE from "../vendor/three.module.min.js";
 import { BrowserPhysics } from "./physics/client.js";
@@ -98,6 +99,7 @@ export async function mountGame({
     cacheKey = "",
     previousType = null,
     actualPerimeter = null,
+    autoReturn = null,
     walking = false,
     lastTime = performance.now(),
     initialized = false,
@@ -186,6 +188,8 @@ export async function mountGame({
   }
   function geometry() {
     if (state.shot) return state.shot.geometry;
+    // Keep the last pose while walking; solve once after reaching the new spot.
+    if (autoReturn && geometryCache) return geometryCache;
     const key = geometryKey();
     if (key === cacheKey) return geometryCache;
     mapWorker?.terminate();
@@ -383,6 +387,7 @@ export async function mountGame({
     state.shot = null;
     state.tip = { x: 0, y: 0 };
     actualPerimeter = null;
+    autoReturn = null;
     state.yaw = initialYaw;
     state.standing = false;
     state.lookMode = false;
@@ -499,6 +504,12 @@ export async function mountGame({
         : labels[match.last.outcome];
     cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
     state.tip = { x: 0, y: 0 };
+    // The new active player's cue ball determines the nearest cushion.
+    autoReturn = actualPerimeter !== null && !lastTrajectory?.events?.some((e) => e.kind === "off-table")
+      ? makeReturnWalk(actualPerimeter,
+          perimeterCoordinate(cueBall.position, profile.table, human.footClearance),
+          profile.table, human.footClearance)
+      : null;
     const feet = currentFeet();
     if (feet)
       state.yaw = Math.atan2(
@@ -537,6 +548,7 @@ export async function mountGame({
   $("undoButton").onclick = () => {
     if (!busy() && history.length) {
       const previous = history.pop();
+      autoReturn = null;
       restore(previous.balls);
       match = previous.match;
       cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
@@ -571,6 +583,7 @@ export async function mountGame({
     sync();
   };
   $("viewButton").onclick = () => {
+    if(autoReturn){autoReturn=null;cacheKey="";const feet=currentFeet();if(feet)state.yaw=Math.atan2(cueBall.position.x-feet.x,cueBall.position.z-feet.z)}
     state.lookMode = false;
     state.lookYaw = 0;
     state.lookPitch = 0;
@@ -611,6 +624,9 @@ export async function mountGame({
     tipPointer = null,
     pullPointer = null;
   canvas.onpointerdown = (e) => {
+    if (autoReturn && (state.standing || state.space)) {
+      autoReturn=null;cacheKey="";sync();
+    }
     if (
       $("reviewView").value !== "eye" ||
       e.button !== 0 ||
@@ -847,6 +863,16 @@ export async function mountGame({
 
   let lastDiagnosticTime = 0;
   function update(dt) {
+    if(autoReturn){
+      const step=advanceReturnWalk(autoReturn,dt);
+      actualPerimeter=step.position;
+      if(step.done){
+        autoReturn=null;cacheKey="";
+        const feet=currentFeet();
+        if(feet)state.yaw=Math.atan2(cueBall.position.x-feet.x,cueBall.position.z-feet.z);
+        sync();
+      }
+    }
     if (state.hit) sound.update(playback.elapsed);
     const g = geometry(),
       direction = state.shot?.direction || g.frame?.direction || forward();
@@ -960,7 +986,7 @@ export async function mountGame({
     });
     const firstPerson = $("reviewView").value === "eye";
     riggedAvatar.update({body: g.bridge?.body, bridge:g.bridge, axis, pull, feet,
-      direction, standing:observing || !aimingReady, firstPerson,
+      direction, standing:observing || !aimingReady, firstPerson, dt,
       handedness:state.handedness});
     // The local bridge arm and remote body both come from the same rigged asset.
     avatar.group.visible=false;
@@ -1257,6 +1283,7 @@ export async function mountGame({
     }
   }
   function place(positions) {
+    autoReturn = null;
     state.lookMode = false;
     state.lookYaw = 0;
     state.lookPitch = 0;
@@ -1306,6 +1333,7 @@ export async function mountGame({
     try {
       pendingAimEvent = null;
       pendingElevation = null;
+      autoReturn = null;
       state.shot = null;
       state.phase = "aim";
       state.tip = { x: p.tip?.[0] || 0, y: p.tip?.[1] || 0 };

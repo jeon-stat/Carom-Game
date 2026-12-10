@@ -44,7 +44,7 @@ export class RiggedAvatar {
   this.rest=Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]));
   this.scale=1.60/1.7952804565429688;this.group.scale.setScalar(this.scale);
   this.group.updateMatrixWorld(true);
-  this.firstPersonArms={};this.handVertices={};
+  this.firstPersonArms={};this.handTipVertex={};this.previousPose=null;
   for(const side of ['Left','Right']){
    const selected=new Set([side+'Arm_08',side+'ForeArm_09',side+'Hand_010'].map(n=>n.replace('RightArm_08','RightArm_012').replace('RightForeArm_09','RightForeArm_013').replace('RightHand_010','RightHand_014')));
    const skeleton=this.mesh.skeleton, ids=new Set(skeleton.bones.map((b,i)=>selected.has(b.name)?i:-1).filter(i=>i>=0));
@@ -61,8 +61,13 @@ export class RiggedAvatar {
    const skin=geometry.getAttribute('skinIndex'),weights=geometry.getAttribute('skinWeight');
    const unique=new Set(geometry.index.array),vertices=[];
    for(const v of unique){let w=0;for(let k=0;k<4;k++)if(skin.getComponent(v,k)===handId)w+=weights.getComponent(v,k);if(w>.5)vertices.push(v)}
-   const stride=Math.max(1,Math.ceil(vertices.length/80));
-   this.handVertices[side]=vertices.filter((_,i)=>i%stride===0);
+   // Pick a fixed distal vertex once in the bind pose. Re-selecting from a
+   // changing surface every frame made the whole arm jump while aiming.
+   const axis=end.clone().sub(start).normalize(),position=geometry.getAttribute('position');
+   let tip=-1,best=-Infinity;
+   for(const v of vertices){const p=new THREE.Vector3().fromBufferAttribute(position,v);const projection=p.sub(end).dot(axis);if(projection>best){best=projection;tip=v}}
+   if(tip<0)throw new Error('Cannot locate the bridge hand tip');
+   this.handTipVertex[side]=tip;
   }
   this.target=new THREE.Vector3();this.visible=false;
  }
@@ -79,12 +84,14 @@ export class RiggedAvatar {
   this.aim(upper,lower,solved.joint);this.aim(lower,end,solved.end);
   return solved.reachable;
  }
- update({body,bridge,axis,pull,feet,direction,standing,firstPerson,handedness}){
+ update({body,bridge,axis,pull,feet,direction,standing,firstPerson,handedness,dt=0}){
   this.group.visible=!!feet && !!direction && (!firstPerson || (!standing && !!bridge && !!body));
   this.mesh.visible=!firstPerson;
   this.firstPersonArms.Left.visible=firstPerson && handedness!==-1;
   this.firstPersonArms.Right.visible=firstPerson && handedness===-1;
-  if(!this.group.visible)return;
+  if(!this.group.visible){this.previousPose=null;return}
+  const poseKey=`${firstPerson}:${standing}:${handedness}`;
+  const previous=this.previousPose?.key===poseKey?this.previousPose:null;
   for(const [n,q] of Object.entries(this.rest))this.bones[n].quaternion.copy(q);
   const f=new THREE.Vector3(direction.x,0,direction.z).normalize();
   const right=new THREE.Vector3(-f.z,0,f.x),F=new THREE.Vector3(feet.x,feet.y,feet.z);
@@ -128,26 +135,21 @@ export class RiggedAvatar {
     this.limb(name,name+'UpperLeg',name+'LowerLeg',name+'Foot',foot,f.clone());
    }
   }
+  // The body solver can switch discrete pose candidates. Smooth their visual
+  // rotations only; physics, camera and cue targets remain authoritative.
+  const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.1))*16);
+  if(previous)for(const [n,b] of Object.entries(this.bones)){const target=b.quaternion.clone();b.quaternion.copy(previous.bones[n]).slerp(target,alpha)}
+  this.previousPose={key:poseKey,bones:Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]))};
   this.group.updateMatrixWorld(true);
   if(firstPerson&&!standing&&body&&bridge){
-   // Snap the visual hand-tip surface, rather than the wrist bone, to the
-   // lower side of the cue at the existing bridge support point.
    const side=handedness===-1?'Right':'Left',arm=this.firstPersonArms[side];
-   const lower=this.point(side+'LowerArm'),hand=this.point(side+'Hand');
-   const forward=hand.clone().sub(lower).normalize(),samples=[];let farthest=-Infinity;
-   arm.skeleton.update();
-   for(const i of this.handVertices[side]){
-    const p=new THREE.Vector3().fromBufferAttribute(arm.geometry.getAttribute('position'),i);
-    arm.applyBoneTransform(i,p);arm.localToWorld(p);
-    const along=p.clone().sub(hand).dot(forward);farthest=Math.max(farthest,along);samples.push({p,along});
-   }
+   const i=this.handTipVertex[side],tip=new THREE.Vector3().fromBufferAttribute(arm.geometry.getAttribute('position'),i);
+   arm.skeleton.update();arm.applyBoneTransform(i,tip);arm.localToWorld(tip);
    const cueAxis=axis.clone().normalize();
    let down=new THREE.Vector3(0,-1,0).addScaledVector(cueAxis,cueAxis.y);
    if(down.lengthSq()<1e-6)down=new THREE.Vector3(1,0,0).addScaledVector(cueAxis,-cueAxis.x);
    const target=new THREE.Vector3(bridge.support.x,bridge.support.y,bridge.support.z).addScaledVector(down.normalize(),.008);
-   let tip=null,best=Infinity;
-   for(const sample of samples)if(sample.along>=farthest-.012){const d=sample.p.distanceToSquared(target);if(d<best){tip=sample.p;best=d}}
-   if(tip){this.group.position.add(target.clone().sub(tip));this.group.updateMatrixWorld(true)}
+   this.group.position.add(target.sub(tip));this.group.updateMatrixWorld(true);
   }
  }
 }
