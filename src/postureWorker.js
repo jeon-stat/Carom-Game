@@ -1,13 +1,12 @@
 const solver = import("./shotConstraints.js");
 const boundary = import("./aimBoundary.js");
-let previousBody = null;
 // Exact geometry signature; elevation-only changes reuse the proven minimum.
 const minima = new Map();
 self.onmessage = async ({ data }) => {
   const start = performance.now();
   try {
     const { solveShot } = await solver;
-    const options = { ...data.options, previousBody };
+    const options = { ...data.options };
     let yaw;
     if (data.aimFrom !== null && data.aimFrom !== undefined) {
       const { constrainAimYaw } = await boundary;
@@ -48,7 +47,6 @@ self.onmessage = async ({ data }) => {
       if (minima.size >= 16) minima.delete(minima.keys().next().value);
       minima.set(minimumKey, geometry.minElevation);
     }
-    if (geometry.bridge) previousBody = geometry.bridge.body;
     self.postMessage({
       key: data.key,
       geometry,

@@ -185,11 +185,19 @@ export function fitVirtualBody(
         continue;
       }
       const theta = (bridge.elevation * Math.PI) / 180;
-      for (const lateral of [
-        0,
-        side * cfg.neckLateral,
+      // Search the actual lateral neck position needed to put the head over
+      // the cue, within the same anatomical limits as other neck candidates.
+      const baseHeadX = shoulders.x + f.x * cfg.neckForward * Math.sin(bend),
+        baseHeadZ = shoulders.z + f.z * cfg.neckForward * Math.sin(bend),
+        signedOffset = (baseHeadX - contact.x) * d.z - (baseHeadZ - contact.z) * d.x,
+        lateralEffect = r.x * d.z - r.z * d.x,
+        alignedLateral = Math.abs(lateralEffect) > 1e-6
+          ? clamp(-signedOffset / lateralEffect, -cfg.neckLateral, cfg.neckLateral)
+          : 0;
+      for (const lateral of new Set([
+        alignedLateral, 0, cfg.neckLateral, -cfg.neckLateral,
         side * cfg.neckLateral * 0.5,
-      ]) {
+      ])) {
         // Neck displacement follows the torso, then head rotation looks at the shot.
         const head = {
           x:
@@ -312,8 +320,13 @@ export function fitVirtualBody(
                 0.6
             : 0) +
           Math.abs(lateral) * 0.05;
-        if (!best || score < best.score)
+        // For a normal low cue, choose an aligned feasible body first.
+        // Side-looking candidates remain available when no aligned body fits.
+        const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03;
+        if (!best || (alignedAim && !best.alignedAim) ||
+            (alignedAim === best.alignedAim && score < best.score))
           best = {
+            alignedAim,
             feet,
             pelvis: bodyPelvis,
             hipShift,

@@ -274,7 +274,8 @@ function fitBody(
         result.body.score +
         Math.abs(shift) * 0.15 +
         Math.abs(gripDistance - 1.12) * 0.2;
-      if (!best || score < best.score)
+      if (!best || (result.body.alignedAim && !best.alignedAim) ||
+          (result.body.alignedAim === best.alignedAim && score < best.score))
         best = {
           ...result.body,
           gripDistance,
@@ -351,9 +352,12 @@ export function solvePosture({
       elevation,
       profile.table,
     );
-    const variants = [[0, 0]];
-    for (const [wristRoll, fingerSpread] of variants) {
-      const options = { ...context, wristRoll, fingerSpread };
+    // Near a corner on cloth, first try the ordinary hand geometry. Keep the
+    // corner-shaped fallback only when the regular support cannot clear it.
+    const cornerVariants = context.corner && !context.rail ? [false, true] : [context.corner];
+    for (const cornerVariant of cornerVariants) {
+      const wristRoll = 0, fingerSpread = 0;
+      const options = { ...context, corner: cornerVariant, wristRoll, fingerSpread };
       let pose = handPose(type, height, handedness, elevation, options);
       // A rail boundary can place individual supporting fingers on different surfaces.
       for (let pass = 0; pass < 2; pass++) {
@@ -367,7 +371,7 @@ export function solvePosture({
       const candidate = {
         type,
         kind: context.kind,
-        context,
+        context: { ...context, corner: cornerVariant },
         reason: context.reason,
         frame: tipFrame,
         table: profile.table,
@@ -419,6 +423,7 @@ export function solvePosture({
         Math.abs(length - 0.2) * 2 +
         (type === previousType ? -0.07 : 0) +
         (type === "compact" ? 0.12 : 0) +
+        (cornerVariant && !context.rail ? 0.08 : 0) +
         Math.abs(wristRoll) * 10 +
         Math.abs(fingerSpread) * 10;
       candidate.wristRoll = wristRoll;

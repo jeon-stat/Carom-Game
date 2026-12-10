@@ -260,7 +260,9 @@ export function solveShot({
     const rank = (candidate) =>
       candidate.score -
       Math.min(0.18, candidate.length - human.minimumTipAheadOfBridge) * 0.2;
-    ready.sort((u, v) => rank(u) - rank(v));
+    ready.sort((u, v) =>
+      Number(v.body.alignedAim) - Number(u.body.alignedAim) || rank(u) - rank(v),
+    );
     p.bridge =
       ready.find(
         (candidate) =>

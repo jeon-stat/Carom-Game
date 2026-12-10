@@ -55,8 +55,8 @@ test("aim drag reaches the connected physical boundary with feet and elevation f
     });
     return !g.blocked && g.elevation === 5;
   };
-  const boundary = constrainAimYaw(0, 0.7, allowed);
-  assert.ok(boundary >= 0 && boundary < 0.7);
+  const boundary = constrainAimYaw(0, 1.5, allowed);
+  assert.ok(boundary >= 0 && boundary < 1.5);
   assert.ok(allowed(boundary));
   assert.equal(allowed(boundary + 0.001), false);
   const end = solveShot({

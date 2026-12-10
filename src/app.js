@@ -204,6 +204,8 @@ export async function mountGame({
       human,
       handedness: state.handedness,
       previousType,
+      // Continuity must refer to the pose actually shown, not a discarded worker result.
+      previousBody: geometryCache?.bridge?.body || null,
       enumerateAngles: false,
       fixedFeet: currentFeet(),
       style: state.style,

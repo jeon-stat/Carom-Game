@@ -46,7 +46,7 @@ export function bridgeContext(
   const kind =
     elevation >= 55
       ? "MASSE_BRIDGE"
-      : corner
+      : corner && rail
         ? "CORNER_BRIDGE"
         : rail
           ? Math.min(dx, dz) < 0.008
@@ -66,7 +66,7 @@ export function bridgeContext(
     elevated,
     reason: [
       rail ? "프레임 지지면" : "천 지지면",
-      corner ? "두 쿠션 제한" : "",
+      corner && rail ? "두 쿠션 제한" : "",
       obstacles.length ? "뒤 공 회피" : "",
       elevation >= 55 ? "고각 손끝 지지" : "",
       height > 0.065 ? "높은 지지점" : "",

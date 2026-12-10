@@ -14,7 +14,7 @@ const profile = JSON.parse(
     fs.readFileSync(new URL("../assets/player-profile.json", import.meta.url)),
   );
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-function fixture(id, tip) {
+function fixture(id, tip, yawOverride) {
   const p = bodyPresets.find((p) => p.id === id),
     balls = Object.entries(presetPositions(p)).map(([id, [x, z]]) => ({
       id,
@@ -28,7 +28,7 @@ function fixture(id, tip) {
     g: solveShot({
       ball: balls[0],
       balls,
-      direction: { x: Math.sin(p.yaw), z: Math.cos(p.yaw) },
+      direction: { x: Math.sin(yawOverride ?? p.yaw), z: Math.cos(yawOverride ?? p.yaw) },
       tip: tip || { x: p.tip?.[0] || 0, y: p.tip?.[1] || 0 },
       requestedElevation: p.elevation,
       profile,
@@ -62,7 +62,7 @@ test("short-end ball beyond centre uses a bounded forward body rather than longe
   assert.ok(eyeFitsBody(b.eye, b.shoulders, b.feet, human, profile.table));
   assert.ok(b.head.y >= human.headRadius + 0.012 - 1e-9);
 });
-test("normal, forward and lateral bodies are feasible at exactly the same feet and ball", () => {
+test("aligned bodies take priority, with lateral fallback when necessary", () => {
   const kinds = new Set();
   let feet, ball;
   for (const id of ["body-normal", "body-forward", "body-lateral"]) {
@@ -81,12 +81,17 @@ test("normal, forward and lateral bodies are feasible at exactly the same feet a
     assert.ok(Math.abs(g.bridge.body.neckYaw) <= human.body.neckYaw);
     assert.ok(g.bridge.body.neckPitch >= human.body.neckPitchMinimum);
   }
-  assert.deepEqual([...kinds].sort(), [
-    "FORWARD_EXTENSION",
-    "LATERAL_EXTENSION",
-    "NORMAL",
-  ]);
-  const { g } = fixture("body-lateral"),
+  assert.ok(kinds.has("NORMAL"));
+  assert.ok(kinds.has("FORWARD_EXTENSION"));
+  // The former lateral preset admits an aligned normal pose, so prefer it.
+  const aligned = fixture("body-lateral").g;
+  assert.equal(aligned.bridge.body.type, "NORMAL");
+  assert.equal(aligned.bridge.body.alignedAim, true);
+  // A larger direction change with the same fixed feet still needs side reach.
+  const { g } = fixture("body-normal", undefined, 2.0);
+  assert.equal(g.blocked, false);
+  assert.equal(g.bridge.body.type, "LATERAL_EXTENSION");
+  const
     view = {
       x: g.frame.focus.x - g.frame.eye.x,
       z: g.frame.focus.z - g.frame.eye.z,
