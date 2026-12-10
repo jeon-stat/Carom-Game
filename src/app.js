@@ -1,9 +1,11 @@
+import { GameHud } from "./gameHud.js";
 import { FpsControls, walkStep } from "./fpsControls.js";
 import { matchPresets } from "./matchPresets.js";
 import { newMatch, resolveShot } from "./matchRules.js";
 import { lookFocus } from "./lookFocus.js";
 import { bodyPresets } from "./bodyPresets.js";
 import { LatestJob } from "./latestJob.js";
+import { validPose } from "./poseCommit.js";
 import { FrameProfiler } from "./frameProfiler.js";
 import { bridgeLabels } from "./bridgeContext.js";
 import { bridgePresets } from "./bridgePresets.js";
@@ -50,6 +52,7 @@ export async function mountGame({
     canvas = $("scene"),
     shoot = $("shootButton"),
     spin = $("spinPad");
+  const hud=new GameHud();
   let cueBall = ballLookup.get("white");
   const requestedTarget = Number(
     new URLSearchParams(location.search).get("target"),
@@ -129,6 +132,19 @@ export async function mountGame({
     lastAimInputAt = 0,
     uiDirty = false,
     renderInputAt = 0;
+  let acceptedInput=null,lastCueTurn=0;
+  function commitPose(g,key=geometryKey()){
+    geometryCache=g;
+    if(validPose(g)){
+      const input=JSON.parse(key);
+      acceptedInput={yaw:Math.atan2(g.frame.direction.x,g.frame.direction.z),tip:{...input[3]},elevation:input[4]};
+    }
+  }
+  function rejectPose(){
+    if(acceptedInput){state.yaw=acceptedInput.yaw;state.tip={...acceptedInput.tip};state.elevation=acceptedInput.elevation;$("elevation").value=state.elevation;}
+    nextAimFrom=null;posturePending=false;placementPending=false;cacheKey=geometryKey();sync();
+  }
+  const createPostureWorker=()=>new Worker(new URL("./postureWorker.js", import.meta.url),{type:"module"});
   const postureJobs = new LatestJob(
     new Worker(new URL("./postureWorker.js", import.meta.url), {
       type: "module",
@@ -146,11 +162,14 @@ export async function mountGame({
       }
       posturePending = !latest;
       perf.sample("postureWorkerWall", data.elapsed || 0);
-      if (data.error) {
-        message(data.error, "error");
+      if (data.error || !validPose(data.geometry)) {
+        // Never replace a certified pose with a failed/partial solver result.
+        // Rejection clears the request, so all other input channels can recover.
+        if(latest)rejectPose();
+        if(data.error)message(data.error, "error");
         return;
       }
-      geometryCache = data.geometry;
+      commitPose(data.geometry,data.key);
       if(data.inputAt) perf.sample("inputToPose",performance.now()-data.inputAt);
       if(data.inputAt)renderInputAt=data.inputAt;
       for(const [name,value] of Object.entries(data.metrics || {})) perf.count(`worker:${name}`,value);
@@ -180,6 +199,7 @@ export async function mountGame({
     },
     true,
     true,
+    {createWorker:createPostureWorker,timeoutMs:8000},
   );
   addEventListener(
     "pagehide",
@@ -188,6 +208,7 @@ export async function mountGame({
       mapWorker?.terminate();
       client.dispose?.();
       fps?.dispose();
+      hud.dispose();
     },
     { once: true },
   );
@@ -239,6 +260,7 @@ export async function mountGame({
       direction: forward(),
       tip: state.tip,
       requestedElevation: state.elevation,
+      elevationInput:state.elevation!==acceptedInput?.elevation,
       profile,
       human,
       handedness: state.handedness,
@@ -274,7 +296,7 @@ export async function mountGame({
         p=entry;aimFeet={...entry.bridge.body.feet};actualPerimeter=entry.bridge.body.perimeter;
       }
     }
-    geometryCache = p;
+    commitPose(p);
     placementPending=false;
     cacheKey = geometryKey();
     if (p.bridge) previousType = p.bridge.type;
@@ -283,6 +305,7 @@ export async function mountGame({
     return geometryCache;
   }
   function message(text, kind = "info") {
+    if(text && (kind==='error'||/조준할 수 없|선택한 당점|공간을 확보할 수 없/.test(text)))hud.notice(text);
     uiText($("statusText"), text);
     if ($("statusText").dataset.kind !== kind) $("statusText").dataset.kind = kind;
   }
@@ -300,12 +323,6 @@ export async function mountGame({
     const g = geometry(),
       locked = busy(),
       standing = state.standing || state.space;
-    uiText($("scoreWhite"), match.scores[0]);
-    uiText($("scoreYellow"), match.scores[1]);
-    uiText($("matchTurn"), match.winner !== null
-        ? `${match.winner === 0 ? "흰 공" : "노란 공"} 승리`
-        : `${match.turn === 0 ? "흰 공" : "노란 공"} 차례 · 연속 ${match.streak}`);
-    uiText($("matchGoal"), match.target);
     uiDisabled(shoot, match.winner !== null ||
       match.last?.outcome === "off-table" ||
       locked ||
@@ -424,6 +441,7 @@ export async function mountGame({
     }
   }
   function reset() {
+    pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;lastCueTurn=0;fps?.resetInput();
     match = newMatch(Number($("targetScore").value) || 10);
     cueBall = ballLookup.get("white");
     resultMessage = "";
@@ -537,6 +555,7 @@ export async function mountGame({
       if (token !== state.token) return;
       state.phase = "aim";
       state.shot = null;
+      pendingFinish=false;fps?.endStroke();
       message(error.message, "error");
     } finally {
       if (token === state.token) {
@@ -600,6 +619,7 @@ export async function mountGame({
   };
   $("undoButton").onclick = () => {
     if (!busy() && history.length) {
+      pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;lastCueTurn=0;fps?.resetInput();
       const previous = history.pop();
       autoReturn = null;
       restore(previous.balls);
@@ -641,10 +661,8 @@ export async function mountGame({
     state.lookYaw = 0;
     state.lookPitch = 0;
     cancelPull();
-    if(posturePending){
-      if(postureJobs.active)postureJobs.worker.postMessage({cancel:true,key:postureJobs.active.key});
-      postureJobs.pending=null;posturePending=false;
-    }
+    postureJobs.cancel();posturePending=false;
+    if(!state.standing)rejectPose();
     if (match.winner !== null || match.last?.outcome === "off-table") return;
     resultMessage = "";
     // Entering aim chooses a cue direction from the current gaze once. Subsequent
@@ -666,7 +684,7 @@ export async function mountGame({
       freeFeet = { ...aimFeet };
       aimAnchor = { ...aimFeet };
       actualPerimeter = entry.bridge.body.perimeter;
-      geometryCache = entry;
+      commitPose(entry);
       previousType = entry.bridge.type;
       cacheKey = geometryKey();
       headBlend = 0;
@@ -1175,6 +1193,7 @@ export async function mountGame({
     }
   }
   function place(positions) {
+    pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;lastCueTurn=0;fps?.resetInput();
     aimFeet = null; entryFeet = null; freeFeet=null; aimAnchor=null;
     geometryCache=null;fps?.endStroke();
     autoReturn = null;
@@ -1367,7 +1386,7 @@ export async function mountGame({
     <dl><dt>WASD</dt><dd>이동 · 조준 중에는 몸 미세 이동</dd><dt>Space</dt><dd>조준 / 일어서기</dd>
     <dt>Shift + WASD</dt><dd>큐 방향 / 기울기 · 길게 누르면 가속</dd><dt>Ctrl + WASD</dt><dd>당점</dd>
     <dt>좌클릭 유지 + 마우스 앞뒤</dt><dd>직접 스트로크</dd><dt>우클릭</dt><dd>큐 방향으로 시선 복귀</dd>
-    <dt>Esc</dt><dd>마우스 해제 · 메뉴</dd></dl><p data-error role="status"></p>
+    <dt>Esc</dt><dd>마우스 해제 · 메뉴</dd><dt>F1</dt><dd>조작 가이드 켜기 / 끄기</dd></dl><p data-error role="status"></p>
     <button data-start>게임 시작 / 계속</button><button data-settings>설정·연습 보기</button></div>`;
   $("app").append(menu);
   menu.querySelector('[data-settings]').onclick=()=>{menu.hidden=true;practice(true);};
@@ -1377,7 +1396,8 @@ export async function mountGame({
     inspect:()=>({standing:state.standing,phase:state.phase,pending:posturePending,ready:headBlend>=1,
       cueYaw:state.yaw,tip:{...state.tip},feet:{...currentFeet()},base:state.elevation,
       actual:geometryCache?.elevation,bridge:geometryCache?.bridge?.support,
-      direction:geometryCache?.frame?.direction,eye:camera.position.toArray(),fov:camera.fov}),
+      direction:geometryCache?.frame?.direction,eye:camera.position.toArray(),fov:camera.fov,
+      renderedFrames:renderer.info.render.frame,match:structuredClone(match),cueBall:cueBall.id}),
     minSpeed:profile.cue.minSpeed,
     standing:()=>state.standing || state.phase==='playing',
     aimView:()=>{const g=geometryCache;const eye=g?.bridge?.body.eye,focus=g?.frame?.focus;
@@ -1392,23 +1412,32 @@ export async function mountGame({
       const old=currentFeet();if(!old)return;
       const next=walkStep(old,dx,dz,profile.table,human.bodyRadius);
       if(state.standing || state.phase==='playing'){freeFeet=next;aimFeet=null;autoReturn=null;return;}
-      if(posturePending || !geometryCache?.bridge || !aimAnchor || Math.hypot(next.x-aimAnchor.x,next.z-aimAnchor.z)>.18)return;
+      if(posturePending){postureJobs.cancel();rejectPose();}
+      if(!geometryCache?.bridge || !aimAnchor || Math.hypot(next.x-aimAnchor.x,next.z-aimAnchor.z)>.18)return;
       const g=geometryCache,prior={...g.bridge.body,feet:next};
       const result=solveAutomaticElevation({ball:cueBall,balls,direction:g.frame.direction,tip:state.tip,
         requestedElevation:state.elevation,profile,human,handedness:state.handedness,style:state.style,
         fixedFeet:next,previousBody:prior,previousType:g.bridge.type,previousBridgeLength:g.bridge.length,
         continuousAim:true,enumerateAngles:false});
       if(result.blocked)return;
-      freeFeet=aimFeet=next;geometryCache=result;cacheKey=geometryKey();sync();
+      freeFeet=aimFeet=next;commitPose(result);cacheKey=geometryKey();sync();
     },
     cue:(yaw,elevation)=>{
       if(busy())return;
       const g=geometryCache;
+      // Reverse from the displayed boundary, not from an accumulated unreachable
+      // requested yaw. A held blocked direction must not create an input debt.
+      if(yaw && lastCueTurn && Math.sign(yaw)!==lastCueTurn && acceptedInput)state.yaw=acceptedInput.yaw;
+      if(yaw)lastCueTurn=Math.sign(yaw);
       nextAimFrom=g?.frame ? Math.atan2(g.frame.direction.x,g.frame.direction.z):null;
       state.yaw-=yaw;state.elevation=clamp(state.elevation+elevation,0,profile.cue.maxElevation);
       $("elevation").value=state.elevation;lastAimInputAt=performance.now();sync();
     },
-    tip:(x,y)=>{if(!busy() && !state.standing && !posturePending)chooseTip(constrainTip(state.tip.x+x,state.tip.y+y,profile.cue.maxTipOffset));},
+    tip:(x,y)=>{
+      if(busy() || state.standing)return;
+      if(posturePending){postureJobs.cancel();rejectPose();}
+      chooseTip(constrainTip(state.tip.x+x,state.tip.y+y,profile.cue.maxTipOffset));
+    },
     begin:()=>{
       if(busy() || state.standing || headBlend<1 || posturePending || placementPending || match.winner!==null || match.last?.outcome==='off-table')return null;
       const g=geometry();return g.blocked || g.maxSpeed<profile.cue.minSpeed?null:g;
@@ -1422,6 +1451,10 @@ export async function mountGame({
   document.addEventListener('pointerlockchange',()=>{$("app").classList.toggle('fps-locked',fps.locked);});
   const fpsReadout=new URLSearchParams(location.search).has('fpsDebug') ? document.createElement('pre') : null;
   if(fpsReadout){fpsReadout.id='fpsReadout';fpsReadout.style.cssText='position:fixed;left:18px;top:140px;z-index:70;pointer-events:none;background:#102029d9;color:white;font-size:12px;padding:8px';$("app").append(fpsReadout);}
+  if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('hudReview'))
+    import('../tools/hud-review.js').then(m=>m.mountHudReview(fps,menu));
+  if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('stabilityReview'))
+    import('../tools/stability-review.js').then(m=>m.runStabilityReview(fps,menu));
   if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('fpsReplay'))
     import('../tools/fps-review.js').then(m=>m.runFpsReview(fps,menu));
   let fpsReadoutTime=0;
@@ -1440,6 +1473,8 @@ export async function mountGame({
     if(uiDirty){uiDirty=false;perf.measure("ui",syncImpl);}
     const review = $("reviewView").value,
       g = geometry();
+    perf.measure('hud',()=>hud.update({standing:state.standing||state.space,phase:state.phase,geometry:g,
+      baseElevation:state.elevation,tip:state.tip,match,fps,ready:headBlend>=1,pending:posturePending},now));
     if (review !== "eye" && g.bridge && !busy()) {
       const p = g.bridge.support,
         d = g.frame.direction,

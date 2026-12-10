@@ -219,3 +219,19 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 - See FPS_CONTROLS.md for input units, proof/limits and remaining long-hold/Ctrl+W/stress checks. Local work only; not deployed.
 
 - Final local validation: `npm test` 120/120 passed; `node tools/build.mjs` passed; `git diff --check` clean. Local replay canvas recording: `review-evidence/fps-input-replay.webm` (explicit input replay, not native Pointer Lock recording).
+
+## 2026-12-11 · PC FPS HUD
+- Replaced the gameplay button/card layout with panel-free left controls, right cue angle/tip, and top-centre match information. Settings and diagnostic controls remain in the Esc/practice menu; no gameplay/camera/physics/avatar/room changes.
+- Added F1 guide visibility, subtle current-input emphasis, context-specific guide rows, live applied angle/auto indicator, active cue-ball colour and final-result/streak feedback.
+- HUD writes only changed text/attributes; no HUD node recreation. Standing guidance was compacted after visual inspection.
+- Captured actual game standing/aim screens at 1920×1080, 2560×1440 and 3440×1440. In-app browser existing posture callbacks and explicit input replay were used; this turn did not repeat native Pointer Lock gameplay.
+- Local checks: 124/124 tests passed, static build passed. HUD mean update 0.044–0.082ms across idle/aim/elevation profiling, approximately 60FPS. Input replay kept HUD bounds constant within each posture (0px drift; no root replacement). Not deployed.
+
+
+## 2026-12-11 · Input/state recovery
+- Reproduced a renderer-stopping error before changing gameplay: prolonged cue turn, reversal and elevated-cue input published a failed continuity result without `axis`; `update()` threw and Three.js animation stopped. Subsequent input still changed data, but the view/head transition never advanced.
+- Pose publication is now transactional: validate complete, feasible geometry; retain the last certified pose and restore its yaw/tip/base angle on rejection/error. Changing to body/tip or standing cancels superseded work rather than discarding the recovery input. Reversing from a boundary starts at the displayed yaw rather than accumulated unreachable yaw.
+- Posture jobs carry request IDs; cancelled same-key replies cannot overwrite a new aiming session. Worker errors/timeouts release the request; an 8s watchdog recreates a stalled worker. No ball physics kernels changed.
+- Pointer unlock, blur and hidden-page transitions discard queued fine input, reset hold acceleration and release a manual stroke once. Space flushes pending fine input before changing posture. Reset/layout/undo invalidate posture work and delayed turn completion; failed shot computation releases the held stroke.
+- Explicit elevation input contributes to the existing angular continuity envelope; automatic elevation during yaw retains the previous strict continuity rule. Hand/avatar rendering and HUD styling are unchanged by this stability task; prior uncommitted HUD work is retained.
+- Browser evidence and limitations are recorded below in TEST_RESULTS.md. Local only; no deployment performed.

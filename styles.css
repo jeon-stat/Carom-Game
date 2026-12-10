@@ -1,814 +1,627 @@
 :root {
-  color-scheme: dark;
-  font-family: Inter, "Segoe UI", "Malgun Gothic", sans-serif;
-  color: #edf2f1;
-  background: #101b22;
-  --muted: #a8b7bb;
-  --accent: #e9c388;
+  color-scheme:dark;
+  font-family:Inter,"Segoe UI","Malgun Gothic",sans-serif;
+  color:#f1f3f4;
+  background:#101b22;
+  --muted:#a8b7bb;
+  --accent:#e9c388;
+  --hud-inset:max(36px,calc((100vw - 2560px)/2 + 48px));
+  --hud-text:clamp(13px,.75vw,15px)
 }
 * {
-  box-sizing: border-box;
+  box-sizing:border-box
 }
 body {
-  margin: 0;
-  overflow: hidden;
-}
-button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  touch-action: none;
-  border: 1px solid #ffffff20;
-  background: #13232cd9;
-  border-radius: 10px;
-  padding: 10px 14px;
-}
-button:hover:not(:disabled) {
-  background: #29404a;
-  border-color: #ffffff4d;
-}
-button:focus-visible,
-canvas:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  margin:0;
+  overflow:hidden
 }
 [hidden] {
-  display: none !important;
+  display:none!important
 }
-#app,
+#app,#scene {
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%
+}
 #scene {
-  width: 100%;
-  height: 100%;
-  position: fixed;
-  inset: 0;
+  display:block;
+  touch-action:none
 }
-#scene {
-  touch-action: none;
-  display: block;
+#scene:focus {
+  outline:none
 }
-.topbar {
-  position: fixed;
-  inset: 0 0 auto;
-  padding: 22px 28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  pointer-events: none;
+button,input,select {
+  font:inherit;
+  color:inherit
 }
-.brand {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  letter-spacing: 0.03em;
-  text-shadow: 0 1px 8px #000;
+button {
+  cursor:pointer;
+  border:1px solid #ffffff26;
+  background:#1b2b34;
+  border-radius:6px;
+  padding:9px 13px
 }
-.brand strong {
-  letter-spacing: 0.2em;
-  font-size: 21px;
+button:hover:not(:disabled) {
+  background:#30424b
 }
-.brand strong span {
-  color: var(--accent);
-  padding-left: 8px;
+button:disabled {
+  opacity:.4;
+  cursor:default
 }
-.brand > span {
-  color: var(--muted);
-  font-size: 12px;
+button:focus-visible,input:focus-visible,select:focus-visible {
+  outline:2px solid #cfb98e;
+  outline-offset:3px
 }
-.top-actions {
-  display: flex;
-  gap: 7px;
-  pointer-events: auto;
+/* No panel, border or card around gameplay information. */
+.hud-brand {
+  position:fixed;
+  left:var(--hud-inset);
+  top:30px;
+  color:#fff;
+  opacity:.86;
+  font-size:23px;
+  font-weight:750;
+  letter-spacing:.2em;
+  pointer-events:none;
+  text-shadow:0 1px 3px #0007
 }
-.top-actions button {
-  padding: 8px 11px;
-  font-size: 12px;
+.game-hud {
+  position:fixed;
+  top:50%;
+  transform:translateY(-50%);
+  z-index:5;
+  pointer-events:none;
+  user-select:none;
+  opacity:.78;
+  color:#f3f5f6;
+  font-size:var(--hud-text);
+  text-shadow:0 1px 2px #000d,0 0 1px #000b;
+  line-height:1.3
 }
-.status-wrap {
-  position: fixed;
-  top: 82px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100% - 32px);
-  text-align: center;
-  pointer-events: none;
+#controlGuide {
+  left:var(--hud-inset);
+  width:295px;
+  display:grid;
+  gap:9px
 }
-#statusText {
-  margin: 0;
-  padding: 10px 17px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #dbe5e7;
-  border-radius: 10px;
-  background: #101c25cf;
-  box-shadow: 0 4px 24px #0002;
+.guide-row {
+  height:27px;
+  display:grid;
+  grid-template-columns:116px 1fr;
+  align-items:center;
+  gap:13px;
+  white-space:nowrap
 }
-#statusText[data-kind="error"] {
-  border: 1px solid #dca27770;
-  color: #ffdcbb;
+kbd {
+  font-family:inherit;
+  letter-spacing:.055em;
+  font-weight:600;
+  font-size:11px
 }
-.shot-bar {
-  position: fixed;
-  bottom: max(22px, env(safe-area-inset-bottom));
-  left: 28px;
-  right: 28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  pointer-events: none;
-  gap: 18px;
+.guide-row kbd {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:27px;
+  border:1px solid #eef2f48a;
+  border-radius:3px;
+  background:#ffffff02;
+  color:#fff;
+  transition:background-color .1s,border-color .1s
 }
-.tip-control {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  pointer-events: auto;
-  padding: 10px 14px 10px 10px;
-  border-radius: 52px 14px 14px 52px;
-  background: #101e27d9;
-  border: 1px solid #ffffff15;
+.guide-row span {
+  color:#ecf0f1f2;
+  font-weight:450
+}
+.guide-row[data-active="true"] kbd {
+  background:#ffffff27;
+  border-color:#fff;
+  color:white
+}
+.guide-row[data-active="true"] span {
+  color:#fff
+}
+.guide-row[data-available="false"] {
+  display:none
+}
+.guide-toggle {
+  margin-top:3px;
+  opacity:.7
+}
+#cueHud {
+  right:var(--hud-inset);
+  width:174px;
+  display:grid;
+  gap:34px
+}
+.hud-heading {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  font-weight:550;
+  min-height:28px
+}
+#hudAngle {
+  font-size:37px;
+  font-weight:600;
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.045em;
+  min-width:106px;
+  text-align:right;
+  color:#fff
+}
+#hudAngle sup {
+  font-size:21px;
+  margin-left:2px;
+  vertical-align:top;
+  letter-spacing:0
+}
+.angle-diagram {
+  display:block;
+  width:160px;
+  height:108px;
+  margin:8px auto 0;
+  overflow:visible
+}
+.angle-ground {
+  stroke:#f1f4f566;
+  stroke-width:1;
+  fill:none
+}
+.angle-shaft {
+  stroke:#e5d5b3;
+  stroke-width:4;
+  stroke-linecap:round;
+  fill:none
+}
+.angle-tip {
+  stroke:#fff;
+  stroke-width:4;
+  stroke-linecap:round;
+  fill:none
+}
+#hudAuto {
+  display:block;
+  min-height:18px;
+  margin:0 0 7px;
+  text-align:center;
+  color:#e3d5b5;
+  font-size:11px;
+  letter-spacing:.06em
+}
+.hud-angle small,.hud-tip small {
+  display:block;
+  text-align:center;
+  font-size:11px;
+  color:#e4eaedc2;
+  font-weight:500;
+  letter-spacing:.045em
+}
+.game-hud small kbd {
+  font-size:10px;
+  border:1px solid #e3e9ed64;
+  border-radius:2px;
+  padding:2px 4px;
+  margin-right:2px
+}
+.hud-tip .hud-heading {
+  margin-bottom:14px
+}
+#hudCueName {
+  font-size:11px;
+  font-weight:400;
+  color:#e0e6e9a3
 }
 #spinPad {
-  width: 84px;
-  height: 84px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  position: relative;
-  padding: 0;
-  background: radial-gradient(
-    circle at 34% 28%,
-    #fff,
-    #f1eadb 55%,
-    #c5c4bc 100%
-  );
-  border: 1px solid #fff9;
-  box-shadow: inset -5px -5px 14px #0002;
+  width:112px;
+  height:112px;
+  border:0;
+  border-radius:50%;
+  position:relative;
+  margin:0 auto 20px;
+  pointer-events:none;
+  background:radial-gradient(circle at 33% 25%,#fff 0,#e7e8e5 48%,#b5bcbf 80%,#87949b 100%);
+  box-shadow:inset -2px -3px 8px #0002
 }
-#spinPad:hover {
-  background: radial-gradient(
-    circle at 34% 28%,
-    #fff,
-    #f1eadb 55%,
-    #c5c4bc 100%
-  );
+#spinPad[data-cue="yellow"] {
+  background:radial-gradient(circle at 33% 25%,#fff2a7 0,#f0cf50 48%,#be992d 80%,#8e762b 100%)
 }
 .safe-area {
-  position: absolute;
-  inset: 17.5%;
-  border: 1px dashed #5e6b6b5c;
-  border-radius: 50%;
+  position:absolute;
+  inset:14.5%;
+  border:1px dashed #354c5a64;
+  border-radius:50%
 }
 .ball-axis {
-  position: absolute;
-  background: #5e6b6b28;
-  pointer-events: none;
+  position:absolute;
+  background:#364b5860
 }
 .ball-axis.horizontal {
-  height: 1px;
-  left: 17.5%;
-  right: 17.5%;
-  top: 50%;
+  left:9%;
+  right:9%;
+  top:50%;
+  height:1px
 }
 .ball-axis.vertical {
-  width: 1px;
-  top: 17.5%;
-  bottom: 17.5%;
-  left: 50%;
+  top:9%;
+  bottom:9%;
+  left:50%;
+  width:1px
 }
 #spinThumb {
-  width: 10px;
-  height: 10px;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #b64632;
-  box-shadow: 0 0 0 2px #fff9;
-  pointer-events: none;
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:9px;
+  height:9px;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:#b72f32;
+  box-shadow:0 0 0 1px #fff6
 }
-.tip-caption {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 4px;
-  font-size: 12px;
-  min-width: 65px;
+#tipMap {
+  display:none
 }
-#centerTip {
-  padding: 3px 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
+#matchScore {
+  position:fixed;
+  left:50%;
+  top:25px;
+  transform:translateX(-50%);
+  z-index:6;
+  width:420px;
+  text-align:center;
+  color:#fff;
+  pointer-events:none;
+  text-shadow:0 1px 3px #0009;
+  font-variant-numeric:tabular-nums
 }
-.action-control {
-  display: flex;
-  align-items: end;
-  gap: 12px;
-  pointer-events: auto;
+.score-line {
+  display:grid;
+  grid-template-columns:1fr 94px 1fr;
+  align-items:center;
+  gap:22px
 }
-#viewButton {
-  height: 44px;
-  font-size: 13px;
+.hud-player {
+  opacity:.64;
+  min-width:0
 }
-#viewButton[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+.hud-player[data-active="true"] {
+  opacity:.93
 }
-#shootButton {
-  position: relative;
-  overflow: hidden;
-  min-width: 176px;
-  height: 80px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  color: #1a2225;
-  background: var(--accent);
-  border: 1px solid #f9dcab;
-  user-select: none;
+.player-name {
+  display:block;
+  max-width:138px;
+  margin:auto;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:11px;
+  letter-spacing:.05em;
+  line-height:1.7
 }
-#shootButton:hover:not(:disabled) {
-  background: #f0ce9e;
+.hud-player>div {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:13px
 }
-#shootButton:disabled {
-  opacity: 0.55;
+.hud-player b {
+  font-size:31px;
+  font-weight:650;
+  line-height:1.25
 }
-#shootLabel {
-  font-weight: 700;
-  font-size: 16px;
-  z-index: 1;
+.cue-marker {
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  display:inline-block;
+  flex:none
 }
-#powerLabel {
-  font-size: 11px;
-  z-index: 1;
+.cue-marker.white {
+  background:#f3f4f0
 }
-#powerFill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0%;
-  background: #bc772a77;
-  pointer-events: none;
+.cue-marker.yellow {
+  background:#f2d055
 }
-.aim-hint {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11px;
-  color: #b9c8c8;
-  margin: 0;
-  pointer-events: none;
-  text-shadow: 0 1px 6px #000;
+.hud-player[data-active="true"] .player-name::before {
+  content:"▸";
+  margin-right:5px;
+  font-size:10px
+}
+.hud-goal {
+  display:flex;
+  gap:6px;
+  justify-content:center;
+  align-items:baseline;
+  font-size:12px;
+  color:#e1e8e9a6
+}
+.hud-goal b {
+  font-weight:550;
+  font-size:15px
+}
+#matchTurn {
+  display:block;
+  margin-top:7px;
+  font-size:12px;
+  font-weight:500;
+  letter-spacing:.045em;
+  opacity:.8;
+  line-height:18px;
+  min-height:18px
+}
+#hudResult {
+  display:block;
+  min-height:20px;
+  font-size:12px;
+  line-height:20px;
+  color:#e5d2a7
+}
+#hudNotice {
+  position:fixed;
+  left:50%;
+  top:123px;
+  transform:translateX(-50%);
+  max-width:550px;
+  text-align:center;
+  pointer-events:none;
+  font-size:12px;
+  color:#eee4d2;
+  opacity:.86;
+  text-shadow:0 1px 3px #000b;
+  margin:0
+}
+#hudNotice:empty {
+  display:none
+}
+/* Settings keep their own conventional controls, outside actual play. */
+#help,#practice {
+  position:fixed;
+  z-index:60;
+  right:30px;
+  top:95px;
+  width:355px;
+  max-height:calc(100vh - 150px);
+  overflow:auto;
+  padding:23px;
+  background:#13252af5;
+  border:1px solid #ffffff26;
+  border-radius:10px;
+  font-size:12px;
+  line-height:1.8
 }
 #help {
-  position: fixed;
-  z-index: 10;
-  top: 85px;
-  right: 28px;
-  width: 360px;
-  max-width: calc(100% - 32px);
-  padding: 22px;
-  line-height: 1.9;
-  font-size: 13px;
-  border-radius: 14px;
-  background: #11232bf5;
-  border: 1px solid #ffffff20;
-  box-shadow: 0 16px 50px #0005;
+  z-index:65
 }
-#help p {
-  color: var(--muted);
-}
-@media (max-width: 760px) {
-  .topbar {
-    padding: 14px 16px;
-  }
-  .brand {
-    gap: 4px;
-  }
-  .brand strong {
-    font-size: 17px;
-  }
-  .brand > span {
-    display: none;
-  }
-  .top-actions {
-    gap: 4px;
-  }
-  .top-actions button {
-    padding: 8px;
-    font-size: 11px;
-  }
-  .status-wrap {
-    top: 65px;
-  }
-  #statusText {
-    font-size: 12px;
-    padding: 8px 12px;
-  }
-  .shot-bar {
-    left: 12px;
-    right: 12px;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    gap: 8px;
-  }
-  .tip-control {
-    padding: 6px;
-    border-radius: 50%;
-  }
-  #spinPad {
-    width: 70px;
-    height: 70px;
-  }
-  .tip-caption {
-    display: none;
-  }
-  .action-control {
-    gap: 7px;
-  }
-  #viewButton {
-    padding: 9px;
-    font-size: 12px;
-  }
-  #shootButton {
-    min-width: 132px;
-    height: 76px;
-  }
-  .aim-hint {
-    bottom: 106px;
-    white-space: nowrap;
-    font-size: 10px;
-  }
-  #help {
-    right: 16px;
-    top: 65px;
-    max-height: calc(100dvh - 180px);
-    overflow: auto;
-  }
-}
-@media (max-width: 360px) {
-  #viewButton {
-    max-width: 64px;
-  }
-  #shootButton {
-    min-width: 122px;
-  }
-  .top-actions button {
-    font-size: 10px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto;
-  }
-}
-#statusText:empty {
-  display: none;
-}
-
-.bridge-label {
-  position: fixed;
-  bottom: 150px;
-  left: 28px;
-  font-size: 12px;
-  color: var(--accent);
-  pointer-events: none;
-}
-
-#tipMap {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0.65;
-}
-.shot-options {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  background: #101e27d9;
-  border: 1px solid #ffffff15;
-  border-radius: 12px;
-  padding: 12px 16px;
-  width: 200px;
-  margin-left: auto;
-  font-size: 12px;
-}
-.shot-options label {
-  display: flex;
-  justify-content: space-between;
-}
-.shot-options small {
-  color: var(--muted);
-  font-size: 10px;
-}
-input[type="range"] {
-  accent-color: var(--accent);
-  width: 100%;
-  margin: 0;
-}
-#practice {
-  position: fixed;
-  z-index: 12;
-  top: 78px;
-  right: 28px;
-  width: 330px;
-  max-height: calc(100dvh - 230px);
-  overflow: auto;
-  padding: 18px;
-  border: 1px solid #ffffff28;
-  border-radius: 14px;
-  background: #11232bf5;
-  font-size: 12px;
-  box-shadow: 0 16px 50px #0005;
+#help p,#practice p {
+  color:var(--muted)
 }
 .panel-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:16px
+}
+.top-actions {
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap
+}
+.top-actions button {
+  font-size:11px;
+  padding:7px
+}
+.match-settings {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:12px 0
 }
 #practice label:not(.debug-toggle) {
-  display: block;
-  margin: 12px 0 6px;
-}
-#practice select {
-  width: 100%;
-  padding: 9px;
-  color: inherit;
-  background: #1c333e;
-  border: 1px solid #ffffff25;
-  border-radius: 6px;
-}
-#practice button {
-  padding: 7px 10px;
-  font-size: 12px;
-}
-#applyPreset {
-  margin: 8px 0;
-}
-#practice details {
-  margin: 14px 0;
-  line-height: 1.8;
-}
-#practice pre {
-  white-space: pre-wrap;
-  font-size: 10px;
-  color: #a9c7c8;
-}
-.debug-toggle {
-  display: block;
-  margin: 12px 0;
-}
-.model-note {
-  color: var(--muted);
-  line-height: 1.6;
-  font-size: 10px;
-}
-.ball-row {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  margin: 8px 0;
-}
-.ball-row span {
-  width: 42px;
-}
-.ball-row input {
-  width: 82px;
-  background: #1c333e;
-  color: inherit;
-  border: 1px solid #ffffff25;
-  padding: 6px;
-  border-radius: 5px;
-}
-@media (max-width: 760px) {
-  .shot-bar {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-  .shot-options {
-    position: absolute;
-    bottom: 94px;
-    right: 0;
-    width: 176px;
-    padding: 9px 12px;
-  }
-  .bridge-label {
-    bottom: 178px;
-    left: 16px;
-    max-width: 175px;
-  }
-  .action-control {
-    gap: 5px;
-  }
-  #handButton {
-    padding: 8px;
-    font-size: 11px;
-  }
-  #shootButton {
-    min-width: 106px;
-  }
-  #practice {
-    right: 12px;
-    top: 65px;
-    max-height: calc(100dvh - 270px);
-  }
-  .aim-hint {
-    display: none;
-  }
-}
-
-.shot-result {
-  position: fixed;
-  top: 125px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 90%;
-  text-align: center;
-  font-size: 11px;
-  color: #eed1a9;
-  text-shadow: 0 1px 5px #000;
-}
-
-#powerLimit {
-  position: absolute;
-  inset: 0 0 0 100%;
-  background: repeating-linear-gradient(
-    135deg,
-    #6b4b2b20 0 3px,
-    #22222218 3px 6px
-  );
-  pointer-events: none;
-}
-#comfortableLimit {
-  position: absolute;
-  left: 100%;
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed #885a3880;
-  pointer-events: none;
-}
-
-#stepBack {
-  position: fixed;
-  right: 28px;
-  bottom: 130px;
-  font-size: 12px;
-}
-@media (max-width: 760px) {
-  #stepBack {
-    right: 12px;
-    bottom: 225px;
-    font-size: 11px;
-  }
-}
-
-@media (max-width: 760px) {
-  .shot-bar {
-    display: grid;
-    grid-template-columns: 76px 1fr;
-    align-items: end;
-    column-gap: 10px;
-  }
-  .tip-control {
-    width: 76px;
-    height: 76px;
-    padding: 3px;
-  }
-  .action-control {
-    justify-content: flex-end;
-    min-width: 0;
-    gap: 5px;
-  }
-  #shootButton {
-    width: 116px;
-    min-width: 116px;
-    padding: 8px 6px;
-  }
-  #shootLabel {
-    font-size: 13px;
-  }
-  #powerLabel {
-    font-size: 9px;
-  }
-  #handButton,
-  #viewButton {
-    padding: 8px 7px;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-  #viewButton {
-    max-width: none;
-  }
-  .shot-options {
-    bottom: 92px;
-  }
-  .bridge-label {
-    bottom: 137px;
-    max-width: 160px;
-    font-size: 11px;
-  }
-}
-@media (max-width: 370px) {
-  .shot-bar {
-    grid-template-columns: 66px 1fr;
-    column-gap: 5px;
-  }
-  .tip-control {
-    width: 66px;
-    height: 66px;
-  }
-  #spinPad {
-    width: 58px;
-    height: 58px;
-  }
-  #shootButton {
-    width: 100px;
-    min-width: 100px;
-  }
-  #handButton,
-  #viewButton {
-    padding: 7px 5px;
-    font-size: 10px;
-  }
-}
-
-#matchScore {
-  position: fixed;
-  top: 58px;
-  left: 18px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: #0b1a22dc;
-  color: #fff;
-  font-size: 12px;
-}
-#matchScore label {
-  font-size: 10px;
-  color: #c7d7db;
+  display:block;
+  margin:12px 0 6px
 }
 #targetScore {
-  width: 40px;
-  color: #fff;
-  background: #253a45;
-  border: 1px solid #61747c;
-  border-radius: 4px;
+  width:55px;
+  background:#233c47;
+  border:1px solid #62747d;
+  border-radius:3px;
+  padding:3px
 }
-@media (max-width: 760px) {
+#practice select {
+  width:100%;
+  padding:9px;
+  background:#203843;
+  border:1px solid #ffffff25;
+  border-radius:5px
+}
+#practice button {
+  font-size:12px
+}
+#applyPreset {
+  margin:10px 0
+}
+#practice details {
+  margin:14px 0
+}
+#practice pre {
+  white-space:pre-wrap;
+  font-size:10px;
+  color:#a9c7c8
+}
+.debug-toggle {
+  display:block;
+  margin:12px 0
+}
+.ball-row {
+  display:flex;
+  gap:7px;
+  align-items:center;
+  margin:8px 0
+}
+.ball-row span {
+  width:42px
+}
+.ball-row input {
+  width:82px;
+  background:#203843;
+  border:1px solid #ffffff25;
+  padding:6px;
+  border-radius:4px
+}
+input[type="range"] {
+  accent-color:var(--accent);
+  width:100%;
+  margin:0
+}
+#fpsMenu {
+  position:fixed;
+  inset:0;
+  z-index:100;
+  display:grid;
+  place-items:center;
+  background:rgba(8,15,22,.88);
+  color:#edf2f4;
+  overflow:auto
+}
+#fpsMenu>div {
+  max-width:620px;
+  padding:28px;
+  border:1px solid #64727b;
+  border-radius:12px;
+  background:#17232c
+}
+#fpsMenu h1 {
+  letter-spacing:.2em;
+  margin:0 0 12px
+}
+#fpsMenu dl {
+  display:grid;
+  grid-template-columns:auto 1fr;
+  gap:12px 22px;
+  font-size:14px
+}
+#fpsMenu dt {
+  color:#edcb88
+}
+#fpsMenu dd {
+  margin:0
+}
+#fpsMenu button {
+  margin:14px 12px 0 0;
+  min-height:44px
+}
+#fpsMenu [data-error] {
+  color:#f4bf91;
+  font-size:13px
+}
+#fpsResume {
+  display:none;
+  position:fixed;
+  right:30px;
+  top:38px;
+  z-index:70
+}
+#app:has(#practice:not([hidden])) #fpsResume,#app:has(#help:not([hidden])) #fpsResume {
+  display:block
+}
+.fps-locked #fpsResume {
+  display:none!important
+}
+.fps-locked #scene {
+  cursor:none
+}
+@media(min-width:2200px) {
+  .hud-brand {
+    top:38px
+  }
   #matchScore {
-    top: 50px;
-    left: 8px;
-    font-size: 10px;
-    gap: 5px;
+    top:34px
   }
-  .shot-options {
-    bottom: 105px;
-    right: 8px;
+  #controlGuide {
+    gap:11px
   }
-  .bridge-label {
-    bottom: 155px;
+  .guide-row {
+    height:29px
+  }
+  .guide-row kbd {
+    height:29px
+  }
+  #cueHud {
+    gap:40px
   }
 }
-
-#lookButton[aria-pressed="true"] {
-  background: #e9c388;
-  color: #10212a;
-  border-color: #fff;
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  .topbar {
-    padding: 5px 10px;
+@media(max-height:800px) {
+  :root {
+    --hud-inset:26px;
+    --hud-text:12px
   }
-  .top-actions button {
-    padding: 6px;
+  #controlGuide {
+    gap:7px
   }
-  .shot-bar {
-    bottom: 5px;
-    left: 8px;
-    right: 8px;
+  .guide-row {
+    height:23px;
+    grid-template-columns:107px 1fr;
+    gap:10px
   }
-  .shot-options {
-    bottom: 65px;
-    right: 8px;
-    padding: 6px;
+  .guide-row kbd {
+    height:23px;
+    font-size:10px
   }
-  .shot-options small {
-    display: none;
+  #cueHud {
+    width:154px;
+    gap:22px
   }
-  .tip-control {
-    width: 64px;
-    height: 64px;
+  .angle-diagram {
+    height:87px;
+    width:136px
   }
   #spinPad {
-    width: 56px;
-    height: 56px;
+    width:92px;
+    height:92px;
+    margin-bottom:16px
   }
-  .tip-caption {
-    display: none;
+  #hudAngle {
+    font-size:31px
   }
-  .action-control {
-    gap: 4px;
-  }
-  #lookButton,
-  #handButton,
-  #viewButton {
-    font-size: 11px;
-    padding: 8px 6px;
-  }
-  #shootButton {
-    width: 110px;
-    min-width: 110px;
-    padding: 7px 4px;
-  }
-  .bridge-label,
-  .aim-hint {
-    display: none;
+  .hud-brand {
+    font-size:20px;
+    top:22px
   }
   #matchScore {
-    top: 38px;
+    top:18px;
+    width:350px
   }
 }
-#lookButton,
-#handButton,
-#viewButton {
-  white-space: nowrap;
-  min-height: 44px;
-}
-@media (max-width: 1050px) {
-  .shot-bar {
-    left: 10px;
-    right: 10px;
-    gap: 6px;
+@media(max-height:600px) {
+  #controlGuide {
+    gap:5px
   }
-  .tip-control {
-    padding: 5px;
+  .guide-row,.guide-row kbd {
+    height:21px
   }
-  .tip-caption {
-    display: none;
+  #cueHud {
+    gap:14px
   }
-  .action-control {
-    gap: 5px;
+  .angle-diagram {
+    height:66px
   }
-  #lookButton,
-  #handButton,
-  #viewButton {
-    padding: 8px;
-    font-size: 12px;
+  #spinPad {
+    width:80px;
+    height:80px
   }
-  #shootButton {
-    min-width: 125px;
-    width: 125px;
+  #hudAuto {
+    min-height:14px;
+    font-size:10px
   }
-  .shot-options {
-    right: 10px;
-    bottom: 100px;
-  }
-  .shot-options small {
-    display: none;
+  .hud-tip .hud-heading {
+    margin-bottom:8px
   }
 }
-
-/* Narrow portrait screens keep the three mode controls clear of the tip pad. */
-@media (max-width: 500px) and (orientation: portrait) {
-  .status-wrap { top: 90px; }
-  .action-control {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+@media(prefers-reduced-motion:reduce) {
+  .guide-row kbd {
+    transition:none
   }
-  #shootButton { grid-column: 1 / -1; width: 100%; min-width: 0; }
-  #lookButton, #handButton, #viewButton { min-width: 0; padding: 8px 4px; font-size: 11px; }
-  .shot-options { bottom: 150px; }
-  .bridge-label { bottom: 205px; }
 }
-
-/* PC Pointer Lock play: fixed, compact status HUD; settings remain in the menu. */
-#fpsMenu {position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(8,15,22,.88);color:#edf2f4;overflow:auto;}
-#fpsMenu[hidden],#fpsResume[hidden]{display:none;}
-#fpsMenu>div{max-width:620px;padding:28px;border:1px solid #64727b;border-radius:16px;background:#17232c;}
-#fpsMenu h1{letter-spacing:.2em;margin:0 0 12px;}
-#fpsMenu dl{display:grid;grid-template-columns:auto 1fr;gap:12px 22px;font-size:14px;}
-#fpsMenu dt{color:#edcb88;}#fpsMenu dd{margin:0;}
-#fpsMenu button{margin:14px 12px 0 0;min-height:44px;}
-#fpsMenu [data-error]{color:#f4bf91;font-size:13px;}
-#fpsResume{position:fixed;right:18px;top:54px;z-index:55;}
-.fps-locked .top-actions,.fps-locked #viewButton,.fps-locked #handButton,.fps-locked #shootButton,.fps-locked #targetScore,.fps-locked #centerTip,.fps-locked #fpsResume{display:none;}
-.fps-locked #scene{cursor:none;}
-#powerFill,#powerLimit,#comfortableLimit{display:none;}

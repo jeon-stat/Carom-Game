@@ -56,7 +56,7 @@ export class FpsControls {
     this.yaw=0;this.pitch=0;this.ready=false;this.returning=false;this.stroke=null;
     this.hold=0;this.signature='';this.tipClock=0;this.moveClock=0;this.tipTravel=0;this.pendingTip=null;this.pendingMove=null;this.disposers=[];this.controlTime=performance.now();
     const on=(el,name,fn,options)=>{el.addEventListener(name,fn,options);this.disposers.push(()=>el.removeEventListener(name,fn,options));};
-    const clear=()=>{this.keys.clear();this.hold=0;this.endStroke();};
+    const clear=()=>this.resetInput();
     on(document,'pointerlockchange',()=>{
       menu.hidden=this.locked;clear();callbacks.menu?.(!this.locked);
       if(this.locked){canvas.focus();this.ready=true;}
@@ -76,12 +76,12 @@ export class FpsControls {
         if(code==='Escape'){document.exitPointerLock();return;}
         this.update(clamp((e.timeStamp-this.controlTime)/1000,0,.05),e.timeStamp);
         this.keys.add(code);
-        if(code==='Space' && !e.repeat && !this.stroke)callbacks.toggle();
+        if(code==='Space' && !e.repeat && !this.stroke){this.flushFineInput();callbacks.toggle();}
       }
     },true);
     on(window,'keyup',e=>{
       if(this.locked){e.preventDefault();e.stopImmediatePropagation();this.update(clamp((e.timeStamp-this.controlTime)/1000,0,.05),e.timeStamp);}
-      this.flushFineInput();
+      if(this.locked)this.flushFineInput();
       this.keys.delete(keyCode(e));
     },true);
     on(window,'mousemove',e=>{
@@ -119,6 +119,13 @@ export class FpsControls {
     };
   }
   get locked(){return document.pointerLockElement===this.canvas;}
+  resetInput(){
+    // Focus/lock transitions cancel queued movement, rather than replaying it
+    // when a later keyup arrives in a different pose or menu.
+    this.keys.clear();this.pendingTip=this.pendingMove=null;
+    this.tipTravel=this.tipClock=this.moveClock=this.hold=0;this.signature='';
+    this.returning=false;this.controlTime=performance.now();this.endStroke();
+  }
   beginStroke(time){if(!this.stroke){this.flushFineInput();const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time);}}}
   pointerMotion(dx,dy,time){
     if(dx===0 && dy===0)return;
@@ -137,8 +144,10 @@ export class FpsControls {
   endStroke(){if(this.stroke){const s=this.stroke;s.released=true;this.stroke=null;this.cb.end(s);}}
   setView(yaw,pitch){this.yaw=yaw;this.pitch=pitch;this.ready=true;}
   flushFineInput(){
-    if(this.pendingTip){this.cb.tip(...this.pendingTip);this.pendingTip=null;this.tipTravel=0;this.tipClock=0;}
-    if(this.pendingMove){this.cb.move(...this.pendingMove);this.pendingMove=null;this.moveClock=0;}
+    const tip=this.pendingTip,move=this.pendingMove;
+    this.pendingTip=this.pendingMove=null;this.tipTravel=this.tipClock=this.moveClock=0;
+    if(tip)this.cb.tip(...tip);
+    if(move)this.cb.move(...move);
   }
   update(dt,now=performance.now()) {
     this.controlTime=now;

@@ -42,9 +42,9 @@ self.onmessage=async({data})=>{
       }
     } else geometry=await solve(options,cancelled);
     if(job.cancelled)throw new Error("superseded");
-    self.postMessage({key:data.key,geometry,yaw,metrics,inputAt:data.inputAt,elapsed:performance.now()-start});
+    self.postMessage({key:data.key,jobId:data.jobId,geometry,yaw,metrics,inputAt:data.inputAt,elapsed:performance.now()-start});
   } catch(error) {
-    self.postMessage({key:data.key,elapsed:performance.now()-start,
+    self.postMessage({key:data.key,jobId:data.jobId,elapsed:performance.now()-start,
       ...(job.cancelled?{cancelled:true}:{error:error.message})});
-  } finally {active.delete(data.key);}
+  } finally {if(active.get(data.key)===job)active.delete(data.key);}
 };

@@ -13,8 +13,17 @@ export async function runFpsReview(fps,menu) {
     recorder.onstop=()=>fetch('/__record?id=fps-input-replay',{method:'POST',body:new Blob(chunks,{type:'video/webm'})});
     recorder.start();
   }
+  const hudIds=['controlGuide','cueHud','matchScore','spinPad'],hudNodes=hudIds.map(id=>document.getElementById(id));
+  const hudBounds=new Map();let hudMaxLayoutDelta=0,hudReplaced=false;
+  const inspectHud=()=>{
+    const context=document.getElementById('hudMove')?.textContent;if(!context)return;
+    hudIds.forEach((id,i)=>{const el=document.getElementById(id);if(el!==hudNodes[i])hudReplaced=true;
+      const r=el.getBoundingClientRect(),a=[r.x,r.y,r.width,r.height],key=context+'/'+id;
+      if(!hudBounds.has(key))hudBounds.set(key,a);else a.forEach((v,j)=>hudMaxLayoutDelta=Math.max(hudMaxLayoutDelta,Math.abs(v-hudBounds.get(key)[j])));
+    });
+  };
   const results=[],frames=[];let previous=performance.now();
-  const frame=()=>new Promise(resolve=>requestAnimationFrame(now=>{const dt=Math.min(.05,(now-previous)/1000);previous=now;frames.push(dt*1000);resolve({dt,now});}));
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(now=>{const dt=Math.min(.05,(now-previous)/1000);previous=now;frames.push(dt*1000);inspectHud();resolve({dt,now});}));
   const run=async(name,seconds,keys=[],motion=null)=>{
     label.textContent=name;fps.keys=new Set(keys);const start=performance.now();
     while((performance.now()-start)/1000<seconds){const {dt,now}=await frame();fps.stepInput(dt);motion?.(dt,now);}
@@ -51,7 +60,7 @@ export async function runFpsReview(fps,menu) {
   fps.endStroke();await run('공 이동 및 결과',12);
   const sorted=frames.slice().sort((a,b)=>a-b);
   out.textContent=JSON.stringify({realPointerLock:!!document.pointerLockElement,headOnlyInvariant:invariant,hit,impactSpeed,
-    frameMs:{median:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)]},results},null,2);
+    hud:{maxLayoutDeltaPx:hudMaxLayoutDelta,replaced:hudReplaced},frameMs:{median:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)]},results},null,2);
   recorder?.stop();
   label.textContent='입력 재생 완료';
 }
