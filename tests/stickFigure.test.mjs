@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.min.js';
+import {twoLink} from '../src/stickFigure.js';
+
+test('two-link visualization preserves segment lengths and reaches feasible targets',()=>{
+  const origin=new THREE.Vector3(0,0,0);
+  for(const target of [new THREE.Vector3(.3,-.4,.1),new THREE.Vector3(.6,0,0),new THREE.Vector3(0,.1,.1)]){
+    const result=twoLink(origin,target,.35,.35,new THREE.Vector3(0,0,1));
+    assert.ok(result.reachable);
+    assert.ok(Math.abs(origin.distanceTo(result.joint)-.35)<1e-8);
+    assert.ok(Math.abs(result.joint.distanceTo(result.end)-.35)<1e-8);
+    assert.ok(result.end.distanceTo(target)<1e-8);
+  }
+});
+test('unreachable visualization targets are flagged and do not stretch links',()=>{
+  const start=new THREE.Vector3(), end=new THREE.Vector3(1.2,0,0);
+  const result=twoLink(start,end,.35,.35,new THREE.Vector3(0,1,0));
+  assert.equal(result.reachable,false);
+  assert.ok(Math.abs(start.distanceTo(result.joint)-.35)<1e-8);
+  assert.ok(Math.abs(result.joint.distanceTo(result.end)-.35)<1e-8);
+});
+
+import {segmentTableCollision} from '../src/stickFigure.js';
+test('visual collision check distinguishes cloth, rail and clear arm segments',()=>{
+  const table={length:2.84,width:1.42,railWidth:.125,cushionHeight:.037,height:.75};
+  const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+  assert.equal(segmentTableCollision(v(0,.2,0),v(.2,.2,0),.03,table),false);
+  assert.equal(segmentTableCollision(v(0,-.01,0),v(.2,-.01,0),.03,table),true);
+  assert.equal(segmentTableCollision(v(0,.04,.75),v(.2,.04,.75),.03,table),true);
+  assert.equal(segmentTableCollision(v(0,-.4,1.2),v(.2,-.4,1.2),.03,table),false);
+});

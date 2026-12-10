@@ -15,6 +15,8 @@ import { buildShotRequest } from "./shotRequestBuilder.js";
 import { clamp, constrainTip, speedFromPull } from "./shotGeometry.js";
 import { bridgeNames, perimeterPoint, perimeterCoordinate } from "./posture.js";
 import { BridgeHand } from "./bridgeHand.js";
+import { StickFigure } from "./stickFigure.js";
+import { RiggedAvatar } from "./riggedAvatar.js";
 import { solveShot } from "./shotConstraints.js";
 import { makeStroke, strokeAt } from "./stroke.js";
 import { presets, presetPositions } from "./presets.js";
@@ -52,8 +54,13 @@ export async function mountGame({
   let resultMessage = "";
   const client = new BrowserPhysics(profile),
     hand = await BridgeHand.create(scene, profile),
+    avatar = new StickFigure(scene),
+    riggedAvatar = await RiggedAvatar.create(scene),
+    idleCue = cue.clone(),
     debug = new DebugView(scene),
     sound = new BilliardSound();
+  scene.add(idleCue);
+  idleCue.visible = false;
   hand.perf = perf;
   // Arm audio on the first deliberate gesture, before a later shot frame.
   document.addEventListener("pointerdown", () => sound.arm(), { once: true });
@@ -931,7 +938,8 @@ export async function mountGame({
           pull,
         ),
       );
-    if (perf.handOff) hand.group.visible = false;
+    // Keep the existing hand geometry for collision diagnostics only.
+    hand.group.visible = false;
     const feet =
       currentFeet() ||
       g.bridge?.body.feet ||
@@ -944,6 +952,23 @@ export async function mountGame({
         profile.table,
         human.footClearance,
       );
+    avatar.update({
+      body: g.bridge?.body, bridge: g.bridge, axis, pull, feet,
+      standing: observing || !aimingReady,
+      firstPerson: $("reviewView").value === "eye",
+      dt, direction, table: profile.table, handedness: state.handedness,
+    });
+    const firstPerson = $("reviewView").value === "eye";
+    riggedAvatar.update({body: g.bridge?.body, bridge:g.bridge, axis, pull, feet,
+      direction, standing:observing || !aimingReady, firstPerson,
+      handedness:state.handedness});
+    if(!firstPerson) avatar.group.visible=false;
+    idleCue.visible = observing && !firstPerson;
+    if (idleCue.visible) {
+      const grip = riggedAvatar.point(state.handedness === -1 ? "LeftHand" : "RightHand");
+      idleCue.position.copy(grip).add(new THREE.Vector3(0, 0.72, 0));
+      idleCue.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+    }
     let eye, focus;
     let targetFov = human.aimFieldOfView;
     if (observing || walking || (!g.bridge && !lastAimView)) {
@@ -1045,6 +1070,7 @@ export async function mountGame({
         })),
         contact: lastTrajectory?.contactReport || "미타격",
         handMesh: hand.diagnostics,
+        avatar: riggedAvatar.diagnostics,
         aim: debug.metrics,
       };
       $("diagnostics").textContent = JSON.stringify(
@@ -1383,7 +1409,7 @@ export async function mountGame({
       $("preset").value = fixture.id;
       $("applyPreset").onclick();
     }
-    $("reviewView").value = ["eye", "side", "top"].includes(
+    $("reviewView").value = ["eye", "side", "top", "third", "third-front", "third-back"].includes(
       reviewQuery.get("view"),
     )
       ? reviewQuery.get("view")
@@ -1414,7 +1440,7 @@ export async function mountGame({
         p.y + (review === "side" ? 0.15 : 0.6),
         p.z + (review === "side" ? r.z * 0.65 : 0.001),
       );
-      if ($("debugToggle").checked) {
+      if ($("debugToggle").checked || review.startsWith("third")) {
         const body = g.bridge.body,
           center = {
             x: (body.feet.x + g.contact.x) / 2,
@@ -1422,13 +1448,49 @@ export async function mountGame({
             z: (body.feet.z + g.contact.z) / 2,
           };
         camera.position.set(
-          center.x + (review === "side" ? r.x * 2.4 : 0),
-          review === "side" ? 0.65 : 2.8,
-          center.z + (review === "side" ? r.z * 2.4 : 0.001),
+          center.x + (review !== "top" ? r.x * 2.4 : 0),
+          review !== "top" ? 0.65 : 2.8,
+          center.z + (review !== "top" ? r.z * 2.4 : 0.001),
         );
-        camera.lookAt(center.x, center.y, center.z);
+        if (review.startsWith("third")) {
+          // Frame the current rendered body, including its soles and head.
+          const bounds = new THREE.Box3().setFromObject(riggedAvatar.group);
+          const target = new THREE.Vector3(
+            (body.pelvis.x + body.head.x) / 2,
+            (body.feet.y + body.head.y) / 2,
+            (body.pelvis.z + body.head.z) / 2,
+          );
+          if (state.standing || state.space) {
+            const standingFeet = currentFeet() || body.feet;
+            target.set(standingFeet.x, standingFeet.y + .85, standingFeet.z);
+          }
+          const size = new THREE.Vector3(1, 1.7, 1);
+          const side = review === "third" ? 1 : review === "third-front" ? .16 : -.16;
+          const back = review === "third" ? -.65 : review === "third-front" ? 1 : -1;
+          const direction = new THREE.Vector3(r.x * side + d.x * back, .3,
+            r.z * side + d.z * back).normalize();
+          const distance = Math.max(1.7, size.length() * 1.15);
+          camera.position.copy(target).addScaledVector(direction, distance);
+          if (review === "third") {
+            // Stay outside the same rail as the feet, so the table does not hide the legs.
+            const feet = body.feet;
+            const hx = profile.table.length / 2 + profile.table.railWidth;
+            const hz = profile.table.width / 2 + profile.table.railWidth;
+            const edgeX = Math.abs(feet.x) - hx > Math.abs(feet.z) - hz;
+            const outward = edgeX
+              ? new THREE.Vector3(Math.sign(feet.x || 1), 0, 0)
+              : new THREE.Vector3(0, 0, Math.sign(feet.z || 1));
+            const tangent = new THREE.Vector3(-outward.z, 0, outward.x);
+            camera.position.set(feet.x, target.y + .75, feet.z)
+              .addScaledVector(outward, .9).addScaledVector(tangent, 1.3);
+          }
+          // Keep the review eye inside the room shell.
+          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -2.84, 2.84);
+          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -2.34, 2.34);
+          camera.lookAt(target);
+        } else camera.lookAt(center.x, center.y, center.z);
       } else camera.lookAt(p.x, p.y, p.z);
-      camera.fov = 46;
+      camera.fov = review.startsWith("third") ? (state.standing || state.space ? 88 : 65) : 46;
       camera.updateProjectionMatrix();
     }
     const nextShadowKey = [
