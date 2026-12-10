@@ -9,3 +9,16 @@ test('near cue entry takes a small real step back and keeps the resulting stance
  const behind=after.contact.z-after.bridge.body.eye.z;assert.ok(behind>.3);
  const next=solveShot({...options,fixedFeet:after.bridge.body.feet,requestedElevation:after.elevation});assert.deepEqual(next.bridge.body.feet,after.bridge.body.feet);
 });
+import {bridgePresets} from '../src/bridgePresets.js';
+import {presetPositions} from '../src/presets.js';
+test('rail and corner entries preserve eye clearance and an axial view',()=>{
+ for(const p of bridgePresets.filter(p=>['b-rail-long','b-rail-short','b-frozen-long','b-frozen-short','b-corner','b-corner-frozen'].includes(p.id))){
+  const balls=Object.entries(presetPositions(p)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));
+  const options={ball:balls[0],balls,profile,human,direction:{x:Math.sin(p.yaw),z:Math.cos(p.yaw)},tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};
+  const seed=solveShot(options),g=prepareAim({...options,fixedFeet:seed.bridge.body.feet});
+  assert.ok(g.bridge?.body.viewComfort,p.id);
+  const e=g.bridge.body.eye,c=g.contact;
+  assert.ok(Math.hypot(e.x-c.x,e.y-c.y,e.z-c.z)>=human.aimView.minimumEyeDistance,p.id);
+  assert.ok(Math.abs((e.x-c.x)*options.direction.z-(e.z-c.z)*options.direction.x)<=human.aimView.maximumLateral,p.id);
+ }
+});

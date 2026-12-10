@@ -27,7 +27,8 @@ self.onmessage = async ({ data }) => {
             computeRange: false,
             enumerateAngles: false,
           });
-          return !result.blocked && (!options.previousBody?.alignedAim ||
+          return !result.blocked && (!options.previousBody?.viewComfort ||
+            options.requestedElevation > (options.human.aimView?.maximumElevation ?? 45) || result.bridge?.body.viewComfort) && (!options.previousBody?.alignedAim ||
             options.requestedElevation > 15 || result.bridge?.body.alignedAim);
         },
       );

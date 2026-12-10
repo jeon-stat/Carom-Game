@@ -328,12 +328,19 @@ export function fitVirtualBody(
         // Side-looking candidates remain available when no aligned body fits.
         const behindEye = (contact.x-eye.x)*d.x+(contact.z-eye.z)*d.z;
         const aimPitch = Math.atan2(eye.y-contact.y, Math.max(.01,behindEye));
+        const viewComfort = bridge.elevation > (human.aimView?.maximumElevation ?? 45) || (
+          length(eye, contact) >= (human.aimView?.minimumEyeDistance ?? .45) &&
+          behindEye >= (human.aimView?.minimumBehind ?? .35) &&
+          lateralEye <= (human.aimView?.maximumLateral ?? .06) &&
+          aimPitch <= (human.aimView?.maximumPitch ?? .6) + theta);
         const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03 &&
           behindEye >= .38 && aimPitch <= .45;
-        if (!best || (alignedAim && !best.alignedAim) ||
-            (alignedAim === best.alignedAim && score < best.score))
+        if (!best || (viewComfort && !best.viewComfort) ||
+            (viewComfort === best.viewComfort && ((alignedAim && !best.alignedAim) ||
+            (alignedAim === best.alignedAim && score < best.score))))
           best = {
             alignedAim,
+            viewComfort,
             feet,
             pelvis: bodyPelvis,
             hipShift,

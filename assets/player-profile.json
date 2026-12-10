@@ -90,5 +90,9 @@
     "eyeInset": 0.055,
     "eyeUp": 0.015,
     "posteriorArmAllowance": 0.22
+  },
+  "aimView": {
+    "minimumEyeDistance": 0.45, "minimumBehind": 0.35,
+    "maximumPitch": 0.6, "maximumLateral": 0.06, "maximumElevation": 45
   }
 }

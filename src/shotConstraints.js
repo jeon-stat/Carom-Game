@@ -261,6 +261,7 @@ export function solveShot({
       candidate.score -
       Math.min(0.18, candidate.length - human.minimumTipAheadOfBridge) * 0.2;
     ready.sort((u, v) =>
+      Number(v.body.viewComfort) - Number(u.body.viewComfort) ||
       Number(v.body.alignedAim) - Number(u.body.alignedAim) || rank(u) - rank(v),
     );
     p.bridge =

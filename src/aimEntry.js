@@ -16,11 +16,14 @@ export function prepareAim(options) {
     const b = g.bridge.body, c = g.contact;
     const behind = (c.x - b.eye.x) * f.x + (c.z - b.eye.z) * f.z;
     const pitch = Math.atan2(b.eye.y - c.y, Math.max(.01, behind));
-    const low = g.elevation <= 15;
-    const cost = b.score + Math.hypot(back, side) * .3 + (low ?
+    const low = g.elevation <= 45;
+    const cost = (b.viewComfort ? 0 : 20) + b.score + Math.hypot(back, side) * .3 + (low ?
       Math.max(0, .5 - behind) * 8 + Math.max(0, pitch - .4) * 6 +
       (b.alignedAim ? 0 : 3) : 0);
     if (cost < bestCost) { best = g; bestCost = cost; }
   }
+  if (best && best.elevation <= (options.human.aimView?.maximumElevation ?? 45) && !best.bridge.body.viewComfort)
+    return { ...best, blocked: true, maxSpeed: 0,
+      reason: "이 자리에서는 수구를 볼 시야가 부족합니다. 일어서서 자리를 조금 옮겨 주세요." };
   return best || solveShot(options);
 }

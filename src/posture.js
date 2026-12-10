@@ -274,8 +274,9 @@ function fitBody(
         result.body.score +
         Math.abs(shift) * 0.15 +
         Math.abs(gripDistance - 1.12) * 0.2;
-      if (!best || (result.body.alignedAim && !best.alignedAim) ||
-          (result.body.alignedAim === best.alignedAim && score < best.score))
+      if (!best || (result.body.viewComfort && !best.viewComfort) ||
+          (result.body.viewComfort === best.viewComfort && ((result.body.alignedAim && !best.alignedAim) ||
+          (result.body.alignedAim === best.alignedAim && score < best.score))))
         best = {
           ...result.body,
           gripDistance,
