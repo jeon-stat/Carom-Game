@@ -1,0 +1,26 @@
+import { solveShot } from './shotConstraints.js';
+
+// Entry only: search a small step around the standing feet. Every candidate
+// still passes the ordinary body, cue, bridge and collision constraints.
+export function prepareAim(options) {
+  const feet = options.fixedFeet;
+  if (!feet) return solveShot(options);
+  const d = options.direction, n = Math.hypot(d.x, d.z),
+    f = { x: d.x / n, z: d.z / n }, r = { x: -f.z, z: f.x };
+  let best = null, bestCost = Infinity;
+  for (const back of [0, .12, .24, -.12]) for (const side of [0, -.12, .12]) {
+    const fixedFeet = { x: feet.x - f.x * back + r.x * side, y: feet.y,
+      z: feet.z - f.z * back + r.z * side };
+    const g = solveShot({ ...options, fixedFeet, enumerateAngles: false });
+    if (g.blocked || !g.bridge) continue;
+    const b = g.bridge.body, c = g.contact;
+    const behind = (c.x - b.eye.x) * f.x + (c.z - b.eye.z) * f.z;
+    const pitch = Math.atan2(b.eye.y - c.y, Math.max(.01, behind));
+    const low = g.elevation <= 15;
+    const cost = b.score + Math.hypot(back, side) * .3 + (low ?
+      Math.max(0, .5 - behind) * 8 + Math.max(0, pitch - .4) * 6 +
+      (b.alignedAim ? 0 : 3) : 0);
+    if (cost < bestCost) { best = g; bestCost = cost; }
+  }
+  return best || solveShot(options);
+}

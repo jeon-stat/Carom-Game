@@ -25,6 +25,8 @@ export function fitVirtualBody(
   const cfg = human.body,
     halfX = table.length / 2 + table.railWidth,
     halfZ = table.width / 2 + table.railWidth;
+  const prior = previousBody && length(feet, previousBody.feet) < 1e-6
+    ? previousBody : null;
   const outsideX = Math.abs(feet.x) - halfX,
     outsideZ = Math.abs(feet.z) - halfZ;
   if (outsideX < human.bodyRadius && outsideZ < human.bodyRadius)
@@ -57,6 +59,7 @@ export function fitVirtualBody(
   const rejected = { arm: 0, neck: 0, head: 0, wrist: 0 };
   // Directions are derived from endpoints, not a fixed allowable shot yaw window.
   for (const targetYaw of new Set([
+    ...(prior ? [prior.torsoYaw] : []),
     aimYaw - side * cfg.stanceTwist,
     toward,
     baseYaw,
@@ -79,6 +82,7 @@ export function fitVirtualBody(
       ),
     );
     for (const bend of new Set([
+      ...(prior ? [prior.bend] : []),
       normalBend,
       clamp(requested, cfg.minimumBend, cfg.maximumBend),
       cfg.maximumBend,
@@ -297,9 +301,9 @@ export function fitVirtualBody(
               : "NORMAL";
         const temporal =
           previousBody && length(feet, previousBody.feet) < 1e-6
-            ? length(eye, previousBody.eye) * 0.35 +
-              Math.abs(wrap(torsoYaw - previousBody.torsoYaw)) * 0.04 +
-              Math.abs(bend - previousBody.bend) * 0.06
+            ? length(eye, previousBody.eye) * 4 +
+              Math.abs(wrap(torsoYaw - previousBody.torsoYaw)) * 0.4 +
+              Math.abs(bend - previousBody.bend) * 0.6
             : 0;
         const score =
           temporal +

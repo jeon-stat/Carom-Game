@@ -97,3 +97,16 @@ test("posture worker queue stays bounded and only publishes the newest pending r
   jobs.dispose();
   assert.equal(worker.terminated, true);
 });
+test('continuous aim publishes completed poses without growing the queue', () => {
+  const sent = [], received = [];
+  const worker = { postMessage: job => sent.push(job), terminate() {} };
+  const jobs = new LatestJob(worker, data => received.push(data.key), true);
+  jobs.request({key:'a'});
+  jobs.request({key:'b'});
+  jobs.request({key:'c'});
+  worker.onmessage({data:{key:'a'}});
+  assert.deepEqual(received,['a']);
+  assert.deepEqual(sent.map(j=>j.key),['a','c']);
+  worker.onmessage({data:{key:'c'}});
+  assert.deepEqual(received,['a','c']);
+});

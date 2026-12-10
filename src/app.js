@@ -19,6 +19,7 @@ import { BridgeHand } from "./bridgeHand.js";
 import { StickFigure } from "./stickFigure.js";
 import { RiggedAvatar } from "./riggedAvatar.js";
 import { solveShot } from "./shotConstraints.js";
+import { prepareAim } from "./aimEntry.js";
 import { makeStroke, strokeAt } from "./stroke.js";
 import { presets, presetPositions } from "./presets.js";
 import { DebugView } from "./debugView.js";
@@ -99,6 +100,8 @@ export async function mountGame({
     cacheKey = "",
     previousType = null,
     actualPerimeter = null,
+    aimFeet = null,
+    entryFeet = null,
     autoReturn = null,
     walking = false,
     lastTime = performance.now(),
@@ -116,16 +119,28 @@ export async function mountGame({
       type: "module",
     }),
     (data) => {
-      if (data.key !== cacheKey || busy()) return;
-      posturePending = false;
+      if (busy() || !cacheKey) return;
+      const latest = data.key === cacheKey;
+      if (!latest) {
+        // A completed yaw is useful during a continuous drag, but a result
+        // from another placement/feet/tip must never be displayed.
+        const old = JSON.parse(data.key), current = JSON.parse(cacheKey);
+        old[2] = current[2];
+        if (JSON.stringify(old) !== JSON.stringify(current)) return;
+      }
+      posturePending = !latest;
       perf.sample("postureWorkerWall", data.elapsed || 0);
       if (data.error) {
         message(data.error, "error");
         return;
       }
       geometryCache = data.geometry;
+      if (postureJobs.pending && data.geometry.bridge) {
+        postureJobs.pending.options.previousBody = data.geometry.bridge.body;
+        postureJobs.pending.options.previousType = data.geometry.bridge.type;
+      }
       placementPending = false;
-      if (data.yaw !== undefined) {
+      if (latest && data.yaw !== undefined) {
         state.yaw = data.yaw;
         state.elevation = data.geometry.elevation;
         cacheKey = geometryKey();
@@ -142,6 +157,7 @@ export async function mountGame({
       sync();
       scheduleTipMap();
     },
+    true,
   );
   addEventListener(
     "pagehide",
@@ -171,9 +187,9 @@ export async function mountGame({
   const busy = () =>
     ["calculating", "backswing", "stroke", "playing"].includes(state.phase);
   const currentFeet = () =>
-    actualPerimeter === null
+    aimFeet || (actualPerimeter === null
       ? null
-      : perimeterPoint(actualPerimeter, profile.table, human.footClearance);
+      : perimeterPoint(actualPerimeter, profile.table, human.footClearance));
   function geometryKey() {
     return JSON.stringify([
       cueBall.id,
@@ -388,7 +404,7 @@ export async function mountGame({
     state.phase = "aim";
     state.shot = null;
     state.tip = { x: 0, y: 0 };
-    actualPerimeter = null;
+    actualPerimeter = null; aimFeet = null;
     autoReturn = null;
     state.yaw = initialYaw;
     state.standing = false;
@@ -505,6 +521,7 @@ export async function mountGame({
         ? `${match.winner === 0 ? "흰 공" : "노란 공"} 승리! 새 배치로 다시 시작하세요.`
         : labels[match.last.outcome];
     cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
+    aimFeet = null; entryFeet = null;
     state.tip = { x: 0, y: 0 };
     // The new active player's cue ball determines the nearest cushion.
     autoReturn = actualPerimeter !== null && !lastTrajectory?.events?.some((e) => e.kind === "off-table")
@@ -593,11 +610,25 @@ export async function mountGame({
     if (posturePending) return;
     if (match.winner !== null || match.last?.outcome === "off-table") return;
     resultMessage = "";
-    if (state.standing && geometry().blocked) {
+    const entry = state.standing ? prepareAim({ ball: cueBall, balls,
+      direction: forward(), tip: state.tip, requestedElevation: state.elevation,
+      profile, human, handedness: state.handedness, style: state.style,
+      fixedFeet: currentFeet() }) : null;
+    if (entry?.blocked) {
       message(
         "현재 자리에서는 조준할 수 없습니다. 일어선 채 자리를 옮겨 주세요.",
       );
       return;
+    }
+    if (entry?.bridge) {
+      entryFeet = currentFeet() ? { ...currentFeet() } : null;
+      aimFeet = { ...entry.bridge.body.feet };
+      actualPerimeter = entry.bridge.body.perimeter;
+      geometryCache = entry;
+      state.elevation = entry.elevation;
+      previousType = entry.bridge.type;
+      cacheKey = geometryKey();
+      headBlend = 0;
     }
     state.standing = !state.standing;
     if (!state.standing) state.retreat = 0;
@@ -684,6 +715,7 @@ export async function mountGame({
     if (state.standing || state.space) {
       if (match.last?.outcome !== "off-table" && match.winner === null)
         resultMessage = "";
+      aimFeet = null;
       actualPerimeter += dx * human.standingDragMetresPerPixel;
       const feet = currentFeet();
       state.yaw = Math.atan2(
@@ -968,7 +1000,7 @@ export async function mountGame({
       );
     // Keep the existing hand geometry for collision diagnostics only.
     hand.group.visible = false;
-    const feet =
+    const solvedFeet =
       currentFeet() ||
       g.bridge?.body.feet ||
       perimeterPoint(
@@ -980,6 +1012,11 @@ export async function mountGame({
         profile.table,
         human.footClearance,
       );
+    const entryMix = headBlend * headBlend * (3 - 2 * headBlend);
+    const feet = entryFeet && !observing && headBlend < 1
+      ? { x: entryFeet.x + (solvedFeet.x - entryFeet.x) * entryMix,
+          y: solvedFeet.y, z: entryFeet.z + (solvedFeet.z - entryFeet.z) * entryMix }
+      : solvedFeet;
     avatar.update({
       body: g.bridge?.body, bridge: g.bridge, axis, pull, feet,
       standing: observing || !aimingReady,
@@ -1120,31 +1157,9 @@ export async function mountGame({
           offset.y * u,
         offset.z * u,
       );
-      if (u < 1 || !initialized) headOffset.copy(desiredHead);
-      else {
-        headOffset.lerp(desiredHead, 1 - Math.exp(-dt * 24));
-        const shoulder = g.bridge.body.shoulders;
-        const neck = new THREE.Vector3(
-          feet.x + headOffset.x - shoulder.x,
-          headOffset.y - shoulder.y,
-          feet.z + headOffset.z - shoulder.z,
-        );
-        if (neck.length() > human.neckReach) {
-          neck.setLength(human.neckReach);
-          headOffset.set(
-            shoulder.x + neck.x - feet.x,
-            shoulder.y + neck.y,
-            shoulder.z + neck.z - feet.z,
-          );
-        }
-      }
+      headOffset.copy(desiredHead);
       if (u < 1) look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
-      else if (!initialized) look.set(focus.x, focus.y, focus.z);
-      else
-        look.lerp(
-          new THREE.Vector3(focus.x, focus.y, focus.z),
-          1 - Math.exp(-dt * 24),
-        );
+      else look.set(focus.x, focus.y, focus.z);
     } else {
       headOffset.lerp(offset, mix);
       look.lerp(new THREE.Vector3(focus.x, focus.y, focus.z), mix);
@@ -1285,6 +1300,7 @@ export async function mountGame({
     }
   }
   function place(positions) {
+    aimFeet = null; entryFeet = null;
     autoReturn = null;
     state.lookMode = false;
     state.lookYaw = 0;
@@ -1339,6 +1355,7 @@ export async function mountGame({
       state.shot = null;
       state.phase = "aim";
       state.tip = { x: p.tip?.[0] || 0, y: p.tip?.[1] || 0 };
+      aimFeet = null;
       actualPerimeter = p.feet
         ? perimeterCoordinate(
             { x: p.feet[0], z: p.feet[1] },

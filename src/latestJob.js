@@ -1,13 +1,14 @@
 // At most one active job and one replaceable latest request. No unbounded queue.
 export class LatestJob {
-  constructor(worker, receive) {
+  constructor(worker, receive, publishActive = false) {
     this.worker = worker;
     this.receive = receive;
+    this.publishActive = publishActive;
     this.active = null;
     this.pending = null;
     worker.onmessage = ({ data }) => {
       this.active = null;
-      if (!this.pending) this.receive(data);
+      if (this.publishActive || !this.pending) this.receive(data);
       this.flush();
     };
     worker.onerror = () => {

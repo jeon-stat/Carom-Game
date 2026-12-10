@@ -138,7 +138,7 @@ export class RiggedAvatar {
   // The body solver can switch discrete pose candidates. Smooth their visual
   // rotations only; physics, camera and cue targets remain authoritative.
   const alpha=1-Math.exp(-Math.max(0,Math.min(dt,.1))*16);
-  if(previous)for(const [n,b] of Object.entries(this.bones)){const target=b.quaternion.clone();b.quaternion.copy(previous.bones[n]).slerp(target,alpha)}
+  if(previous && !firstPerson)for(const [n,b] of Object.entries(this.bones)){const target=b.quaternion.clone();b.quaternion.copy(previous.bones[n]).slerp(target,alpha)}
   this.previousPose={key:poseKey,bones:Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]))};
   this.group.updateMatrixWorld(true);
   if(firstPerson&&!standing&&body&&bridge){

@@ -1,5 +1,7 @@
 // Real layouts and fixed feet. No override of body type, eye, reach or collisions.
 export const bodyPresets = [
+  { id: "body-near-entry", name: "C00 가까운 수구 · 조준 진입", white: [0, -.4],
+    feet: [0, -.995], yaw: 0, elevation: 4 },
   {
     id: "body-normal",
     name: "C01 일반 · 같은 발",
