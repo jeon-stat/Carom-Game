@@ -42,3 +42,14 @@ test('first-person mesh keeps only triangles weighted to selected arm bones',()=
   assert.deepEqual(Array.from(filtered.index.array),[0,1,2]);
   assert.equal(g.index.count,6);
 });
+
+import {slimArmGeometry} from '../src/riggedAvatar.js';
+test('first-person arm becomes thinner without shortening its axis',()=>{
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute([1,2,0,0,4,2,0,0,0],3));
+ g.setIndex([0,1,2]);
+ slimArmGeometry(g,new THREE.Vector3(0,0,0),new THREE.Vector3(0,5,0),.6);
+ const p=g.getAttribute('position');
+ assert.ok(Math.abs(p.getX(0)-.6)<1e-6);assert.equal(p.getY(0),2);
+ assert.ok(Math.abs(p.getZ(1)-1.2)<1e-6);assert.equal(p.getY(1),4);
+});

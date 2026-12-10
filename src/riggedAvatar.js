@@ -2,8 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { twoLink } from './stickFigure.js';
 
-// Keep the asset's original vertices, weights, skeleton and material. Only the
-// triangle index buffer is filtered to hide the body from the local player.
+// Preserve the original skeleton and material; isolate the local bridge arm.
 export function armGeometry(source, joints){
  const geo=source.clone(), index=source.index, skin=source.getAttribute('skinIndex'), weights=source.getAttribute('skinWeight');
  const influences=(v)=>{let sum=0;for(let k=0;k<4;k++)if(joints.has(skin.getComponent(v,k)))sum+=weights.getComponent(v,k);return sum};
@@ -11,6 +10,18 @@ export function armGeometry(source, joints){
  for(let i=0;i<index.count;i+=3){const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);if(influences(a)>=.5&&influences(b)>=.5&&influences(c)>=.5)indices.push(a,b,c)}
  if(!indices.length)throw new Error('The selected arm contains no mesh triangles');
  geo.setIndex(indices);return geo;
+}
+
+// Narrow only the first-person copy around the original forearm axis.
+// The shipped source mesh and its skeleton remain untouched.
+export function slimArmGeometry(geometry,start,end,ratio){
+ const position=geometry.getAttribute('position'),axis=end.clone().sub(start).normalize(),p=new THREE.Vector3();
+ for(let i=0;i<position.count;i++){
+  p.fromBufferAttribute(position,i);const delta=p.clone().sub(start),along=delta.dot(axis);
+  const radial=delta.addScaledVector(axis,-along);
+  p.addScaledVector(radial,ratio-1);position.setXYZ(i,p.x,p.y,p.z);
+ }
+ position.needsUpdate=true;geometry.computeVertexNormals();return geometry;
 }
 
 // PolyOne Studio CC BY 4.0 skinned character. The game owns the stance and cue.
@@ -31,13 +42,18 @@ export class RiggedAvatar {
   this.bones=Object.fromEntries(Object.entries(names).map(([k,v])=>[k,original[v]]));
   if(Object.values(this.bones).some(x=>!x))throw new Error('PolyOne stickman skeleton is incomplete');
   this.rest=Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]));
-  this.scale=1.7/1.7952804565429688;this.group.scale.setScalar(this.scale);
+  this.scale=1.60/1.7952804565429688;this.group.scale.setScalar(this.scale);
+  this.group.updateMatrixWorld(true);
   this.firstPersonArms={};
   for(const side of ['Left','Right']){
    const selected=new Set([side+'ForeArm_09',side+'Hand_010'].map(n=>n.replace('RightArm_08','RightArm_012').replace('RightForeArm_09','RightForeArm_013').replace('RightHand_010','RightHand_014')));
    const skeleton=this.mesh.skeleton, ids=new Set(skeleton.bones.map((b,i)=>selected.has(b.name)?i:-1).filter(i=>i>=0));
    if(ids.size!==2)throw new Error('Cannot locate bridge arm joints in PolyOne mesh');
-   const geometry=armGeometry(this.mesh.geometry,ids), arm=new THREE.SkinnedMesh(geometry,this.mesh.material);
+   const geometry=armGeometry(this.mesh.geometry,ids);
+   const start=this.mesh.worldToLocal(this.point(side+'LowerArm'));
+   const end=this.mesh.worldToLocal(this.point(side+'Hand'));
+   slimArmGeometry(geometry,start,end,.60);
+   const arm=new THREE.SkinnedMesh(geometry,this.mesh.material);
    arm.position.copy(this.mesh.position);arm.quaternion.copy(this.mesh.quaternion);arm.scale.copy(this.mesh.scale);
    arm.bind(skeleton,this.mesh.bindMatrix);arm.bindMode=this.mesh.bindMode;arm.frustumCulled=false;arm.castShadow=true;
    arm.visible=false;this.mesh.parent.add(arm);this.firstPersonArms[side]=arm;

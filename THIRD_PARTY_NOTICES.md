@@ -68,4 +68,4 @@ or assets is copied, vendored or imported into this project.
 licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 Source: https://sketchfab.com/3d-models/free-pack-stick-man-rigged-29e53f85cf1641c7a602af7fc02356b2
 Author: https://sketchfab.com/polyone
-The original GLB is retained unchanged. The game scales and poses it at runtime.
+The original GLB is retained unchanged. The game scales and poses it at runtime, and narrows a separately filtered first-person arm mesh at runtime.
