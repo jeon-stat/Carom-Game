@@ -82,26 +82,20 @@ test("central hit follows aim; diagnostic v0 equals the unchanged simulation imp
       else assert.ok(Math.abs(horizontalError(v, f.direction)) > 0.01);
     }
 });
-test("standing view keeps the same feet and fits the table corners for representative desktop stances", () => {
-  for (const feet of [
-    { x: 0, z: -1 },
-    { x: 1.7, z: 0 },
-    { x: 1.7, z: -1 },
-  ]) {
-    const s = standingView(feet, p.table, h, 16 / 9);
-    assert.equal(s.eye.x, feet.x);
-    assert.equal(s.eye.z, feet.z);
-    const c = new T.PerspectiveCamera(s.fov, 16 / 9, 0.015, 40);
-    c.position.set(s.eye.x, s.eye.y, s.eye.z);
-    c.lookAt(0, 0, 0);
-    c.updateMatrixWorld(true);
-    for (const x of [-p.table.length / 2, p.table.length / 2])
-      for (const z of [-p.table.width / 2, p.table.width / 2]) {
-        const q = new T.Vector3(x, 0, z).project(c);
-        assert.ok(Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1);
-      }
-  }
+test("standing eye FOV stays fixed at every position and aspect without moving the eye", () => {
+  for(const aspect of [4/3,16/9,21/9,19.5/9,9/16])
+    for(const feet of [{x:0,z:-1},{x:1.7,z:0},{x:1.7,z:-1},{x:-1.7,z:1}]) {
+      const s=standingView(feet,p.table,h,aspect);
+      assert.equal(s.eye.x,feet.x);assert.equal(s.eye.z,feet.z);
+      assert.equal(s.eye.y,h.standingEyeHeight-p.table.height);
+      assert.equal(s.fov,h.standingFieldOfView);
+      const c=new T.PerspectiveCamera(s.fov,aspect,.015,40);
+      c.position.set(s.eye.x,s.eye.y,s.eye.z);c.up.set(0,1,0);c.lookAt(0,0,0);
+      c.updateMatrixWorld(true);
+      assert.ok(c.projectionMatrix.elements.every(Number.isFinite));
+    }
 });
+
 
 test("stance is independent of display FOV; asynchronous range enumeration cannot change selected shot", () => {
   const b = { ...ball, position: { x: 0, y: ball.radius, z: -0.35 } },

@@ -52,45 +52,5 @@ export function standingView(feet, table, human, aspect) {
     y: human.standingEyeHeight - table.height,
     z: feet.z,
   };
-  const focus = { x: 0, y: 0, z: 0 },
-    delta = { x: -eye.x, y: -eye.y, z: -eye.z },
-    n = Math.hypot(delta.x, delta.y, delta.z);
-  const f = { x: delta.x / n, y: delta.y / n, z: delta.z / n },
-    rn = Math.hypot(f.x, f.z),
-    r = { x: -f.z / rn, y: 0, z: f.x / rn };
-  const u = {
-    x: r.y * f.z - r.z * f.y,
-    y: r.z * f.x - r.x * f.z,
-    z: r.x * f.y - r.y * f.x,
-  };
-  let ratio = 0;
-  for (const x of [
-    -table.length / 2 - table.railWidth,
-    table.length / 2 + table.railWidth,
-  ])
-    for (const z of [
-      -table.width / 2 - table.railWidth,
-      table.width / 2 + table.railWidth,
-    ]) {
-      const v = { x: x - eye.x, y: table.cushionHeight - eye.y, z: z - eye.z },
-        dot = (a) => v.x * a.x + v.y * a.y + v.z * a.z,
-        depth = dot(f);
-      if (depth > 0)
-        ratio = Math.max(
-          ratio,
-          Math.abs(dot(u)) / depth,
-          Math.abs(dot(r)) / depth / aspect,
-        );
-    }
-  return {
-    eye,
-    focus,
-    fov: Math.min(
-      human.standingFieldOfView,
-      Math.max(
-        human.aimFieldOfView,
-        (2 * Math.atan(ratio * 1.04) * 180) / Math.PI,
-      ),
-    ),
-  };
+  return { eye, focus: { x: 0, y: 0, z: 0 }, fov: human.standingFieldOfView };
 }

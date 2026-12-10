@@ -784,3 +784,17 @@ input[type="range"] {
     display: none;
   }
 }
+
+/* Narrow portrait screens keep the three mode controls clear of the tip pad. */
+@media (max-width: 500px) and (orientation: portrait) {
+  .status-wrap { top: 90px; }
+  .action-control {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #shootButton { grid-column: 1 / -1; width: 100%; min-width: 0; }
+  #lookButton, #handButton, #viewButton { min-width: 0; padding: 8px 4px; font-size: 11px; }
+  .shot-options { bottom: 150px; }
+  .bridge-label { bottom: 205px; }
+}

@@ -36,6 +36,14 @@ export async function mountGame({
   const human = await fetch(
     new URL("../assets/player-profile.json", import.meta.url),
   ).then((r) => r.json());
+  // Local review only; production uses the configured fixed eye FOV.
+  const reviewFov = Number(new URLSearchParams(location.search).get('reviewFov'));
+  if (location.hostname === '127.0.0.1' && [45,50,55,60].includes(reviewFov)) {
+    human.standingFieldOfView = human.aimFieldOfView = reviewFov;
+  }
+  camera.up.set(0, 1, 0);
+  camera.fov = human.aimFieldOfView;
+  camera.updateProjectionMatrix();
   const perf = new FrameProfiler(renderer, "body-posture-v2");
   const $ = (id) => document.getElementById(id),
     canvas = $("scene"),
@@ -251,82 +259,81 @@ export async function mountGame({
     return geometryCache;
   }
   function message(text, kind = "info") {
-    $("statusText").textContent = text;
-    $("statusText").dataset.kind = kind;
+    uiText($("statusText"), text);
+    if ($("statusText").dataset.kind !== kind) $("statusText").dataset.kind = kind;
   }
   function sync() {
     return perf.measure("ui", syncImpl);
+  }
+  function uiText(element, value) {
+    const text = String(value);
+    if (element.textContent !== text) element.textContent = text;
+  }
+  function uiDisabled(element, value) {
+    if (element.disabled !== Boolean(value)) element.disabled = Boolean(value);
   }
   function syncImpl() {
     const g = geometry(),
       locked = busy(),
       standing = state.standing || state.space;
-    $("app").dataset.posePending = String(posturePending);
-    $("scoreWhite").textContent = match.scores[0];
-    $("scoreYellow").textContent = match.scores[1];
-    $("matchTurn").textContent =
-      match.winner !== null
+    uiText($("scoreWhite"), match.scores[0]);
+    uiText($("scoreYellow"), match.scores[1]);
+    uiText($("matchTurn"), match.winner !== null
         ? `${match.winner === 0 ? "흰 공" : "노란 공"} 승리`
-        : `${match.turn === 0 ? "흰 공" : "노란 공"} 차례 · 연속 ${match.streak}`;
-    $("matchGoal").textContent = match.target;
-    shoot.disabled =
-      match.winner !== null ||
+        : `${match.turn === 0 ? "흰 공" : "노란 공"} 차례 · 연속 ${match.streak}`);
+    uiText($("matchGoal"), match.target);
+    uiDisabled(shoot, match.winner !== null ||
       match.last?.outcome === "off-table" ||
       locked ||
-      posturePending ||
+      placementPending ||
       state.lookMode ||
       standing ||
       g.blocked ||
       walking ||
       headBlend < 1 ||
-      $("reviewView").value !== "eye";
-    $("targetScore").disabled = locked;
-    $("lookButton").disabled =
-      locked || standing || headBlend < 1 || posturePending;
-    $("lookButton").setAttribute("aria-pressed", String(state.lookMode));
-    $("lookButton").textContent = state.lookMode ? "시선 복귀" : "시선 전환";
-    spin.disabled = locked || state.lookMode;
-    $("centerTip").disabled = locked || state.lookMode;
-    $("undoButton").disabled = locked || !history.length;
-    $("viewButton").disabled =
-      posturePending ||
+      $("reviewView").value !== "eye");
+    uiDisabled($("targetScore"), locked);
+    uiDisabled($("lookButton"), locked || standing || headBlend < 1 || placementPending);
+    if ($("lookButton").getAttribute("aria-pressed") !== String(state.lookMode))
+      $("lookButton").setAttribute("aria-pressed", String(state.lookMode));
+    uiText($("lookButton"), state.lookMode ? "시선 복귀" : "시선 전환");
+    uiDisabled(spin, locked || state.lookMode);
+    uiDisabled($("centerTip"), locked || state.lookMode);
+    uiDisabled($("undoButton"), locked || !history.length);
+    uiDisabled($("viewButton"), placementPending ||
       state.phase === "calculating" ||
       state.phase === "backswing" ||
-      state.phase === "stroke";
-    $("viewButton").textContent = standing ? "조준하기" : "일어서기";
-    $("viewButton").setAttribute("aria-pressed", String(standing));
-    $("aimHint").textContent = state.lookMode
+      state.phase === "stroke");
+    uiText($("viewButton"), standing ? "조준하기" : "일어서기");
+    if ($("viewButton").getAttribute("aria-pressed") !== String(standing))
+      $("viewButton").setAttribute("aria-pressed", String(standing));
+    uiText($("aimHint"), state.lookMode
       ? "드래그 · 시선 이동 / 시선 복귀 후 타격"
       : standing
         ? "좌우 드래그 · 당구대 둘레 자리 이동"
-        : "좌우 드래그 · 현재 자리에서 정밀 조준";
-    $("elevation").disabled = locked || state.lookMode;
-    $("applyPreset").disabled = locked;
-    $("applyPositions").disabled = locked;
-    $("angleValue").textContent =
-      `${g.elevation.toFixed(0)}°${state.elevation < g.minElevation ? " · 자동" : ""}`;
+        : "좌우 드래그 · 현재 자리에서 정밀 조준");
+    uiDisabled($("elevation"), locked || state.lookMode);
+    uiDisabled($("applyPreset"), locked);
+    uiDisabled($("applyPositions"), locked);
+    uiText($("angleValue"), `${g.elevation.toFixed(0)}°${state.elevation < g.minElevation ? " · 자동" : ""}`);
     $("elevation").max = profile.cue.maxElevation;
-    $("angleRange").textContent = g.angleRanges?.length
+    uiText($("angleRange"), g.angleRanges?.length
       ? `가능 각도 ${g.angleRanges.map((r) => (r[0] === r[1] ? `${r[0]}°` : `${r[0]}–${r[1]}°`)).join(" · ")}`
       : g.blocked
         ? `최소 ${g.minElevation}° · 현재 자세 불가`
-        : "각도 범위 계산 중";
-    $("speedRange").textContent =
-      `최대 ${(g.maxSpeed || 0).toFixed(1)} m/s · 안정 ${(g.comfortableSpeed || 0).toFixed(1)} m/s`;
+        : "각도 범위 계산 중");
+    uiText($("speedRange"), `최대 ${(g.maxSpeed || 0).toFixed(1)} m/s · 안정 ${(g.comfortableSpeed || 0).toFixed(1)} m/s`);
     $("stepBack").hidden = true;
-    $("stepBack").disabled =
-      state.phase === "calculating" ||
+    uiDisabled($("stepBack"), state.phase === "calculating" ||
       state.phase === "backswing" ||
-      state.phase === "stroke";
-    $("stepBack").textContent =
-      state.retreat >= 1.4 ? "자리로 돌아가기" : "뒤로 한 걸음";
-    $("handButton").disabled = locked || state.lookMode;
-    $("handButton").textContent = state.handedness === 1 ? "오른손" : "왼손";
-    $("bridgeLabel").textContent = g.bridge
+      state.phase === "stroke");
+    uiText($("stepBack"), state.retreat >= 1.4 ? "자리로 돌아가기" : "뒤로 한 걸음");
+    uiDisabled($("handButton"), locked || state.lookMode);
+    uiText($("handButton"), state.handedness === 1 ? "오른손" : "왼손");
+    uiText($("bridgeLabel"), g.bridge
       ? `${bridgeLabels[g.bridge.kind] || bridgeNames[g.bridge.type]} 브리지 · ${g.elevation.toFixed(1)}°`
-      : "자세를 바꿔 주세요";
-    $("shootLabel").textContent =
-      match.winner !== null
+      : "자세를 바꿔 주세요");
+    uiText($("shootLabel"), match.winner !== null
         ? "경기 종료"
         : match.last?.outcome === "off-table"
           ? "새 배치 필요"
@@ -340,13 +347,12 @@ export async function mountGame({
                   ? "타격 불가"
                   : state.phase === "pull"
                     ? "놓으면 타격"
-                    : "당겨서 치기";
+                    : "당겨서 치기");
     $("powerFill").style.width =
       state.phase === "pull" ? `${state.pull * 100}%` : "0%";
-    $("powerLabel").textContent =
-      state.phase === "pull"
+    uiText($("powerLabel"), state.phase === "pull"
         ? `${Math.round(state.pull * 100)}% · 오른쪽으로 밀면 취소`
-        : `최대 ${Math.round((g.blocked ? 0 : limitPull(1)) * 100)}% · ← 당기기`;
+        : `최대 ${Math.round((g.blocked ? 0 : limitPull(1)) * 100)}% · ← 당기기`);
     $("powerLimit").style.left = `${(g.blocked ? 0 : limitPull(1)) * 100}%`;
     $("comfortableLimit").style.left =
       `${Math.max(0, ((Math.max(profile.cue.minSpeed, g.comfortableSpeed || 0) - profile.cue.minSpeed) / (profile.cue.maxSpeed - profile.cue.minSpeed)) ** (1 / 1.35)) * 100}%`;
@@ -810,7 +816,7 @@ export async function mountGame({
     }
   };
   shoot.onpointerdown = (e) => {
-    if (shoot.disabled || e.button !== 0) return;
+    if (shoot.disabled || posturePending || e.button !== 0) return;
     pullPointer = { id: e.pointerId, x: e.clientX, cancel: false };
     state.phase = "pull";
     state.pull = limitPull(0.42);
@@ -1399,11 +1405,13 @@ export async function mountGame({
       message("개발자 검토 시점 · 타격과 조준 입력 정지");
   };
   function resize() {
-    camera.aspect = innerWidth / innerHeight;
+    const {width, height} = canvas.getBoundingClientRect();
+    camera.aspect = width / Math.max(1, height);
     camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   }
   window.addEventListener("resize", resize);
+  window.visualViewport?.addEventListener("resize", resize);
   perf.bind({
     prepare() {
       reset();
