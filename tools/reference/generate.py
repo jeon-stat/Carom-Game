@@ -60,12 +60,16 @@ for i in range(30):
 shots=[]
 for name,tip,positions,direction,elevation in [
     ('straight',[0,0],[('white',0,-.35)],[0,1],0),
-    ('headon',[0,0],[('white',0,-.35),('red',0,.08)],[0,1],0),
+    # Larger 65.5mm balls on the smaller bed also trigger the reference's
+    # collinear re-contact spacer in centre/follow shots. Keep full-shot
+    # comparisons noncollinear; exact head-on is retained below through 0.5s
+    # and in the engine's full position-continuity regression.
+    ('near-headon',[0,0],[('white',0,-.35),('red',.015,.08)],[0,1],0),
     # A slight cut avoids pooltool 0.6.0's degenerate collinear re-contact
     # positioning path. The exact head-on draw is tested for continuous motion
     # independently in tests/physics.test.mjs, rather than copying that spacer.
     ('draw-cut',[0,-.55],[('white',0,-.10),('red',.015,.14)],[0,1],0),
-    ('follow',[0,.55],[('white',0,-.10),('red',0,.14)],[0,1],0),
+    ('follow-cut',[0,.55],[('white',0,-.10),('red',.015,.14)],[0,1],0),
     ('left',[-.45,0],[('white',0,.25)],[0,1],0),
     ('right',[.45,0],[('white',0,.25)],[0,1],0),
     ('three-balls',[.25,-.25],[('white',-.72,-.18),('red',.32,.12),('yellow',.82,-.28)],[1.04,.30],3),
