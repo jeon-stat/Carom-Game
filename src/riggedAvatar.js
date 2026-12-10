@@ -44,11 +44,11 @@ export class RiggedAvatar {
   this.rest=Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]));
   this.scale=1.60/1.7952804565429688;this.group.scale.setScalar(this.scale);
   this.group.updateMatrixWorld(true);
-  this.firstPersonArms={};
+  this.firstPersonArms={};this.handVertices={};
   for(const side of ['Left','Right']){
-   const selected=new Set([side+'ForeArm_09',side+'Hand_010'].map(n=>n.replace('RightArm_08','RightArm_012').replace('RightForeArm_09','RightForeArm_013').replace('RightHand_010','RightHand_014')));
+   const selected=new Set([side+'Arm_08',side+'ForeArm_09',side+'Hand_010'].map(n=>n.replace('RightArm_08','RightArm_012').replace('RightForeArm_09','RightForeArm_013').replace('RightHand_010','RightHand_014')));
    const skeleton=this.mesh.skeleton, ids=new Set(skeleton.bones.map((b,i)=>selected.has(b.name)?i:-1).filter(i=>i>=0));
-   if(ids.size!==2)throw new Error('Cannot locate bridge arm joints in PolyOne mesh');
+   if(ids.size!==3)throw new Error('Cannot locate bridge arm joints in PolyOne mesh');
    const geometry=armGeometry(this.mesh.geometry,ids);
    const start=this.mesh.worldToLocal(this.point(side+'LowerArm'));
    const end=this.mesh.worldToLocal(this.point(side+'Hand'));
@@ -57,6 +57,12 @@ export class RiggedAvatar {
    arm.position.copy(this.mesh.position);arm.quaternion.copy(this.mesh.quaternion);arm.scale.copy(this.mesh.scale);
    arm.bind(skeleton,this.mesh.bindMatrix);arm.bindMode=this.mesh.bindMode;arm.frustumCulled=false;arm.castShadow=true;
    arm.visible=false;this.mesh.parent.add(arm);this.firstPersonArms[side]=arm;
+   const handId=skeleton.bones.indexOf(this.bones[side+'Hand']);
+   const skin=geometry.getAttribute('skinIndex'),weights=geometry.getAttribute('skinWeight');
+   const unique=new Set(geometry.index.array),vertices=[];
+   for(const v of unique){let w=0;for(let k=0;k<4;k++)if(skin.getComponent(v,k)===handId)w+=weights.getComponent(v,k);if(w>.5)vertices.push(v)}
+   const stride=Math.max(1,Math.ceil(vertices.length/80));
+   this.handVertices[side]=vertices.filter((_,i)=>i%stride===0);
   }
   this.target=new THREE.Vector3();this.visible=false;
  }
@@ -123,5 +129,25 @@ export class RiggedAvatar {
    }
   }
   this.group.updateMatrixWorld(true);
+  if(firstPerson&&!standing&&body&&bridge){
+   // Snap the visual hand-tip surface, rather than the wrist bone, to the
+   // lower side of the cue at the existing bridge support point.
+   const side=handedness===-1?'Right':'Left',arm=this.firstPersonArms[side];
+   const lower=this.point(side+'LowerArm'),hand=this.point(side+'Hand');
+   const forward=hand.clone().sub(lower).normalize(),samples=[];let farthest=-Infinity;
+   arm.skeleton.update();
+   for(const i of this.handVertices[side]){
+    const p=new THREE.Vector3().fromBufferAttribute(arm.geometry.getAttribute('position'),i);
+    arm.applyBoneTransform(i,p);arm.localToWorld(p);
+    const along=p.clone().sub(hand).dot(forward);farthest=Math.max(farthest,along);samples.push({p,along});
+   }
+   const cueAxis=axis.clone().normalize();
+   let down=new THREE.Vector3(0,-1,0).addScaledVector(cueAxis,cueAxis.y);
+   if(down.lengthSq()<1e-6)down=new THREE.Vector3(1,0,0).addScaledVector(cueAxis,-cueAxis.x);
+   const target=new THREE.Vector3(bridge.support.x,bridge.support.y,bridge.support.z).addScaledVector(down.normalize(),.008);
+   let tip=null,best=Infinity;
+   for(const sample of samples)if(sample.along>=farthest-.012){const d=sample.p.distanceToSquared(target);if(d<best){tip=sample.p;best=d}}
+   if(tip){this.group.position.add(target.clone().sub(tip));this.group.updateMatrixWorld(true)}
+  }
  }
 }
