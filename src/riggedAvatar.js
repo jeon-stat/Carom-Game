@@ -21,7 +21,7 @@ export function slimArmGeometry(geometry,start,end,ratio){
   const radial=delta.addScaledVector(axis,-along);
   p.addScaledVector(radial,ratio-1);position.setXYZ(i,p.x,p.y,p.z);
  }
- position.needsUpdate=true;geometry.computeVertexNormals();return geometry;
+ position.needsUpdate=true;return geometry;
 }
 
 // PolyOne Studio CC BY 4.0 skinned character. The game owns the stance and cue.
@@ -32,7 +32,7 @@ export class RiggedAvatar {
  }
  constructor(scene,model) {
   this.group=new THREE.Group();scene.add(this.group);this.group.add(model);this.model=model;
-  const names={Hips:'Root_00',Spine:'Spine_01',Chest:'Spine1_02',
+  const names={Hips:'Root_00',Spine:'Spine_01',Chest:'Spine1_02',UpperChest:'Spine2_03',
    LeftUpperArm:'LeftArm_08',LeftLowerArm:'LeftForeArm_09',LeftHand:'LeftHand_010',
    RightUpperArm:'RightArm_012',RightLowerArm:'RightForeArm_013',RightHand:'RightHand_014',
    LeftUpperLeg:'LeftUpLeg_015',LeftLowerLeg:'LeftLeg_016',LeftFoot:'LeftFoot_017',
@@ -96,10 +96,24 @@ export class RiggedAvatar {
    }
   } else {
    const chest=new THREE.Vector3(body.chest.x,body.chest.y,body.chest.z);
-   this.aim('Spine','Chest',chest);this.group.updateMatrixWorld(true);
+   // Share the bend between adjacent spine bones so the waist does not fold
+   // at a single joint and the pelvis keeps its original proportions.
+   this.aim('Spine','Chest',chest);
+   this.bones.Spine.quaternion.slerp(this.rest.Spine,.5);
+   this.group.updateMatrixWorld(true);
+   this.aim('Chest','UpperChest',chest);
+   this.group.updateMatrixWorld(true);
    const side=handedness===-1?'Right':'Left',other=side==='Left'?'Right':'Left';
-   const support=new THREE.Vector3(bridge.support.x,bridge.support.y-.025,bridge.support.z);
+   const support=new THREE.Vector3(bridge.support.x,bridge.support.y-.060,bridge.support.z);
    const grip=new THREE.Vector3(body.grip.x,body.grip.y,body.grip.z).addScaledVector(axis,-pull);
+   // The 1.6m display rig can be shorter than the independent 1.7m shot rig.
+   // Re-anchor only the hidden first-person visual skeleton toward the support;
+   // never change shot geometry, camera or the visible third-person body.
+   if(firstPerson){
+    const a=this.point(side+'UpperArm'),b=this.point(side+'LowerArm'),c=this.point(side+'Hand');
+    const reach=a.distanceTo(b)+b.distanceTo(c), delta=support.clone().sub(a), distance=delta.length();
+    if(distance>reach*.98){this.group.position.addScaledVector(delta.normalize(),distance-reach*.98);this.group.updateMatrixWorld(true)}
+   }
    const bridgeReachable=this.limb(side,side+'UpperArm',side+'LowerArm',side+'Hand',support,new THREE.Vector3(0,-1,0).addScaledVector(right,-.4));
    const gripReachable=this.limb(other,other+'UpperArm',other+'LowerArm',other+'Hand',grip,new THREE.Vector3(0,1,0));
    this.diagnostics={bridgeReachable,gripReachable};
