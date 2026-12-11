@@ -27,7 +27,7 @@ export function resolveShot(match, events, rules = DEFAULT_RULES) {
   const off = (events || []).some((e) => e.kind === "off-table");
   const foul = hits.has(opponent),
     scored = hits.has("red") && hits.has("red2");
-  const outcome = foul ? "foul" : off ? "off-table" : scored ? "score" : "foul",
+  const outcome = foul ? "foul" : off ? "off-table" : scored ? "score" : hits.size === 0 ? "foul" : "miss",
     scores = [...match.scores];
   if (outcome === "foul") scores[match.turn] -= rules.foulPenalty;
   if (outcome === "score") scores[match.turn] += rules.point;

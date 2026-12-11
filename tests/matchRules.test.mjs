@@ -25,10 +25,10 @@ test("opponent contact overrides both reds and can produce a negative score", ()
   assert.deepEqual(m.scores, [-1, -1]);
   assert.equal(m.turn, 0);
 });
-test("only direct cue contacts count and failing to hit both reds is a foul", () => {
+test("only direct cue contacts count and one red is a miss", () => {
   let m = resolveShot(newMatch(), [hit("white", "red"), hit("red", "red2")]);
-  assert.equal(m.last.outcome, "foul");
-  assert.deepEqual(m.scores, [-1, 0]);
+  assert.equal(m.last.outcome, "miss");
+  assert.deepEqual(m.scores, [0, 0]);
   assert.equal(m.turn, 1);
   m = resolveShot(m, [hit("yellow", "red"), hit("yellow", "red2")]);
   assert.equal(m.scores[1], 1);
@@ -44,12 +44,12 @@ test("off-table prevents an ordinary score", () => {
   assert.equal(m.turn, 1);
 });
 
-test("zero and one red both deduct a point, including yellow's turn", () => {
+test("no contact deducts a point; one red does not, including yellow's turn", () => {
   let m = resolveShot(newMatch(), []);
   assert.equal(m.last.outcome, "foul");
   assert.deepEqual(m.scores, [-1, 0]);
   m = resolveShot(m, [hit("yellow", "red")]);
-  assert.equal(m.last.outcome, "foul");
-  assert.deepEqual(m.scores, [-1, -1]);
+  assert.equal(m.last.outcome, "miss");
+  assert.deepEqual(m.scores, [-1, 0]);
   assert.equal(m.turn, 0);
 });
