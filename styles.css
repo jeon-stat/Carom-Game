@@ -685,4 +685,3 @@ body.shell-main #hudNotice {visibility:hidden}
 #ballEditor {display:block;width:100%;height:auto;touch-action:none;cursor:grab;margin:12px 0;border:0}
 #ballEditor:active {cursor:grabbing}
 #placementError {min-height:1.8em}
-
