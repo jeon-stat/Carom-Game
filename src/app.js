@@ -1,3 +1,4 @@
+import {BallPlacement,practiceOpening} from './ballPlacement.js';
 import {GameShell} from './gameShell.js';
 import {finishSessionShot} from './session.js';
 import { GameHud } from "./gameHud.js";
@@ -446,7 +447,8 @@ export async function mountGame({
   function reset() {
     pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;lastCueTurn=0;fps?.resetInput();
     match = newMatch(Number($("targetScore").value) || 10);
-    cueBall = ballLookup.get("white");
+    match.turn = 1;
+    cueBall = ballLookup.get("yellow");
     resultMessage = "";
     cacheKey = "";
     pendingAimEvent = null;
@@ -459,7 +461,7 @@ export async function mountGame({
     state.tip = { x: 0, y: 0 };
     actualPerimeter = null; aimFeet = null; freeFeet = null; aimAnchor = null; geometryCache=null;fps?.endStroke();
     autoReturn = null;
-    state.yaw = initialYaw;
+    state.yaw = shell?.mode === "practice" ? 0 : initialYaw;
     state.standing = true;
     state.lookMode = false;
     state.lookYaw = 0;
@@ -472,8 +474,10 @@ export async function mountGame({
     $("shotResult").textContent = "";
     lastTrajectory = null;
     history = [];
+    if(shell?.mode==="practice")$("preset").value="practice-opening";
     for (const b of balls) {
-      b.position.copy(b.home);
+      const opening=shell?.mode=== "practice" ? practiceOpening(profile.table)[b.id] : null;
+      if(opening)b.position.set(opening[0],b.radius,opening[1]);else b.position.copy(b.home);
       b.mesh.position.copy(b.position);
       b.body.quaternion.identity();
       b.velocity.set(0, 0, 0);
@@ -1153,11 +1157,13 @@ export async function mountGame({
   function practice(open) {
     $("practice").hidden = !open;
     $("practiceButton").setAttribute("aria-expanded", String(open));
-    if (open) syncEditor();
+    if (open) {syncEditor();$("placementError").textContent="";}
   }
   $("practiceButton").onclick = () => practice($("practice").hidden);
   $("closePractice").onclick = () => practice(false);
+  const openingPreset={id:"practice-opening",name:"기본 4구 배치",...practiceOpening(profile.table),yaw:0};
   for (const p of [
+    openingPreset,
     ...presets,
     ...bridgePresets,
     ...bodyPresets,
@@ -1168,30 +1174,11 @@ export async function mountGame({
     option.textContent = p.name;
     $("preset").append(option);
   }
+  const placementEditor=new BallPlacement($("ballEditor"),profile.table,profile.ball.radius,()=>{
+    $("placementError").textContent="배치를 적용하면 게임에 반영됩니다.";
+  });
   function syncEditor() {
-    $("ballEditor").replaceChildren();
-    for (const b of balls) {
-      const row = document.createElement("div");
-      row.className = "ball-row";
-      const label = document.createElement("span");
-      label.textContent = {
-        white: "흰 공",
-        yellow: "노란 공",
-        red: "빨강 1",
-        red2: "빨강 2",
-      }[b.id];
-      row.append(label);
-      for (const axis of ["x", "z"]) {
-        const input = document.createElement("input");
-        input.type = "number";
-        input.step = ".01";
-        input.value = b.position[axis].toFixed(4);
-        input.id = `pos-${b.id}-${axis}`;
-        input.setAttribute("aria-label", `${label.textContent} ${axis} 좌표`);
-        row.append(input);
-      }
-      $("ballEditor").append(row);
-    }
+    placementEditor.set(Object.fromEntries(balls.map(b=>[b.id,[b.position.x,b.position.z]])));
   }
   function place(positions) {
     pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;lastCueTurn=0;fps?.resetInput();
@@ -1239,6 +1226,7 @@ export async function mountGame({
   $("applyPreset").onclick = () => {
     if (busy()) return;
     const p = [
+      openingPreset,
       ...presets,
       ...bridgePresets,
       ...bodyPresets,
@@ -1274,14 +1262,9 @@ export async function mountGame({
   $("applyPositions").onclick = () => {
     if (busy()) return;
     try {
-      const positions = Object.fromEntries(
-        balls.map((b) => [
-          b.id,
-          ["x", "z"].map((a) => Number($(`pos-${b.id}-${a}`).value)),
-        ]),
-      );
+      const positions = placementEditor.positions;
       place(positions);
-      $("placementError").textContent = "";
+      $("placementError").textContent = "배치를 적용했습니다.";
     } catch (e) {
       $("placementError").textContent = e.message;
     }

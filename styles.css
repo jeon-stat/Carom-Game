@@ -670,7 +670,7 @@ input[type="range"] {
 .game-shell dl {display:grid;gap:8px;margin:0}.game-shell dt {color:#efd6a1;font-size:13px}.game-shell dd {margin:0 0 6px;color:#c7d5db;font-size:13px}
 body.shell-main .game-hud,body.shell-main #matchScore,body.shell-main .hud-brand,body.shell-main #strokeHud {visibility:hidden}
 body.shell-open .game-hud,body.shell-open #matchScore {opacity:.15}
-body.session-practice #hudYellow {display:none}
+body.session-practice #hudWhite {display:none}
 #fpsResume {z-index:85}
 body.shell-main #hudNotice {visibility:hidden}
 #hudYellow .player-name {color:#e7b72d}
@@ -679,3 +679,10 @@ body.shell-main #hudNotice {visibility:hidden}
 #practice .match-settings>label,#practice #practiceButton,#practice #helpButton {display:none}
 #editorAdvanced {margin-top:22px;border-top:1px solid #ffffff25;padding-top:12px}
 #editorAdvanced summary {color:#9aadb6;font-size:12px;cursor:pointer}
+
+/* Overhead placement uses the same table dimensions and ball radius as play. */
+#practice {width:min(820px,calc(100vw - 60px));left:50%;right:auto;transform:translateX(-50%);top:65px;max-height:calc(100vh - 95px)}
+#ballEditor {display:block;width:100%;height:auto;touch-action:none;cursor:grab;margin:12px 0;border:0}
+#ballEditor:active {cursor:grabbing}
+#placementError {min-height:1.8em}
+

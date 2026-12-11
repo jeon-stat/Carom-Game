@@ -78,21 +78,20 @@
           <strong>연습실</strong
           ><button id="closePractice" aria-label="연습실 닫기">닫기</button>
         </div>
+        <p>공을 선택해 원하는 위치로 끌어 놓으세요. 쿠션 밖이나 다른 공 위에는 놓을 수 없습니다.</p>
+        <canvas id="ballEditor" aria-label="공 배치 편집 · 공을 마우스로 끌어 배치"></canvas>
+        <button id="applyPositions">배치 적용하기</button>
+        <p id="placementError" role="status"></p>
+        <details id="editorAdvanced"><summary>고급 · 개발자 도구</summary>
         <div class="top-actions">
           <button id="practiceButton" aria-expanded="false">연습</button><button id="undoButton" disabled>한 수 전</button><button id="resetButton">새 배치</button><button id="helpButton" aria-expanded="false" aria-controls="help">도움말</button>
         </div>
         <div class="match-settings"><label>목표 점수 <input id="targetScore" type="number" min="1" max="999" value="10" aria-label="목표 점수 변경 시 새 경기" /></label><button id="handButton" title="손잡이 전환">오른손</button></div>
+
         <label for="preset">연습 배치</label
         ><select id="preset"></select>
         <button id="applyPreset">배치 적용</button>
-        <p>기본 클로즈드 · 특수 브리지는 지지면과 장애물에 맞춰 자동 선택</p>
-        <details>
-          <summary>공 직접 배치 · 단위 m</summary>
-          <div id="ballEditor"></div>
-          <button id="applyPositions">좌표 적용</button>
-          <p id="placementError" role="status"></p>
-        </details>
-        <details id="editorAdvanced"><summary>고급 · 개발자 도구</summary>
+
         <label class="debug-toggle"
           ><input id="soundToggle" type="checkbox" checked /> 타격음</label
         >

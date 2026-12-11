@@ -25,7 +25,7 @@ export class GameShell{
   }
  }
  save(){try{localStorage.setItem('carom-settings-v1',JSON.stringify(this.settings));}catch{this.menu.querySelector('[data-error]').textContent='설정을 저장할 수 없습니다. 이번 실행에는 적용됩니다.';}this.cb.settings(this.settings);}
- launch(mode,target=10){this.mode=mode;this.active=true;if(mode==='practice')this.roster=players(['연습','노란 공']);this.cb.launch(mode,target);this.render('pause');if(this.bypass){this.menu.hidden=true;document.body.classList.remove('shell-open');}else void this.start.onclick?.();}
+ launch(mode,target=10){this.mode=mode;this.active=true;if(mode==='practice')this.roster=players(['흰 공','연습']);this.cb.launch(mode,target);this.render('pause');if(this.bypass){this.menu.hidden=true;document.body.classList.remove('shell-open');}else void this.start.onclick?.();}
  action(a){if(a==='practice')return this.launch('practice');if(a==='defaults'){this.settings={...defaultSettings};this.save();return this.render('settings');}if(a==='restart'){this.cb.restart();return this.render('pause');}if(a==='repeat'){this.cb.repeat();return this.render('pause');}if(a==='editor'){this.editorOpen=true;this.menu.hidden=true;this.cb.editor();return;}if(a==='home'){this.active=false;this.cb.home();return this.render('main');}this.render(a);}
  lock(open){if(open){if(this.active)this.render('pause');else this.render('main');}else document.body.classList.remove('shell-open');}
 }

@@ -267,3 +267,11 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 - Unit suite and static build are run before Pages deployment; no AI/network gameplay implemented. Remaining limits include unverified native menu Pointer Lock interactions, hardware quality settings, and exact cross-device rendering appearance.
 
 - Final local checks: 142/142 Node tests passed; build and whitespace checks passed. Additional mid-shot repeat replay restored the exact pre-shot ball positions with no errors (review-evidence/shell-midshot.json). Main/setup/settings/editor/controls were observed in the background browser; native Pointer Lock remains unverified in this environment.
+
+
+### 2026-12-11 · Yellow opening and drag placement
+- Practice now starts from the supplied photo layout: white and red on the left, the second red on the right with yellow slightly above it. Positions are proportional to the existing regulation-sized playing surface; ball size and physics are unchanged.
+- New sessions and restarts begin with yellow (both practice and local). Practice HUD follows the yellow player; existing rule-resolution API and scoring logic remain unchanged.
+- Replaced numeric coordinate entry with an overhead canvas editor. Select/drag balls, then apply. Pointer capture preserves the grab offset; cushion boundaries clamp the ball centre and overlapping placements are rejected. No placement work runs in the gameplay render loop.
+- Background in-app browser: visually confirmed photo layout, yellow cue/HUD, dragged white and yellow, applied, closed/reopened to confirm positions, attempted overlap/outside drag, restored opening layout, and confirmed local yellow first turn. Native Pointer Lock remains unavailable in this browser; no stroke/hardware-play claim is made for this change.
+- Existing 142 tests passed; 3 additional placement checks cover the photo layout, physical boundaries/overlap, and pointer capture/offset/end behavior. Build and whitespace checks passed.
