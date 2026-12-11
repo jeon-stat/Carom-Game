@@ -33,6 +33,19 @@ export class GameHud {
     const observing=standing||phase==='playing',busy=['calculating','backswing','stroke','playing'].includes(phase);
     const keys=fps?.keys||this.held,has=k=>keys.has(k),ctrl=has('ControlLeft')||has('ControlRight'),shift=has('ShiftLeft')||has('ShiftRight');
     const ws=has('KeyW')||has('KeyS'),ad=has('KeyA')||has('KeyD'),stroke=!!fps?.stroke;
+    const strokeHud=this.node('strokeHud');if(strokeHud.hidden===stroke)strokeHud.hidden=!stroke;
+    if(stroke){
+      const s=fps.stroke,total=Math.max(.001,s.maxBack+s.maxFollow),percent=v=>`${(Math.max(0,Math.min(1,v))*100).toFixed(2)}%`;
+      const contact=percent(s.maxBack/total),position=percent((s.maxBack-s.offset)/total);
+      if(this.values.get('strokeContact')!==contact){this.values.set('strokeContact',contact);this.node('strokeContact').style.left=contact;}
+      if(this.values.get('strokeCursor')!==position){this.values.set('strokeCursor',position);this.node('strokeCursor').style.left=position;}
+      this.text('strokePosition',s.offset>=0?`수구까지 ${(s.offset*100).toFixed(1)} cm`:`팔로우 ${(-s.offset*100).toFixed(1)} cm`);
+      this.text('strokeSpeed',s.hit?`타격 ${s.impactSpeed.toFixed(1)} m/s`:`${Math.abs(s.speed).toFixed(1)} m/s`);
+      this.text('strokeBack',`후퇴 ${(s.maxBack*100).toFixed(1)} cm`);
+      this.text('strokeFront',`전진 ${(s.maxFollow*100).toFixed(1)} cm`);
+      this.text('strokeHint',s.contactBlocked?'접촉점 · 조금 더 빠르게 밀어 주세요':
+        s.maxBack<.04||s.maxFollow<.025?'공간이 좁습니다 · 놓은 뒤 WASD로 위치 조정':'노란 선: 수구 접촉 · 놓으면 스트로크 종료');
+    }
     this.text('hudMove',observing?'이동':'위치 미세 조정');this.text('hudPosture',observing?'조준하기':'일어서기');
     const available=observing?'false':'true';for(const row of this.aimRows)this.attr(row,'data-available',available);
     const active={move:(ws||ad)&&!ctrl&&!shift&&!stroke,look:now-this.lastLook<120&&!stroke,

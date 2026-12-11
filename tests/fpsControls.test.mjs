@@ -22,12 +22,12 @@ test('free movement cannot tunnel through table, room walls or wall furniture',(
 });
 test('manual cue follows mouse displacement and measures speed in event time',()=>{
  const g={maxBack:.25,maxFollow:.20};const a=new ManualStroke(g,0);
- a.move(100,100);assert.ok(Math.abs(a.offset-.080)<1e-12);
+ a.move(100,100);assert.ok(Math.abs(a.offset-.195)<1e-12);
  a.move(-50,120);assert.equal(a.hit,false);const speed=a.move(-100,140);
- assert.ok(Math.abs(speed-2.4375)<1e-8);assert.ok(a.offset<0);
+ assert.ok(Math.abs(speed-9)<1e-8);assert.ok(a.offset<0);
  a.hit=true;assert.equal(a.move(-100,160),null);assert.equal(a.move(1000,180),null);assert.equal(a.offset,.25);
  const b=new ManualStroke(g,0);for(let i=0;i<10;i++)b.move(10,(i+1)*10);
- assert.ok(Math.abs(a.back-.25)<1e-10);assert.ok(Math.abs(b.offset-.080)<1e-10);
+ assert.ok(Math.abs(a.back-.25)<1e-10);assert.ok(Math.abs(b.offset-.195)<1e-10);
 });
 test('controller routing freezes all other channels during a held stroke',()=>{
  const calls=[];const c=Object.create(FpsControls.prototype);
@@ -42,7 +42,7 @@ test('head-only mouse never calls cue, tip or body, then right-return and stroke
   cb:{minSpeed:.25,standing:()=>false,aimView:()=>({yaw:1,pitch:0}),canControl:()=>true,
    cue:()=>calls.push('cue'),tip:()=>calls.push('tip'),move:()=>calls.push('move'),
    begin:()=>({maxBack:.3,maxFollow:.2}),hit:()=>calls.push('hit'),end:()=>calls.push('end')}});
- c.pointerMotion(100,-30,10);assert.equal(c.yaw,.78);assert.equal(c.pitch,.066);assert.deepEqual(calls,[]);
+ c.pointerMotion(100,-30,10);assert.ok(Math.abs(c.yaw-.846)<1e-12);assert.ok(Math.abs(c.pitch-.0462)<1e-12);assert.deepEqual(calls,[]);
  c.returning=true;for(let i=0;i<60;i++)c.stepInput(1/60);
  assert.ok(Math.abs(c.yaw-1)<.001);
  c.beginStroke(1000);const yaw=c.yaw,pitch=c.pitch;

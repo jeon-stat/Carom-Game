@@ -17,8 +17,9 @@ function* elevationSteps(options) {
     const b=options.previousBody,n=g.bridge.body,yaw=Math.atan2(options.direction.x,options.direction.z);
     const turn=Math.hypot(Math.atan2(Math.sin(yaw-b.aimYaw),Math.cos(yaw-b.aimYaw)),
       options.elevationInput ? (g.elevation-b.elevation)*Math.PI/180 : 0);
-    return Math.hypot(n.eye.x-b.eye.x,n.eye.y-b.eye.y,n.eye.z-b.eye.z)<=.004+turn*.9 &&
-      Math.hypot(n.shoulders.x-b.shoulders.x,n.shoulders.y-b.shoulders.y,n.shoulders.z-b.shoulders.z)<=.006+turn;
+    const travel=options.translationDistance || 0;
+    return Math.hypot(n.eye.x-b.eye.x,n.eye.y-b.eye.y,n.eye.z-b.eye.z)<=.004+turn*.9+travel &&
+      Math.hypot(n.shoulders.x-b.shoulders.x,n.shoulders.y-b.shoulders.y,n.shoulders.z-b.shoulders.z)<=.006+turn+travel;
   };
   const solve=(elevation,reuse,probeOnly)=>{
     count(probeOnly ? "poseProbes" : "envelopeSolves");

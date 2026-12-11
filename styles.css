@@ -79,6 +79,31 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   text-shadow:0 1px 2px #000d,0 0 1px #000b;
   line-height:1.3
 }
+#strokeHud {
+  position:fixed;
+  left:50%;
+  bottom:28px;
+  transform:translateX(-50%);
+  width:min(330px,calc(100vw - 40px));
+  color:#f3f5f6;
+  opacity:.78;
+  font-size:12px;
+  line-height:1.4;
+  text-shadow:0 1px 3px #000,0 0 1px #000;
+  font-weight:500;
+  pointer-events:none;
+  user-select:none;
+  z-index:5;
+  font-variant-numeric:tabular-nums
+}
+.stroke-hud-heading,.stroke-hud-limits {display:flex;justify-content:space-between;gap:12px}
+.stroke-track {height:2px;background:#ffffff65;margin:13px 0;position:relative;box-shadow:0 1px 2px #0008}
+.stroke-track:before,.stroke-track:after {content:'';position:absolute;height:8px;width:1px;background:#fff9;top:-3px}
+.stroke-track:before {left:0}.stroke-track:after {right:0}
+#strokeContact {position:absolute;top:-6px;height:14px;width:2px;background:#e9c388}
+#strokeCursor {position:absolute;top:-4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0009}
+.stroke-hud-limits {color:#e0e6e7;font-size:11px}
+#strokeHint {min-height:18px;margin:6px 0 0;text-align:center;font-size:11px}
 #controlGuide {
   left:var(--hud-inset);
   width:295px;

@@ -43,3 +43,8 @@ At the chalk friction cone boundary (`offset / sqrt(1-offset²) > μ_chalk`), a 
 4. Not yet performed: calibrated real-table trajectories, measured leather-tip compliance, measured human reach/strength and photorealistic hand validation.
 
 Passing the first three does not establish the fourth. See TEST_RESULTS.md for actual run evidence.
+
+
+## PC manual stroke clarification · 2026-12-11
+
+The constant-acceleration `makeStroke` description above remains the automatic/reference envelope and estimated contact reconstruction. PC manual rendering follows the user's bounded mouse cue position directly. The primary request uses incoming contact-segment velocity, current tip/direction and final applied elevation. Rehearsals are excluded from the final forward-leg back distance/time. Afterwards manual follow-through changes only the cue/grip animation; no additional ball impulse or spin is introduced. Existing contact/push/double-hit reporting remains estimated, and does not reconstruct or solve the complete post-contact mouse trajectory. A compliant sustained-contact/shaft model is required to simulate that interaction accurately. Physics kernels and physical coefficients were not changed in this revision.

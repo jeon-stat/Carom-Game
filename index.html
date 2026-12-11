@@ -59,6 +59,12 @@
           <small><kbd>CTRL</kbd> + W A S D</small>
         </section>
       </aside>
+      <section id="strokeHud" hidden aria-label="스트로크 이동 범위">
+        <div class="stroke-hud-heading"><span id="strokePosition"></span><span id="strokeSpeed"></span></div>
+        <div class="stroke-track" aria-hidden="true"><i id="strokeContact"></i><i id="strokeCursor"></i></div>
+        <div class="stroke-hud-limits"><span id="strokeBack"></span><span id="strokeFront"></span></div>
+        <p id="strokeHint"></p>
+      </section>
       <p id="hudNotice" role="status"></p>
       <aside id="help" hidden>
         <strong>PC 1인칭 조작</strong>

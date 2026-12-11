@@ -1,5 +1,7 @@
 // Input only. This module never derives a shot direction from the camera.
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+// Independent units: head radians/pixel, cue metres/pixel, body metres/second.
+export const INPUT_TUNING=Object.freeze({look:.0022*.7,stroke:.0018,walk:1.15,aimWalk:1.15*.30});
 export const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a));
 export function keyCode(e){
   if(e.code)return e.code;
@@ -36,18 +38,38 @@ export class ManualStroke {
   constructor(g,time) {
     this.offset=Math.min(.015,g.maxBack);this.maxBack=g.maxBack;this.maxFollow=g.maxFollow;
     this.start=time;this.last=time;this.samples=[];this.back=this.offset;this.hit=false;
-    this.speed=0;this.follow=0;this.released=false;
+    this.speed=0;this.acceleration=0;this.follow=0;this.released=false;
+    this.maxSpeed=Number.isFinite(g.maxSpeed)?g.maxSpeed:Infinity;
+    this.contactTime=null;this.contactCount=0;
+    this.inForward=false;this.forwardStartTime=time;this.forwardStart=this.offset;this.impactBack=null;
+    this.samplePeriod=.008;
   }
   move(pixels,time) {
-    const next=clamp(this.offset+pixels*.00065,-this.maxFollow,this.maxBack);
-    const travel=this.offset-next;
-    this.samples.push({travel,time,previousTime:this.last});
-    while(this.samples.length>1 && this.samples[0].time<=time-40)this.samples.shift();
-    // Keep the integration window in event time, not in rendered frames.
-    const first=this.samples[0], elapsed=Math.max(8,time-first.previousTime);
-    this.speed=this.samples.reduce((s,p)=>s+p.travel,0)/(elapsed/1000);
+    if(!Number.isFinite(pixels)||!Number.isFinite(time)||time<=this.last)return null;
+    const elapsed=(time-this.last)/1000,raw=pixels*INPUT_TUNING.stroke;
+    const idle=elapsed>.12;
+    // Mouse events cease while the hand is still. On resuming, the silence is
+    // not an extremely slow stroke. Estimate the active packet interval from
+    // recent input (not render FPS), allowing enough time for the speed cap.
+    const dt=idle?Math.min(elapsed,Math.max(this.samplePeriod,Math.abs(raw)/this.maxSpeed)):elapsed;
+    if(!idle&&elapsed<=.04)this.samplePeriod=this.samplePeriod*.5+elapsed*.5;
+    const segmentStart=time-dt*1000,old=this.offset,previousSpeed=idle?0:this.speed;
+    const displacement=clamp(raw,-this.maxSpeed*dt,this.maxSpeed*dt);
+    const next=clamp(old+displacement,-this.maxFollow,this.maxBack);
+    if(displacement>0||idle)this.inForward=false;
+    if(displacement<0&&(!this.inForward||idle)){this.inForward=true;this.forwardStart=old;this.forwardStartTime=segmentStart;}
+    // Contact lies inside this event's segment. Its incoming velocity must be
+    // measured BEFORE the follow-through stop clips the remaining displacement.
+    // Backward samples do not dilute a later forward segment.
+    const crossing=old>=0 && next<=0 && displacement<0;
+    const incoming=-displacement/dt;
+    this.speed=crossing?incoming:(old-next)/dt;
+    this.acceleration=(this.speed-previousSpeed)/dt;
+    this.samples.push({time,offset:next,speed:this.speed,acceleration:this.acceleration});
+    if(this.samples.length>120)this.samples.shift();
+    if(crossing&&!this.hit){this.contactTime=segmentStart+dt*1000*old/-displacement;this.impactBack=Math.max(0,this.forwardStart);this.contactCount++;}
     this.last=time;this.offset=next;this.back=Math.max(this.back,next);this.follow=Math.max(this.follow,-next);
-    return !this.hit && next<=0 && travel>0 ? Math.max(0,this.speed) : null;
+    return !this.hit && crossing ? Math.max(0,incoming) : null;
   }
 }
 export class FpsControls {
@@ -131,10 +153,14 @@ export class FpsControls {
     if(dx===0 && dy===0)return;
     if(this.stroke){const speed=this.stroke.move(dy,time);
       if(speed!==null && speed>=this.cb.minSpeed && !this.stroke.hit){
-        this.stroke.hit=true;this.stroke.impactSpeed=speed;this.cb.hit(speed,this.stroke);
+        this.stroke.contactBlocked=false;this.stroke.hit=true;this.stroke.impactSpeed=speed;this.cb.hit(speed,this.stroke);
+      }else if(speed!==null && !this.stroke.hit){
+        // Below the simulation's minimum valid speed, rest at the contact plane
+        // instead of letting an unstruck cue pass through the cue ball.
+        this.stroke.offset=0;this.stroke.follow=0;this.stroke.contactBlocked=true;
       }
     }else{
-      this.returning=false;this.yaw-=dx*.0022;this.pitch=clamp(this.pitch-dy*.0022,-1.35,1.35);
+      this.returning=false;this.yaw-=dx*INPUT_TUNING.look;this.pitch=clamp(this.pitch-dy*INPUT_TUNING.look,-1.35,1.35);
       if(!this.cb.standing()){
         const a=this.cb.aimView();this.yaw=a.yaw+clamp(wrapAngle(this.yaw-a.yaw),-1.4,1.4);
         this.pitch=clamp(this.pitch,a.pitch-.8,a.pitch+.8);
@@ -171,10 +197,11 @@ export class FpsControls {
       this.pendingTip=[i.x*this.tipTravel,i.z*this.tipTravel];
       if(this.tipClock>=1/30)this.flushFineInput();
     }else{
-      const n=Math.hypot(i.x,i.z),speed=this.cb.standing()?1.15:.045;
+      const n=Math.hypot(i.x,i.z),speed=this.cb.standing()?INPUT_TUNING.walk:INPUT_TUNING.aimWalk;
       // yaw points along +Z, screen-right is (-cos(yaw),0,sin(yaw)).
-      const dx=(Math.sin(this.yaw)*i.z-Math.cos(this.yaw)*i.x)/n*speed;
-      const dz=(Math.cos(this.yaw)*i.z+Math.sin(this.yaw)*i.x)/n*speed;
+      const yaw=this.cb.standing()?this.yaw:(this.cb.cueYaw?.()??this.yaw);
+      const dx=(Math.sin(yaw)*i.z-Math.cos(yaw)*i.x)/n*speed;
+      const dz=(Math.cos(yaw)*i.z+Math.sin(yaw)*i.x)/n*speed;
       if(this.cb.standing())this.cb.move(dx*dt,dz*dt);
       else {this.moveClock+=dt;this.pendingMove=[dx*this.moveClock,dz*this.moveClock];if(this.moveClock>=1/30)this.flushFineInput();}
     }

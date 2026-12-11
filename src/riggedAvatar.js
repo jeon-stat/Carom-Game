@@ -91,10 +91,11 @@ export class RiggedAvatar {
   this.firstPersonArms.Right.visible=firstPerson && handedness===-1;
   if(!this.group.visible){this.previousPose=null;return}
   if(firstPerson && !standing && bridge){
-   this.updateLocalArm(bridge,direction,handedness);
+   this.updateLocalArm(bridge,direction,handedness,body);
    return;
   }
   const poseKey=`${firstPerson}:${standing}:${handedness}`;
+  this.localArmKey=null;
   const previous=this.previousPose?.key===poseKey?this.previousPose:null;
   for(const [n,q] of Object.entries(this.rest))this.bones[n].quaternion.copy(q);
   const f=new THREE.Vector3(direction.x,0,direction.z).normalize();
@@ -139,9 +140,9 @@ export class RiggedAvatar {
   this.group.updateMatrixWorld(true);
 
  }
- // The local arm is a baked pose in cue coordinates. Neither the body solver,
- // bridge family nor a moving skinned vertex is a per-frame input to its pose.
- updateLocalArm(bridge,direction,handedness){
+ // Cache one deterministic body/hand pose. A fixed hand vertex anchors it;
+ // no bridge-family search or moving vertex selection occurs during rendering.
+ updateLocalArm(bridge,direction,handedness,body){
   const side=handedness===-1?'Right':'Left', sign=handedness===-1?-1:1;
   this.localArms ||= {};
   if(!this.localArms[side]){
@@ -154,15 +155,40 @@ export class RiggedAvatar {
    const arm=this.firstPersonArms[side],i=this.handTipVertex[side];
    const tip=new THREE.Vector3().fromBufferAttribute(arm.geometry.getAttribute('position'),i);
    this.group.updateMatrixWorld(true);arm.skeleton.update();arm.applyBoneTransform(i,tip);arm.localToWorld(tip);
-   this.localArms[side]={offset:tip.negate(),bones:Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]))};
+   this.localArms[side]={shoulderVector:shoulder.clone().sub(tip),offset:tip.negate(),bones:Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]))};
   }
   const pose=this.localArms[side],yaw=Math.atan2(direction.x,direction.z);
+  const key=[side,bridge.support.x,bridge.support.y,bridge.support.z,body?.bridgeShoulder?.x,body?.bridgeShoulder?.y,body?.bridgeShoulder?.z,body?.eye?.x,body?.eye?.y,body?.eye?.z,yaw].join('/');
+  if(this.localArmKey===key)return;
+  this.localArmKey=key;
   for(const [n,q] of Object.entries(pose.bones))this.bones[n].quaternion.copy(q);
-  this.group.rotation.set(0,yaw,0);
-  const offset=pose.offset.clone().add(new THREE.Vector3(sign*.022,-.008,0));
-  offset.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
-  this.group.position.set(bridge.support.x,bridge.support.y,bridge.support.z).add(offset);
+  const hand=new THREE.Vector3(sign*.022,-.008,0).applyAxisAngle(new THREE.Vector3(0,1,0),yaw)
+   .add(new THREE.Vector3(bridge.support.x,bridge.support.y,bridge.support.z));
+  if(body?.bridgeShoulder){
+   for(const [n,q] of Object.entries(this.rest))this.bones[n].quaternion.copy(q);
+   this.group.rotation.set(0,yaw,0);this.group.position.set(0,0,0);this.group.updateMatrixWorld(true);
+   const shoulder=new THREE.Vector3(body.bridgeShoulder.x,body.bridgeShoulder.y,body.bridgeShoulder.z);
+   this.group.position.add(shoulder.sub(this.point(side+'UpperArm')));this.group.updateMatrixWorld(true);
+   this.limb(side,side+'UpperArm',side+'LowerArm',side+'Hand',hand,new THREE.Vector3(0,-1,0));
+   const arm=this.firstPersonArms[side],v=new THREE.Vector3().fromBufferAttribute(arm.geometry.getAttribute('position'),this.handTipVertex[side]);
+   arm.skeleton.update();arm.applyBoneTransform(this.handTipVertex[side],v);arm.localToWorld(v);
+   this.group.position.add(hand.clone().sub(v));
+   this.group.updateMatrixWorld(true);
+   // A virtual 170cm body and this 160cm asset have different reach. Do not
+   // force the asset's upper arm through the head to reach the virtual shoulder.
+   const eye=new THREE.Vector3(body.eye.x,body.eye.y,body.eye.z),elbow=this.point(side+'LowerArm'),upper=this.point(side+'UpperArm');
+   const gap=Math.min(new THREE.Line3(upper,elbow).closestPointToPoint(eye,true,new THREE.Vector3()).distanceTo(eye),
+    new THREE.Line3(elbow,hand).closestPointToPoint(eye,true,new THREE.Vector3()).distanceTo(eye));
+   const blend=THREE.MathUtils.smoothstep(gap,.14,.22);
+   if(blend<1){
+    for(const [n,q] of Object.entries(pose.bones))this.bones[n].quaternion.slerp(q,1-blend);
+    const baked=hand.clone().add(pose.offset.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw)));
+    this.group.position.lerp(baked,1-blend);this.group.updateMatrixWorld(true);arm.skeleton.update();
+    v.fromBufferAttribute(arm.geometry.getAttribute('position'),this.handTipVertex[side]);arm.applyBoneTransform(this.handTipVertex[side],v);arm.localToWorld(v);
+    this.group.position.add(hand.clone().sub(v));
+   }
+  }else {this.group.rotation.set(0,yaw,0);this.group.position.copy(hand).add(pose.offset.clone().applyQuaternion(this.group.quaternion));}
   this.group.updateMatrixWorld(true);
-  this.diagnostics={localArm:'fixed-cue-space',support:{...bridge.support}};
+  this.diagnostics={localArm:'body-oriented-fixed-pose',support:{...bridge.support},shoulder:this.point(side+'UpperArm'),elbow:this.point(side+'LowerArm'),hand,eye:body?.eye};
  }
 }

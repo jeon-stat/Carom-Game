@@ -54,3 +54,16 @@ test('F1 toggles only the guide and ignores key repeat',()=>{
     window.dispatchEvent(event(false));assert.equal(f.node('controlGuide').hidden,false);
   }finally{f.clear();}
 });
+
+test('stroke-only HUD shows the certified interval, contact plane and clipped-space advice',()=>{
+ const f=fixture();try{
+  f.hud.update(f.state,100);assert.equal(f.node('strokeHud').hidden,true);
+  const s={offset:.03,maxBack:.1,maxFollow:.01,speed:1.2,hit:false};f.state.fps.stroke=s;
+  f.hud.update(f.state,110);assert.equal(f.node('strokeHud').hidden,false);
+  assert.equal(f.node('strokePosition').text,'수구까지 3.0 cm');assert.match(f.node('strokeHint').text,/WASD/);
+  assert.equal(f.node('strokeContact').style.left,'90.91%');
+  s.hit=true;s.impactSpeed=2.8;s.offset=-.007;f.hud.update(f.state,120);
+  assert.equal(f.node('strokeSpeed').text,'타격 2.8 m/s');assert.equal(f.node('strokePosition').text,'팔로우 0.7 cm');
+  f.state.fps.stroke=null;f.hud.update(f.state,130);assert.equal(f.node('strokeHud').hidden,true);
+ }finally{f.clear();}
+});

@@ -23,7 +23,7 @@ import { RiggedAvatar } from "./riggedAvatar.js";
 import { solveShot } from "./shotConstraints.js";
 import {solveAutomaticElevation} from "./automaticElevation.js";
 import { prepareAim } from "./aimEntry.js";
-import { makeStroke, strokeAt } from "./stroke.js";
+import { makeStroke, manualStrokeEnvelope, strokeAt } from "./stroke.js";
 import { presets, presetPositions } from "./presets.js";
 import { DebugView } from "./debugView.js";
 
@@ -514,10 +514,7 @@ export async function mountGame({
     });
     request.dimensionality = 3;
     request.stroke = makeStroke(request.cue.speed, g, human);
-    if (manual) {
-      request.stroke.back = manual.back;
-      request.stroke.hitTime = Math.max(.001,(manual.last-manual.start)/1000);
-    }
+    if (manual) request.stroke=manualStrokeEnvelope(request.stroke,manual);
     state.shot = {
       geometry: g,
       manual,
@@ -1397,8 +1394,11 @@ export async function mountGame({
       cueYaw:state.yaw,tip:{...state.tip},feet:{...currentFeet()},base:state.elevation,
       actual:geometryCache?.elevation,bridge:geometryCache?.bridge?.support,
       direction:geometryCache?.frame?.direction,eye:camera.position.toArray(),fov:camera.fov,
-      renderedFrames:renderer.info.render.frame,match:structuredClone(match),cueBall:cueBall.id}),
+      renderedFrames:renderer.info.render.frame,match:structuredClone(match),cueBall:cueBall.id,
+      range:geometryCache?{back:geometryCache.maxBack,follow:geometryCache.maxFollow,maxSpeed:geometryCache.maxSpeed,skinFollow:geometryCache.bridge?.skinFollowLimit}:null,
+      shot:state.shot?.request?.cue,strokeRequest:state.shot?.request?.stroke,arm:riggedAvatar.diagnostics,body:geometryCache?.bridge?.body}),
     minSpeed:profile.cue.minSpeed,
+    cueYaw:()=>geometryCache?.frame?Math.atan2(geometryCache.frame.direction.x,geometryCache.frame.direction.z):state.yaw,
     standing:()=>state.standing || state.phase==='playing',
     aimView:()=>{const g=geometryCache;const eye=g?.bridge?.body.eye,focus=g?.frame?.focus;
       if(!eye || !focus)return {yaw:state.yaw,pitch:0};
@@ -1413,11 +1413,12 @@ export async function mountGame({
       const next=walkStep(old,dx,dz,profile.table,human.bodyRadius);
       if(state.standing || state.phase==='playing'){freeFeet=next;aimFeet=null;autoReturn=null;return;}
       if(posturePending){postureJobs.cancel();rejectPose();}
-      if(!geometryCache?.bridge || !aimAnchor || Math.hypot(next.x-aimAnchor.x,next.z-aimAnchor.z)>.18)return;
+      if(!geometryCache?.bridge)return;
       const g=geometryCache,prior={...g.bridge.body,feet:next};
       const result=solveAutomaticElevation({ball:cueBall,balls,direction:g.frame.direction,tip:state.tip,
         requestedElevation:state.elevation,profile,human,handedness:state.handedness,style:state.style,
         fixedFeet:next,previousBody:prior,previousType:g.bridge.type,previousBridgeLength:g.bridge.length,
+        translationDistance:Math.hypot(next.x-old.x,next.z-old.z),
         continuousAim:true,enumerateAngles:false});
       if(result.blocked)return;
       freeFeet=aimFeet=next;commitPose(result);cacheKey=geometryKey();sync();
@@ -1440,7 +1441,9 @@ export async function mountGame({
     },
     begin:()=>{
       if(busy() || state.standing || headBlend<1 || posturePending || placementPending || match.winner!==null || match.last?.outcome==='off-table')return null;
-      const g=geometry();return g.blocked || g.maxSpeed<profile.cue.minSpeed?null:g;
+      const g=geometry();
+      if(g.blocked || g.maxSpeed<profile.cue.minSpeed){hud.notice('스트로크 공간 부족 · WASD로 위치를 조정하세요');return null;}
+      return g;
     },
     hit:(speed,stroke)=>{stroke.speed=clamp(speed,profile.cue.minSpeed,Math.min(profile.cue.maxSpeed,geometry().maxSpeed));void strike(.42,stroke);},
     end:stroke=>{
@@ -1455,6 +1458,10 @@ export async function mountGame({
     import('../tools/hud-review.js').then(m=>m.mountHudReview(fps,menu));
   if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('stabilityReview'))
     import('../tools/stability-review.js').then(m=>m.runStabilityReview(fps,menu));
+  if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('strokeReview'))
+    import('../tools/stroke-review.js').then(m=>m.runStrokeReview(fps,menu));
+  if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('armReview'))
+    import('../tools/arm-review.js').then(m=>m.reviewArms(fps,menu));
   if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('fpsReplay'))
     import('../tools/fps-review.js').then(m=>m.runFpsReview(fps,menu));
   let fpsReadoutTime=0;

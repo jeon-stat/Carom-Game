@@ -235,3 +235,18 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 - Pointer unlock, blur and hidden-page transitions discard queued fine input, reset hold acceleration and release a manual stroke once. Space flushes pending fine input before changing posture. Reset/layout/undo invalidate posture work and delayed turn completion; failed shot computation releases the held stroke.
 - Explicit elevation input contributes to the existing angular continuity envelope; automatic elevation during yaw retains the previous strict continuity rule. Hand/avatar rendering and HUD styling are unchanged by this stability task; prior uncommitted HUD work is retained.
 - Browser evidence and limitations are recorded below in TEST_RESULTS.md. Local only; no deployment performed.
+
+
+## 2026-12-11 · Look, aim movement and manual strokes
+- Lowered head sensitivity to 70%, independently increased cue displacement to 1.8 mm/pixel. Aim walking is 30% of standing speed; removed the unrelated 18cm movement fence while retaining geometric feasibility and continuous pose reuse.
+- Replaced 40ms signed-travel averaging with contact-segment velocity before follow-stop clipping. Existing speed/geometry caps remain. Added subminimum contact-plane rest, final-forward-leg metadata, and bounded velocity/acceleration samples. No technique force/rotation multipliers.
+- Added a held-stroke-only transparent range HUD: back/front limits, fixed contact plane, current cue gap/follow and speed; narrow-space WASD advice. No room/rules/avatar/FOV changes.
+- Background in-app browser only, with the production controller/renderer/worker driven by explicit input replay. Weak/medium/strong, rail/corner, smooth acceleration, short withdrawal, repeated practice, long follow and high-angle/noncentral contact were exercised. Native Chrome was not used; hardware mouse feel remains unverified. Local code only; not deployed.
+
+
+## 2026-12-11 · Aim movement basis and extended local arm
+- Standing movement retains head yaw. Aim movement now uses the accepted cue frame yaw, independent of head turns; 30% standing speed and modifier arbitration remain unchanged.
+- The old local arm ignored virtual shoulders. A whole-arm rotation trial extrapolated the asset's shorter shoulder-hand reach above the head; rejected after actual browser inspection. The final arm uses a bounded two-link pose toward the virtual shoulder/hand with downward elbow, preserving original bone lengths and the fixed distal hand vertex. An analytic head-to-arm clearance blend retains the proven baked pose when the 160cm asset and 170cm virtual body's reach differ. Camera/eye/FOV are not moved and meshes are not hidden. Identical inputs reuse the pose; no candidate/vertex re-selection.
+- Background in-app browser: inspected near entry, normal, forward extension, long-cushion deep and short-cushion deep layouts. The forward trial elbow changed from y=.348 (eye .246) to y=.098; screenshots then showed the arm below the view. A remaining short-end occlusion in the intermediate IK version was found and resolved with head-clearance blending. Final forward/short-end screens were rechecked.
+- Head-turned S movement on a +Z cue moved x=0, z=-.13879 over ~.4s with unchanged tip. A new controller regression checks standing gaze vs aim cue basis, 30% speed, and head independence. Existing actual-GLB contact-vertex/joint continuity regression passed.
+- These are real renderer/developer input replay checks, not native Pointer Lock hand-feel or exhaustive all-pose collision validation. Broader hardware performance remains unmeasured. Local checks are followed by Pages deployment at user request.
