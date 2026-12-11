@@ -193,7 +193,7 @@ export class FpsControls {
     const i=inputIntent(this.keys),signature=`${i.mode}/${i.x}/${i.z}`;
     if(signature!==this.signature){this.flushFineInput();this.hold=0;this.signature=signature;this.tipClock=this.moveClock=0;}
     if(!i.x && !i.z)return;
-    if(i.mode==='cue')this.cb.cue(i.x*holdDistance(this.hold,dt,.012,.20)*(this.settings?.cueYaw??.2)/.2,i.z*holdDistance(this.hold,dt,.6,12)*(this.settings?.cueAngle??12)/12);
+    if(i.mode==='cue')this.cb.cue(-i.x*holdDistance(this.hold,dt,.012,.20)*(this.settings?.cueYaw??.2)/.2,i.z*holdDistance(this.hold,dt,.6,12)*(this.settings?.cueAngle??12)/12);
     else if(i.mode==='tip'){
       this.tipClock+=dt;
       this.tipTravel+=holdDistance(this.hold,dt,.12,.35)*(this.settings?.tip??.35)/.35;

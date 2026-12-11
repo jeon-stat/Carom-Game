@@ -61,3 +61,8 @@ test('trusted accessibility keyboard events without scan codes retain WASD, Spac
  assert.equal(keyCode({code:'',key:' '}),'Space');assert.equal(keyCode({code:'',key:'W'}),'KeyW');
  assert.equal(keyCode({code:'',key:'Control'}),'ControlLeft');assert.equal(keyCode({code:'KeyA',key:'q'}),'KeyA');
 });
+
+test('Shift+A/D reverse cue yaw without changing vertical adjustment',()=>{
+ const run=key=>{const calls=[],c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ShiftLeft',key]),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,stroke:null,cb:{canControl:()=>true,cue:(x,z)=>calls.push([x,z])}});c.stepInput(.05);return calls[0];};
+ assert.ok(run('KeyA')[0]>0);assert.ok(run('KeyD')[0]<0);assert.ok(run('KeyW')[1]>0);assert.ok(run('KeyS')[1]<0);
+});
