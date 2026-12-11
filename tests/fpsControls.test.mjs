@@ -46,8 +46,8 @@ test('head-only mouse never calls cue, tip or body, then right-return and stroke
  c.returning=true;for(let i=0;i<60;i++)c.stepInput(1/60);
  assert.ok(Math.abs(c.yaw-1)<.001);
  c.beginStroke(1000);const yaw=c.yaw,pitch=c.pitch;
- c.pointerMotion(400,100,1100);c.keys=new Set(['ControlLeft','KeyW']);c.stepInput(.1);
- c.pointerMotion(400,-180,1140);assert.equal(c.yaw,yaw);assert.equal(c.pitch,pitch);
+ c.pointerMotion(-100,400,1100);c.keys=new Set(['ControlLeft','KeyW']);c.stepInput(.1);
+ c.pointerMotion(180,400,1140);assert.equal(c.yaw,yaw);assert.equal(c.pitch,pitch);
  assert.deepEqual(calls,['hit']);c.endStroke();assert.deepEqual(calls,['hit','end']);
 });
 test('very short tip taps are flushed, and tip travel stays independent of frame rate',()=>{

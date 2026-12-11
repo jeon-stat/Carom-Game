@@ -35,7 +35,8 @@ export function walkStep(p,dx,dz,table,radius=.18) {
   return {...p,x,z};
 }
 export class ManualStroke {
-  constructor(g,time) {
+  constructor(g,time,sensitivity=INPUT_TUNING.stroke) {
+    this.sensitivity=sensitivity;
     this.offset=Math.min(.015,g.maxBack);this.maxBack=g.maxBack;this.maxFollow=g.maxFollow;
     this.start=time;this.last=time;this.samples=[];this.back=this.offset;this.hit=false;
     this.speed=0;this.acceleration=0;this.follow=0;this.released=false;
@@ -46,7 +47,7 @@ export class ManualStroke {
   }
   move(pixels,time) {
     if(!Number.isFinite(pixels)||!Number.isFinite(time)||time<=this.last)return null;
-    const elapsed=(time-this.last)/1000,raw=pixels*INPUT_TUNING.stroke;
+    const elapsed=(time-this.last)/1000,raw=pixels*this.sensitivity;
     const idle=elapsed>.12;
     // Mouse events cease while the hand is still. On resuming, the silence is
     // not an extremely slow stroke. Estimate the active packet interval from
@@ -74,7 +75,7 @@ export class ManualStroke {
 }
 export class FpsControls {
   constructor(canvas,menu,callbacks) {
-    this.canvas=canvas;this.menu=menu;this.cb=callbacks;this.keys=new Set();
+    this.settings={};this.canvas=canvas;this.menu=menu;this.cb=callbacks;this.keys=new Set();
     this.yaw=0;this.pitch=0;this.ready=false;this.returning=false;this.stroke=null;
     this.hold=0;this.signature='';this.tipClock=0;this.moveClock=0;this.tipTravel=0;this.pendingTip=null;this.pendingMove=null;this.disposers=[];this.controlTime=performance.now();
     const on=(el,name,fn,options)=>{el.addEventListener(name,fn,options);this.disposers.push(()=>el.removeEventListener(name,fn,options));};
@@ -148,10 +149,12 @@ export class FpsControls {
     this.tipTravel=this.tipClock=this.moveClock=this.hold=0;this.signature='';
     this.returning=false;this.controlTime=performance.now();this.endStroke();
   }
-  beginStroke(time){if(!this.stroke){this.flushFineInput();const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time);}}}
+  beginStroke(time){if(!this.stroke){this.flushFineInput();const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time,this.settings?.stroke??INPUT_TUNING.stroke);}}}
   pointerMotion(dx,dy,time){
     if(dx===0 && dy===0)return;
-    if(this.stroke){const speed=this.stroke.move(dy,time);
+    if(this.stroke){
+      if(dx===0)return;
+      const speed=this.stroke.move(-dx,time);
       if(speed!==null && speed>=this.cb.minSpeed && !this.stroke.hit){
         this.stroke.contactBlocked=false;this.stroke.hit=true;this.stroke.impactSpeed=speed;this.cb.hit(speed,this.stroke);
       }else if(speed!==null && !this.stroke.hit){
@@ -160,7 +163,7 @@ export class FpsControls {
         this.stroke.offset=0;this.stroke.follow=0;this.stroke.contactBlocked=true;
       }
     }else{
-      this.returning=false;this.yaw-=dx*INPUT_TUNING.look;this.pitch=clamp(this.pitch-dy*INPUT_TUNING.look,-1.35,1.35);
+      this.returning=false;this.yaw-=dx*(this.settings?.look??INPUT_TUNING.look);this.pitch=clamp(this.pitch-dy*(this.settings?.look??INPUT_TUNING.look),-1.35,1.35);
       if(!this.cb.standing()){
         const a=this.cb.aimView();this.yaw=a.yaw+clamp(wrapAngle(this.yaw-a.yaw),-1.4,1.4);
         this.pitch=clamp(this.pitch,a.pitch-.8,a.pitch+.8);
@@ -190,14 +193,14 @@ export class FpsControls {
     const i=inputIntent(this.keys),signature=`${i.mode}/${i.x}/${i.z}`;
     if(signature!==this.signature){this.flushFineInput();this.hold=0;this.signature=signature;this.tipClock=this.moveClock=0;}
     if(!i.x && !i.z)return;
-    if(i.mode==='cue')this.cb.cue(i.x*holdDistance(this.hold,dt,.012,.20),i.z*holdDistance(this.hold,dt,.6,12));
+    if(i.mode==='cue')this.cb.cue(i.x*holdDistance(this.hold,dt,.012,.20)*(this.settings?.cueYaw??.2)/.2,i.z*holdDistance(this.hold,dt,.6,12)*(this.settings?.cueAngle??12)/12);
     else if(i.mode==='tip'){
       this.tipClock+=dt;
-      this.tipTravel+=holdDistance(this.hold,dt,.12,.35);
+      this.tipTravel+=holdDistance(this.hold,dt,.12,.35)*(this.settings?.tip??.35)/.35;
       this.pendingTip=[i.x*this.tipTravel,i.z*this.tipTravel];
       if(this.tipClock>=1/30)this.flushFineInput();
     }else{
-      const n=Math.hypot(i.x,i.z),speed=this.cb.standing()?INPUT_TUNING.walk:INPUT_TUNING.aimWalk;
+      const n=Math.hypot(i.x,i.z),speed=this.cb.standing()?(this.settings?.walk??INPUT_TUNING.walk):(this.settings?.aimWalk??INPUT_TUNING.aimWalk);
       // yaw points along +Z, screen-right is (-cos(yaw),0,sin(yaw)).
       const yaw=this.cb.standing()?this.yaw:(this.cb.cueYaw?.()??this.yaw);
       const dx=(Math.sin(yaw)*i.z-Math.cos(yaw)*i.x)/n*speed;

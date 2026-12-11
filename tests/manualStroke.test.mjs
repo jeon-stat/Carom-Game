@@ -2,6 +2,14 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {ManualStroke,FpsControls,INPUT_TUNING} from '../src/fpsControls.js';
 import {manualStrokeEnvelope,strokeAt} from '../src/stroke.js';
 const geometry={maxBack:.22,maxFollow:.1,maxSpeed:5};
+test('held horizontal input retracts left and strikes right; vertical input changes nothing',()=>{
+ const calls=[],c=Object.create(FpsControls.prototype);Object.assign(c,{yaw:.4,pitch:.1,stroke:new ManualStroke(geometry,0),cb:{minSpeed:.25,hit:v=>calls.push(v)}});
+ const initial=JSON.stringify(c.stroke);c.pointerMotion(0,900,10);assert.equal(JSON.stringify(c.stroke),initial);
+ c.pointerMotion(-20,800,20);assert.ok(c.stroke.offset>.015);const back=c.stroke.offset;
+ c.pointerMotion(0,-900,25);assert.equal(c.stroke.offset,back);assert.equal(c.stroke.last,20);
+ c.pointerMotion(60,-800,40);assert.equal(calls.length,1);assert.ok(c.stroke.offset<0);
+ assert.equal(c.yaw,.4);assert.equal(c.pitch,.1);
+});
 test('large input crossing contact retains incoming velocity even with 2mm follow space',()=>{
  const s=new ManualStroke({...geometry,maxFollow:.002},0);const v=s.move(-50,20);
  assert.ok(Math.abs(v-4.5)<1e-12);assert.equal(s.offset,-.002);assert.ok(Math.abs(s.contactTime-3.333333333333333)<1e-10);
@@ -19,16 +27,16 @@ test('weak, medium and strong real cue velocities survive 60,125,1000Hz event st
 });
 test('practice reversals, follow-through and retraction remain directly controlled with one impulse',()=>{
  const calls=[],c=Object.create(FpsControls.prototype);Object.assign(c,{stroke:new ManualStroke(geometry,0),cb:{minSpeed:.25,hit:(v,s)=>calls.push(v)}});
- c.pointerMotion(0,30,100);c.pointerMotion(0,-10,140);c.pointerMotion(0,10,180);
- assert.equal(calls.length,0);c.pointerMotion(0,-100,230);assert.equal(calls.length,1);
- const impact=calls[0];c.pointerMotion(0,-50,250);assert.equal(c.stroke.offset,-.1);
- c.pointerMotion(0,100,300);c.pointerMotion(0,-100,350);assert.equal(calls.length,1);assert.equal(c.stroke.impactSpeed,impact);
+ c.pointerMotion(-(30),0,100);c.pointerMotion(-(-10),0,140);c.pointerMotion(-(10),0,180);
+ assert.equal(calls.length,0);c.pointerMotion(-(-100),0,230);assert.equal(calls.length,1);
+ const impact=calls[0];c.pointerMotion(-(-50),0,250);assert.equal(c.stroke.offset,-.1);
+ c.pointerMotion(-(100),0,300);c.pointerMotion(-(-100),0,350);assert.equal(calls.length,1);assert.equal(c.stroke.impactSpeed,impact);
 });
 test('a subminimum approach rests at contact and can accelerate without passing through the ball',()=>{
  const calls=[],c=Object.create(FpsControls.prototype);Object.assign(c,{stroke:new ManualStroke(geometry,0),cb:{minSpeed:.25,hit:v=>calls.push(v)}});
- for(let i=1;i<=10;i++)c.pointerMotion(0,-1,i*100);
+ for(let i=1;i<=10;i++)c.pointerMotion(-(-1),0,i*100);
  assert.equal(c.stroke.offset,0);assert.equal(c.stroke.contactBlocked,true);assert.equal(calls.length,0);
- c.pointerMotion(0,-20,1020);assert.equal(calls.length,1);assert.equal(c.stroke.contactBlocked,false);
+ c.pointerMotion(-(-20),0,1020);assert.equal(calls.length,1);assert.equal(c.stroke.contactBlocked,false);
 });
 test('aim walking covers 30 percent of standing travel; modifiers keep their original rates',()=>{
  const run=standing=>{let distance=0;const c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['KeyW']),stroke:null,signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,yaw:0,cb:{standing:()=>standing,canControl:()=>true,move:(x,z)=>distance+=z}});

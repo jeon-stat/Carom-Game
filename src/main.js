@@ -101,10 +101,20 @@ function createBall(id, color, x, z, dots) {
   balls.push(ball);
   ballLookup.set(id, ball);
 }
+// Fill ambient contact occlusion as well as the directional shadow-map edge.
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;
+const shadowContext=shadowCanvas.getContext('2d'),gradient=shadowContext.createRadialGradient(32,32,0,32,32,32);
+gradient.addColorStop(0,'rgba(0,0,0,.7)');gradient.addColorStop(.65,'rgba(0,0,0,.6)');gradient.addColorStop(1,'rgba(0,0,0,0)');
+shadowContext.fillStyle=gradient;shadowContext.fillRect(0,0,64,64);
+const contactShadowTexture=new THREE.CanvasTexture(shadowCanvas);
 createBall("white", 0xfff4dc, -0.72, -0.18, true);
 createBall("yellow", 0xe7b72d, 0.82, -0.28, true);
 createBall("red", 0xb32227, 0.32, 0.12, false);
 createBall("red2", 0xb32227, 0.65, 0.34, false);
+for(const ball of balls){
+ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(ball.radius*3,ball.radius*3),new THREE.MeshBasicMaterial({map:contactShadowTexture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.set(ball.position.x,.0006,ball.position.z);scene.add(shadow);ball.contactShadow=shadow;ball.shadowSlope={x:light.position.x/light.position.y,z:light.position.z/light.position.y};
+}
 const cue = new THREE.Group();
 scene.add(cue);
 function cueSegment(length, tipRadius, buttRadius, color, front) {

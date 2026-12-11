@@ -41,6 +41,7 @@ export class RiggedAvatar {
   model.traverse(o=>{if(o.isBone)original[o.name]=o;if(o.isSkinnedMesh){this.mesh=o;o.frustumCulled=false;o.castShadow=true}});
   this.bones=Object.fromEntries(Object.entries(names).map(([k,v])=>[k,original[v]]));
   if(Object.values(this.bones).some(x=>!x))throw new Error('PolyOne stickman skeleton is incomplete');
+  this.mesh.material=Array.isArray(this.mesh.material)?this.mesh.material.map(m=>m.clone()):this.mesh.material.clone();
   this.rest=Object.fromEntries(Object.entries(this.bones).map(([n,b])=>[n,b.quaternion.clone()]));
   this.scale=1.60/1.7952804565429688;this.group.scale.setScalar(this.scale);
   this.group.updateMatrixWorld(true);
@@ -70,6 +71,13 @@ export class RiggedAvatar {
    this.handTipVertex[side]=tip;
   }
   this.target=new THREE.Vector3();this.visible=false;
+ }
+ setColor(color){
+  if(this.bodyColor===color)return;this.bodyColor=color;
+  for(const material of (Array.isArray(this.mesh.material)?this.mesh.material:[this.mesh.material])){
+   if(!material.color)continue;material.userData.baseColor??=material.color.clone();
+   material.color.copy(material.userData.baseColor).multiply(new THREE.Color(color));
+  }
  }
  point(name){return this.bones[name].getWorldPosition(new THREE.Vector3())}
  aim(name,child,target){

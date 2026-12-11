@@ -650,3 +650,32 @@ input[type="range"] {
     transition:none
   }
 }
+/* Game shell: quiet typography over the actual room, no card grid. */
+#fpsMenu.game-shell {position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:flex-start;background:linear-gradient(90deg,#08131cf0 0%,#08131cc7 42%,#08131c18 100%);padding:5vh max(6vw,32px);overflow:auto;backdrop-filter:none}
+#fpsMenu.game-shell>.shell-layout {width:min(560px,90vw);max-height:90vh;overflow:auto;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+.game-shell header>span {color:#c9b88d;letter-spacing:.25em;font-size:11px}
+.game-shell h1 {font-size:clamp(44px,6vw,74px);letter-spacing:.18em;margin:10px 0}
+#shellSubtitle {color:#aebec4;font-size:15px;margin:0 0 28px}
+#shellContent {display:flex;flex-direction:column;gap:8px}
+#fpsMenu.game-shell button {display:block;text-align:left;border:0;border-radius:0;background:transparent;padding:11px 0;font-size:20px;letter-spacing:.03em;color:#d4dee2;width:100%;cursor:pointer}
+#fpsMenu.game-shell button:hover,#fpsMenu.game-shell button:focus-visible {background:none;color:#f3d99d;transform:translateX(5px);outline-offset:2px}
+#fpsMenu.game-shell [data-start] {color:#f3d99d;border-bottom:1px solid #ffffff30;margin-bottom:12px;order:-1}
+.game-shell footer {font-size:11px;color:#80949d;margin-top:32px;letter-spacing:.1em}
+.coming {display:flex;justify-content:space-between;color:#82929a;font-size:20px;margin:10px 0}.coming span {font-size:12px}
+.game-shell form {display:grid;gap:18px}.game-shell label {display:grid;grid-template-columns:1fr auto;gap:8px;font-size:14px;color:#d2dce0}
+.game-shell input,.game-shell select {background:#14232ba8;border:0;border-bottom:1px solid #8b9ba666;border-radius:0;padding:9px;max-width:100%;min-width:0}
+.game-shell input[type=range] {grid-column:1/-1;width:100%;accent-color:#e2c78e;padding:0}
+.game-shell output {color:#b4c5cc;font-size:12px;font-variant-numeric:tabular-nums}
+.shell-settings {display:grid;gap:15px;max-height:49vh;overflow:auto;padding-right:18px}
+.game-shell dl {display:grid;gap:8px;margin:0}.game-shell dt {color:#efd6a1;font-size:13px}.game-shell dd {margin:0 0 6px;color:#c7d5db;font-size:13px}
+body.shell-main .game-hud,body.shell-main #matchScore,body.shell-main .hud-brand,body.shell-main #strokeHud {visibility:hidden}
+body.shell-open .game-hud,body.shell-open #matchScore {opacity:.15}
+body.session-practice #hudYellow {display:none}
+#fpsResume {z-index:85}
+body.shell-main #hudNotice {visibility:hidden}
+#hudYellow .player-name {color:#e7b72d}
+#hudWhite .player-name {color:#fff}
+#practice {border-radius:0!important;border:0!important;background:#101c25f5!important;box-shadow:none!important}
+#practice .match-settings>label,#practice #practiceButton,#practice #helpButton {display:none}
+#editorAdvanced {margin-top:22px;border-top:1px solid #ffffff25;padding-top:12px}
+#editorAdvanced summary {color:#9aadb6;font-size:12px;cursor:pointer}

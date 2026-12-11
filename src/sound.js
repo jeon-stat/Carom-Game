@@ -5,6 +5,7 @@ export class BilliardSound {
     this.events = [];
     this.cursor = 0;
     this.enabled = true;
+    this.volume=1;
   }
   arm() {
     if (!this.enabled) return;
@@ -20,7 +21,7 @@ export class BilliardSound {
     this.cursor = 0;
   }
   impact(kind = "cue", strength = 1) {
-    if (!this.enabled || !this.context || this.context.state !== "running")
+    if (!this.enabled || this.volume<=0 || !this.context || this.context.state !== "running")
       return;
     const c = this.context,
       t = c.currentTime,
@@ -31,7 +32,7 @@ export class BilliardSound {
     osc.frequency.setValueAtTime(soft ? 170 : kind === "cue" ? 1450 : 2200, t);
     osc.frequency.exponentialRampToValueAtTime(soft ? 80 : 500, t + 0.035);
     gain.gain.setValueAtTime(
-      Math.min(0.16, strength * 0.07) * (soft ? 0.45 : 1),
+      this.volume * Math.min(0.16, strength * 0.07) * (soft ? 0.45 : 1),
       t,
     );
     gain.gain.exponentialRampToValueAtTime(0.0001, t + (soft ? 0.09 : 0.045));

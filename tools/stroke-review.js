@@ -2,7 +2,7 @@
 // Does not claim native Pointer Lock or a human mouse-feel assessment.
 export async function runStrokeReview(fps,menu){
  menu.hidden=true;const panel=document.createElement('pre');panel.id='strokeReviewResult';
- panel.style.cssText='position:fixed;left:40%;top:12%;z-index:100;max-height:55vh;overflow:auto;max-width:440px;color:white;background:#182a31e8;padding:12px;font:12px monospace';document.body.append(panel);
+ panel.style.cssText='position:fixed;left:40%;top:12%;z-index:100;max-height:55vh;overflow:auto;max-width:440px;color:white;background:#182a31e8;padding:12px;font:12px monospace';document.body.append(panel);if(new URLSearchParams(location.search).get('strokeReview')==='shadow'){panel.style.left='12px';panel.style.maxHeight='70px';}
  const results=[],errors=[],frameTimes=[];let previous=performance.now();
  addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
  const frame=()=>new Promise(resolve=>requestAnimationFrame(now=>{const dt=Math.min(.05,(now-previous)/1000);frameTimes.push(now-previous);previous=now;resolve({dt,now});}));
@@ -31,18 +31,18 @@ export async function runStrokeReview(fps,menu){
  for(const [name,speed,backSeconds,backPixels,presetId] of profiles.filter(p=>advanced?['smooth-acceleration','short-snap','long-follow','long-strong','off-centre','high-angle'].includes(p[0]):!['smooth-acceleration','long-strong','off-centre','high-angle'].includes(p[0]))){
    await preset(presetId);if(name==='off-centre'){fps.cb.tip(.2,.15);await settle();}report(name+' ready');fps.beginStroke(performance.now());
    if(!fps.stroke){report(name+' rejected');continue;}
-   await run(backSeconds,(dt,now)=>fps.pointerMotion(0,dt*backPixels,now));report(name+' back');
+   await run(backSeconds,(dt,now)=>fps.pointerMotion(-(dt*backPixels),0,now));report(name+' back');
    if(name==='weak' && new URLSearchParams(location.search).has('strokePause')){await run(2);report('two second pause');}
    if(name==='weak' && new URLSearchParams(location.search).has('strokeHold')){
     const button=document.createElement('button');button.textContent='검증 계속';panel.after(button);button.style.cssText='position:fixed;top:70px;left:45%;z-index:110';
     await new Promise(resolve=>button.onclick=resolve);button.remove();previous=performance.now();
    }
    for(let n=0;n<(name==='long-follow'?3:0);n++){
-    await run(.04,(dt,now)=>fps.pointerMotion(0,-dt*200,now));await run(.04,(dt,now)=>fps.pointerMotion(0,dt*200,now));
+    await run(.04,(dt,now)=>fps.pointerMotion(-(-dt*200),0,now));await run(.04,(dt,now)=>fps.pointerMotion(-(dt*200),0,now));
    }
    const forwardStart=performance.now(),until=forwardStart+1600;
-   while(fps.stroke&&!fps.stroke.hit&&performance.now()<until){const {dt,now}=await frame();const rate=name==='smooth-acceleration'?250+Math.min(1,(now-forwardStart)/300)*1850:speed;fps.pointerMotion(0,-dt*rate,now);}
-   report(name+' contact');await run(name==='short-snap'?.02:.18,(dt,now)=>fps.pointerMotion(0,dt*(name==='short-snap'?1500:-speed),now));report(name+' follow');
+   while(fps.stroke&&!fps.stroke.hit&&performance.now()<until){const {dt,now}=await frame();const rate=name==='smooth-acceleration'?250+Math.min(1,(now-forwardStart)/300)*1850:speed;fps.pointerMotion(-(-dt*rate),0,now);}
+   report(name+' contact');await run(name==='short-snap'?.02:.18,(dt,now)=>fps.pointerMotion(-(dt*(name==='short-snap'?1500:-speed)),0,now));report(name+' follow');
    const hit=fps.stroke?.hit;fps.endStroke();const end=performance.now()+22000;
    while(hit&&performance.now()<end){await frame();const s=fps.cb.inspect();if(s.phase==='aim'&&s.standing)break;}
    report(name+' result');

@@ -36,7 +36,7 @@
         <div class="guide-row" data-control="angle" data-aim-only><kbd>SHIFT + W / S</kbd><span>큐 각도 조절</span></div>
         <div class="guide-row" data-control="tip" data-aim-only><kbd>CTRL + WASD</kbd><span>당점 조절</span></div>
         <div class="guide-row" data-control="return" data-aim-only><kbd>RMB</kbd><span>큐 방향 보기</span></div>
-        <div class="guide-row" data-control="stroke" data-aim-only><kbd>LMB 유지</kbd><span>앞뒤 스트로크</span></div>
+        <div class="guide-row" data-control="stroke" data-aim-only><kbd>LMB 유지</kbd><span>← 후퇴 · → 타격</span></div>
         <div class="guide-row" data-control="menu"><kbd>ESC</kbd><span>메뉴</span></div>
         <div class="guide-row guide-toggle"><kbd>F1</kbd><span>가이드 숨기기</span></div>
       </aside>
@@ -69,7 +69,7 @@
       <aside id="help" hidden>
         <strong>PC 1인칭 조작</strong>
         <p>WASD · 이동 / Space · 조준·일어서기<br />마우스 · 고개 돌리기 / 우클릭 · 큐 방향 보기</p>
-        <p>Shift + A/D · 큐 좌우 / Shift + W/S · 큐 기울기<br />Ctrl + WASD · 당점<br />좌클릭 유지 + 마우스 앞뒤 · 직접 스트로크<br />Esc · 메뉴와 마우스 해제 / F1 · 조작 가이드</p>
+        <p>Shift + A/D · 큐 좌우 / Shift + W/S · 큐 기울기<br />Ctrl + WASD · 당점<br />좌클릭 유지 · 왼쪽 후퇴 / 오른쪽 전진·타격<br />Esc · 메뉴와 마우스 해제 / F1 · 조작 가이드</p>
         <p>Ctrl + W 등 브라우저 단축키와의 충돌을 막기 위해 전체 화면에서 시작합니다. Shift와 Ctrl을 함께 누르면 당점 조절이 우선합니다.</p>
         <button id="closeHelp">알겠습니다</button>
       </aside>
@@ -82,7 +82,7 @@
           <button id="practiceButton" aria-expanded="false">연습</button><button id="undoButton" disabled>한 수 전</button><button id="resetButton">새 배치</button><button id="helpButton" aria-expanded="false" aria-controls="help">도움말</button>
         </div>
         <div class="match-settings"><label>목표 점수 <input id="targetScore" type="number" min="1" max="999" value="10" aria-label="목표 점수 변경 시 새 경기" /></label><button id="handButton" title="손잡이 전환">오른손</button></div>
-        <label for="preset">테스트 배치</label
+        <label for="preset">연습 배치</label
         ><select id="preset"></select>
         <button id="applyPreset">배치 적용</button>
         <p>기본 클로즈드 · 특수 브리지는 지지면과 장애물에 맞춰 자동 선택</p>
@@ -92,6 +92,7 @@
           <button id="applyPositions">좌표 적용</button>
           <p id="placementError" role="status"></p>
         </details>
+        <details id="editorAdvanced"><summary>고급 · 개발자 도구</summary>
         <label class="debug-toggle"
           ><input id="soundToggle" type="checkbox" checked /> 타격음</label
         >
@@ -124,6 +125,7 @@
           도달 범위·힘은 170cm 성인의 추정 모델입니다. 실제 개인별 측정치와 다를
           수 있습니다.
         </p>
+        </details>
       </aside>
       <!-- Retain legacy callback targets off screen; keyboard play has no button HUD. -->
       <div id="legacyControls" hidden aria-hidden="true">

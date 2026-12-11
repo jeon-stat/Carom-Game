@@ -52,10 +52,10 @@ export async function runFpsReview(fps,menu) {
   await run('조준 중 몸 전진',.35,['KeyW']);await settle();
   await run('조준 중 몸 후진',.35,['KeyS']);await settle();
   fps.beginStroke(performance.now());
-  await run('백스윙',.16,[],(dt,now)=>fps.pointerMotion(0,dt*500,now));
-  await run('예비 전진 스트로크',.1,[],(dt,now)=>fps.pointerMotion(0,-dt*450,now));
-  await run('다시 백스윙',.1,[],(dt,now)=>fps.pointerMotion(0,dt*450,now));
-  await run('전진 타격과 팔로우스루',.13,[],(dt,now)=>fps.pointerMotion(0,-dt*1800,now));
+  await run('백스윙',.16,[],(dt,now)=>fps.pointerMotion(-(dt*500),0,now));
+  await run('예비 전진 스트로크',.1,[],(dt,now)=>fps.pointerMotion(-(-dt*450),0,now));
+  await run('다시 백스윙',.1,[],(dt,now)=>fps.pointerMotion(-(dt*450),0,now));
+  await run('전진 타격과 팔로우스루',.13,[],(dt,now)=>fps.pointerMotion(-(-dt*1800),0,now));
   const hit=!!fps.stroke?.hit,impactSpeed=fps.stroke?.impactSpeed;
   fps.endStroke();await run('공 이동 및 결과',12);
   const sorted=frames.slice().sort((a,b)=>a-b);

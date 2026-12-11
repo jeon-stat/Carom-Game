@@ -18,10 +18,10 @@ export async function runStabilityReview(fps,menu) {
     const shoot=async(name)=>{
       await settle();fps.beginStroke(performance.now());
       if(!fps.stroke){report(name+' rejected');return;}
-      await run('practice backswing',.16,[],(dt,now)=>fps.pointerMotion(0,dt*500,now));
-      await run('practice forward',.08,[],(dt,now)=>fps.pointerMotion(0,-dt*450,now));
-      await run('final backswing',.1,[],(dt,now)=>fps.pointerMotion(0,dt*450,now));
-      await run('impact',.24,[],(dt,now)=>fps.pointerMotion(0,-dt*(name==='match-score'?900:1800),now));
+      await run('practice backswing',.16,[],(dt,now)=>fps.pointerMotion(-(dt*500),0,now));
+      await run('practice forward',.08,[],(dt,now)=>fps.pointerMotion(-(-dt*450),0,now));
+      await run('final backswing',.1,[],(dt,now)=>fps.pointerMotion(-(dt*450),0,now));
+      await run('impact',.24,[],(dt,now)=>fps.pointerMotion(-(-dt*(name==='match-score'?900:1800)),0,now));
       fps.endStroke();
       const until=performance.now()+25000;
       while(performance.now()<until){await frame();const s=fps.cb.inspect();if(s.phase==='aim'&&s.standing)break;}
@@ -60,7 +60,7 @@ export async function runStabilityReview(fps,menu) {
   await settle();report('recovered controls');
   const s=fps.cb.inspect();if(s.standing){fps.cb.toggle();await settle();}
   fps.beginStroke(performance.now());
-  if(fps.stroke){let {now}=await frame();fps.pointerMotion(0,100,now);await run('backswing',.15);({now}=await frame());fps.pointerMotion(0,-250,now);fps.endStroke();await run('shot and next turn',15);}
+  if(fps.stroke){let {now}=await frame();fps.pointerMotion(-(100),0,now);await run('backswing',.15);({now}=await frame());fps.pointerMotion(-(-250),0,now);fps.endStroke();await run('shot and next turn',15);}
   report('complete');
   await fetch('/__perf?id=stability-'+(new URLSearchParams(location.search).get('stabilityReview')||'run'),{method:'POST',body:JSON.stringify({frames,errors,results},null,2)});
 }

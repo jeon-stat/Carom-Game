@@ -1,7 +1,9 @@
+import {GameShell} from './gameShell.js';
+import {finishSessionShot} from './session.js';
 import { GameHud } from "./gameHud.js";
 import { FpsControls, walkStep } from "./fpsControls.js";
 import { matchPresets } from "./matchPresets.js";
-import { newMatch, resolveShot } from "./matchRules.js";
+import { newMatch } from "./matchRules.js";
 import { lookFocus } from "./lookFocus.js";
 import { bodyPresets } from "./bodyPresets.js";
 import { LatestJob } from "./latestJob.js";
@@ -53,6 +55,7 @@ export async function mountGame({
     shoot = $("shootButton"),
     spin = $("spinPad");
   const hud=new GameHud();
+  let shell=null;
   let cueBall = ballLookup.get("white");
   const requestedTarget = Number(
     new URLSearchParams(location.search).get("target"),
@@ -388,9 +391,9 @@ export async function mountGame({
                   ? "타격 불가"
                   : state.phase === "pull"
                     ? "수동 스트로크"
-                    : "좌클릭 + 앞뒤");
+                    : "좌클릭 + 좌우");
     $("lookButton").hidden=true;
-    $("shootButton").setAttribute('aria-label','좌클릭을 누르고 마우스를 앞뒤로 움직여 직접 스트로크');
+    $("shootButton").setAttribute('aria-label','좌클릭을 누르고 마우스를 좌우로 움직여 직접 스트로크');
     $("powerFill").style.width =
       state.phase === "pull" ? `${state.pull * 100}%` : "0%";
     uiText($("powerLabel"), state.phase === "pull"
@@ -516,6 +519,7 @@ export async function mountGame({
     request.stroke = makeStroke(request.cue.speed, g, human);
     if (manual) request.stroke=manualStrokeEnvelope(request.stroke,manual);
     state.shot = {
+      before,
       geometry: g,
       manual,
       direction,
@@ -569,7 +573,7 @@ export async function mountGame({
     state.hit = false;
     state.standing = true;
     state.viewYaw = 0;
-    match = resolveShot(match, lastTrajectory?.events);
+    match = finishSessionShot(shell?.mode||'local',match,lastTrajectory?.events);
     const labels = {
       score: "득점 +1 · 연속 공격",
       foul: "빡 -1 · 상대 차례",
@@ -784,7 +788,7 @@ export async function mountGame({
     }
   };
   // All actual play uses Pointer Lock; the button only explains the gesture.
-  shoot.onclick = () => message("마우스를 잠근 뒤 좌클릭을 누르고 앞뒤로 움직여 치세요.");
+  shoot.onclick = () => message("마우스를 잠근 뒤 좌클릭을 누르고 좌우로 움직여 치세요.");
   document.addEventListener("visibilitychange", () => {
     lastTime = performance.now();
   });
@@ -1379,16 +1383,23 @@ export async function mountGame({
   }
   const menu=document.createElement("section");
   menu.id="fpsMenu";menu.setAttribute("aria-label","게임 메뉴");
-  menu.innerHTML=`<div><h1>CAROM</h1><p>마우스로 둘러보고, 몸과 큐를 따로 움직입니다.</p>
-    <dl><dt>WASD</dt><dd>이동 · 조준 중에는 몸 미세 이동</dd><dt>Space</dt><dd>조준 / 일어서기</dd>
-    <dt>Shift + WASD</dt><dd>큐 방향 / 기울기 · 길게 누르면 가속</dd><dt>Ctrl + WASD</dt><dd>당점</dd>
-    <dt>좌클릭 유지 + 마우스 앞뒤</dt><dd>직접 스트로크</dd><dt>우클릭</dt><dd>큐 방향으로 시선 복귀</dd>
-    <dt>Esc</dt><dd>마우스 해제 · 메뉴</dd><dt>F1</dt><dd>조작 가이드 켜기 / 끄기</dd></dl><p data-error role="status"></p>
-    <button data-start>게임 시작 / 계속</button><button data-settings>설정·연습 보기</button></div>`;
   $("app").append(menu);
-  menu.querySelector('[data-settings]').onclick=()=>{menu.hidden=true;practice(true);};
-  const pause=document.createElement('button');pause.id='fpsResume';pause.textContent='게임으로 돌아가기';
-  pause.onclick=()=>{menu.hidden=false;practice(false);help(false);};$("app").append(pause);
+  const applySettings=settings=>{
+    if(fps)fps.settings=settings;sound.volume=settings.volume;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,settings.quality==='high'?2:settings.quality==='medium'?1.5:1));
+    renderer.shadowMap.enabled=settings.quality!=='low';renderer.shadowMap.needsUpdate=true;resize();
+  };
+  shell=new GameShell(menu,{
+    settings:applySettings,
+    launch:(mode,target)=>{$("targetScore").value=target;reset();document.body.classList.toggle('session-practice',mode==='practice');},
+    restart:()=>reset(),repeat:()=>{
+      if(busy()&&state.shot){const previous=state.shot.before;state.token++;controller?.abort();controller=null;playback.stop();state.phase='aim';state.shot=null;pendingFinish=false;fps?.resetInput();if(previous&&history.at(-1)!==previous)history.push(previous);}
+      $("undoButton").onclick();
+    },editor:()=>practice(true),home:()=>{reset();practice(false);},
+  });
+  const pause=document.createElement('button');pause.id='fpsResume';pause.textContent='메뉴로 돌아가기';pause.hidden=true;
+  pause.onclick=()=>{practice(false);help(false);shell.editorOpen=false;shell.render('pause');};$("app").append(pause);
+  $("closePractice").onclick=pause.onclick;
   fps=new FpsControls(canvas,menu,{
     inspect:()=>({standing:state.standing,phase:state.phase,pending:posturePending,ready:headBlend>=1,
       cueYaw:state.yaw,tip:{...state.tip},feet:{...currentFeet()},base:state.elevation,
@@ -1396,18 +1407,18 @@ export async function mountGame({
       direction:geometryCache?.frame?.direction,eye:camera.position.toArray(),fov:camera.fov,
       renderedFrames:renderer.info.render.frame,match:structuredClone(match),cueBall:cueBall.id,
       range:geometryCache?{back:geometryCache.maxBack,follow:geometryCache.maxFollow,maxSpeed:geometryCache.maxSpeed,skinFollow:geometryCache.bridge?.skinFollowLimit}:null,
-      shot:state.shot?.request?.cue,strokeRequest:state.shot?.request?.stroke,arm:riggedAvatar.diagnostics,body:geometryCache?.bridge?.body}),
+      shot:state.shot?.request?.cue,strokeRequest:state.shot?.request?.stroke,arm:riggedAvatar.diagnostics,body:geometryCache?.bridge?.body,sessionMode:shell.mode,player:shell.roster[match.turn],avatarColor:riggedAvatar.bodyColor,balls:balls.map(b=>[b.id,...b.position.toArray()])}),
     minSpeed:profile.cue.minSpeed,
     cueYaw:()=>geometryCache?.frame?Math.atan2(geometryCache.frame.direction.x,geometryCache.frame.direction.z):state.yaw,
     standing:()=>state.standing || state.phase==='playing',
     aimView:()=>{const g=geometryCache;const eye=g?.bridge?.body.eye,focus=g?.frame?.focus;
       if(!eye || !focus)return {yaw:state.yaw,pitch:0};
       return {yaw:Math.atan2(focus.x-eye.x,focus.z-eye.z),pitch:Math.atan2(focus.y-eye.y,Math.hypot(focus.x-eye.x,focus.z-eye.z))};},
-    canControl:()=>(!busy() || state.phase==='playing') && $("reviewView").value==='eye',
+    canControl:()=>!shell.paused && (!busy() || state.phase==='playing') && $("reviewView").value==='eye',
     toggle:()=>{if(!busy())$("viewButton").onclick();},
-    menu:open=>{pause.hidden=!open;sync();},
+    menu:open=>{shell.lock(open);pause.hidden=true;sync();},
     warning:text=>{let warning=$("fpsWarning");if(!warning){warning=document.createElement('p');warning.id='fpsWarning';warning.style.cssText='position:fixed;left:20%;right:20%;top:100px;z-index:95;background:#4b2e1de8;color:#fff;padding:10px;font-size:13px';$("app").append(warning);}warning.textContent=text;},
-    resume:()=>{$("reviewView").value='eye';practice(false);help(false);state.lookMode=false;},
+    resume:()=>{shell.editorOpen=false;$("reviewView").value='eye';practice(false);help(false);state.lookMode=false;},
     move:(dx,dz)=>{
       const old=currentFeet();if(!old)return;
       const next=walkStep(old,dx,dz,profile.table,human.bodyRadius);
@@ -1451,6 +1462,9 @@ export async function mountGame({
       if(pendingFinish)finish();
     },
   });
+  applySettings(shell.settings);
+  shell.bypass=location.hostname==='127.0.0.1' && /Review|Replay|bench=/.test(location.search);
+  if(shell.bypass){shell.active=true;menu.hidden=true;document.body.classList.remove('shell-main','shell-open');}
   document.addEventListener('pointerlockchange',()=>{$("app").classList.toggle('fps-locked',fps.locked);});
   const fpsReadout=new URLSearchParams(location.search).has('fpsDebug') ? document.createElement('pre') : null;
   if(fpsReadout){fpsReadout.id='fpsReadout';fpsReadout.style.cssText='position:fixed;left:18px;top:140px;z-index:70;pointer-events:none;background:#102029d9;color:white;font-size:12px;padding:8px';$("app").append(fpsReadout);}
@@ -1460,6 +1474,8 @@ export async function mountGame({
     import('../tools/stability-review.js').then(m=>m.runStabilityReview(fps,menu));
   if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('strokeReview'))
     import('../tools/stroke-review.js').then(m=>m.runStrokeReview(fps,menu));
+  if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('shellReplay'))
+    import('../tools/shell-review.js').then(m=>m.reviewShell(fps,menu,shell));
   if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('armReview'))
     import('../tools/arm-review.js').then(m=>m.reviewArms(fps,menu));
   if(location.hostname==='127.0.0.1' && new URLSearchParams(location.search).has('fpsReplay'))
@@ -1468,7 +1484,7 @@ export async function mountGame({
   let shadowKey = "";
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
-      dt = Math.max(0, (now - lastTime) / 1000);
+      dt = shell.paused?0:Math.max(0, (now - lastTime) / 1000);
     lastTime = now;
     if (document.hidden) return;
     perf.beginFrame(now);
@@ -1481,7 +1497,7 @@ export async function mountGame({
     const review = $("reviewView").value,
       g = geometry();
     perf.measure('hud',()=>hud.update({standing:state.standing||state.space,phase:state.phase,geometry:g,
-      baseElevation:state.elevation,tip:state.tip,match,fps,ready:headBlend>=1,pending:posturePending},now));
+      baseElevation:state.elevation,tip:state.tip,match,fps,mode:shell.mode,playerNames:shell.roster.map(p=>p.name),ready:headBlend>=1,pending:posturePending},now));
     if (review !== "eye" && g.bridge && !busy()) {
       const p = g.bridge.support,
         d = g.frame.direction,
@@ -1563,6 +1579,9 @@ export async function mountGame({
       renderer.shadowMap.needsUpdate = true;
       shadowKey = nextShadowKey;
     }
+    riggedAvatar.setColor(shell.roster[match.turn].color);
+    for(const b of balls){if(b.contactShadow){const h=Math.max(0,b.position.y-b.radius);b.contactShadow.position.set(b.position.x-b.position.y*b.shadowSlope.x,.0006,b.position.z-b.position.y*b.shadowSlope.z);b.contactShadow.material.opacity=1/(1+h*12);b.contactShadow.scale.setScalar(1+h*2);}}
+    if(!shell.active&&!shell.bypass){camera.position.set(-2.25,1.45,1.65);camera.lookAt(.15,.1,0);cue.visible=false;riggedAvatar.group.visible=false;idleCue.visible=false;}
     perf.measure("render", () => renderer.render(scene, camera));
     if(renderInputAt){perf.sample("inputToFrame",performance.now()-renderInputAt);renderInputAt=0;}
     perf.endFrame();
