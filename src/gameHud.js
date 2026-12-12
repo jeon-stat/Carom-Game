@@ -30,7 +30,7 @@ export class GameHud {
   node(id){if(!this.nodes.has(id))this.nodes.set(id,this.doc.getElementById(id));return this.nodes.get(id);}
   text(id,value){value=String(value);if(this.values.get(id)!==value){this.values.set(id,value);this.node(id).textContent=value;}}
   attr(node,key,value){value=String(value);if(node.getAttribute(key)!==value)node.setAttribute(key,value);}
-  notice(text){this.text('hudNotice',text);this.noticeUntil=performance.now()+4500;}
+  notice(text,duration=4500){this.text('hudNotice',text);this.noticeUntil=performance.now()+duration;}
   clearResult(last) {
     this.lastResult=last;
     this.resultUntil=0;

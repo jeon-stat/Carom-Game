@@ -18,6 +18,28 @@ self.onmessage=async({data})=>{
     options.yawContinuation=turning && data.adjustment==="yaw";
     options.metrics=metrics;
     const cancelled=()=>job.cancelled;
+    let edit=data.adjustment, alignmentLimited=false, moved=null;
+    const previous=options.previousBody;
+    if (edit?.startsWith('move/') && previous) {
+      const {hasSidewaysAimStep,solveAimAdjustment}=await (adjustmentSolver ??= import('./aimAdjustment.js'));
+      const direction={x:Math.sin(previous.aimYaw),z:Math.cos(previous.aimYaw)};
+      if(hasSidewaysAimStep(previous.feet,options.fixedFeet,direction)) {
+        // Settle the lateral step against the prior shot before applying any
+        // queued cue edit. Rejected movement cannot consume a Q/E tap.
+        moved=await solveAimAdjustment({...options,direction,tip:options.previousTip ?? options.tip,
+          requestedElevation:options.previousBaseElevation ?? options.requestedElevation},cancelled,'move');
+        alignmentLimited=moved.alignmentLimited;
+        if(!moved.blocked){
+          options.previousBody=moved.bridge.body;
+          options.previousType=moved.bridge.type;
+          options.previousBridgeLength=moved.bridge.length;
+        }
+        options.fixedFeet=options.previousBody.feet;
+        edit=edit.slice('move/'.length);
+        options.yawContinuation=turning && edit==='yaw';
+        options.editingPose=edit!=='yaw';
+      }
+    }
     const poses=new Map();
     const atYaw=async yaw=>{
       if(!poses.has(yaw)) {
@@ -49,14 +71,19 @@ self.onmessage=async({data})=>{
           direction:{x:Math.sin(value),z:Math.cos(value)}},cancelled)).blocked);
         geometry=await solve({...options,direction:{x:Math.sin(yaw),z:Math.cos(yaw)}},cancelled);
       }
-    } else if (data.adjustment) {
+      if (geometry.blocked && moved && !moved.blocked && edit==='yaw') {
+        geometry=moved;
+        yaw=data.aimFrom;
+      }
+    } else if (edit) {
       const { solveAimAdjustment } = await (adjustmentSolver ??= import("./aimAdjustment.js"));
-      geometry = await solveAimAdjustment(options, cancelled, data.adjustment);
+      geometry = await solveAimAdjustment(options, cancelled, edit);
       // A different supported bridge can succeed after the local continuation
       // runs out. This search holds both the requested yaw and contact point.
-      if (geometry.blocked && data.adjustment !== "move")
+      if (geometry.blocked && edit !== "move")
         geometry = await solve({ ...options, continuousAim:false }, cancelled);
     } else geometry=await solve(options,cancelled);
+    if (alignmentLimited) geometry={...geometry,alignmentLimited};
     if(job.cancelled)throw new Error("superseded");
     self.postMessage({key:data.key,jobId:data.jobId,geometry,yaw,metrics,adjustment:data.adjustment,inputAt:data.inputAt,elapsed:performance.now()-start});
   } catch(error) {

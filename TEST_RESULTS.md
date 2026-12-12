@@ -413,3 +413,8 @@ Local browser replay verified the wall display against the match state after the
 - Previously, both one-milliradian cue turns could fail after moving 25 mm sideways with a ball behind the cue ball, or after stepping 25 mm back from a long rail. The regression reproduces both with real movement and verifies exact yaw, fixed feet and bounded eye movement.
 - The local browser replay exercised all four movement keys followed immediately by a Q tap and held Q/E in practice and local play. On the obstacle and long-rail presets, moving then holding Q/E turned the cue by about 0.66° each way while preserving the resulting feet. The replay uses the controller, posture worker and renderer. Native keyboard input was outside this check.
 - All 160 Node tests and the static build passed.
+
+### Sideways aim movement stops at eye alignment
+
+- In the local browser with the same replayed input as the baseline, held A stopped after 8.9–9.7 cm of movement across two practice directions and one local-match direction. Eye offset stayed within 3 mm, down from about 6–7 cm for the same hold before the change. The HUD displayed the Space hint and D and Q worked after the limit. This replay used the game controller and renderer without native Pointer Lock.
+- The regression covers the boundary with forward and reverse movement, a simultaneous cue turn and lateral step, and alignment recovery from a pose already off-axis.

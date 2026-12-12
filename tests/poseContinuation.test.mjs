@@ -28,21 +28,68 @@ async function moveAim(o, pose, feet){
   previousBody:pose.bridge.body,previousBridgeLength:pose.bridge.length,previousType:pose.bridge.type},()=>false,"move");
 }
 
-test('sideways steps retain a viable cue angle and recover eye alignment on return',async()=>{
+async function moveAimPhysical(o, pose, feet){
+ return solveAutomaticElevation({...o,movingAim:true,continuousAim:true,editingPose:true,fixedFeet:feet,
+  previousBody:pose.bridge.body,previousBridgeLength:pose.bridge.length,previousType:pose.bridge.type});
+}
+
+test('a long sideways input stops at alignment and leaves reverse, forward and cue edits available',async()=>{
  const {o}=fixture('b-closed');
- const start={x:.26,y:-profile.table.height,z:-1.27};
+ const start={x:.22,y:-profile.table.height,z:-1.27};
  let pose=solveShot({...o,fixedFeet:start,minimumElevationHint:5,followCueHeight:true});
- for(const offset of [.02,.04,.06,.08,.10,.08,.06,.04,.02,0]){
-  const previous=pose,feet={...start,x:start.x+offset};
-  pose=await moveAim(o,previous,feet);
-  assert.ok(!pose.blocked,pose.reason);
-  assert.equal(pose.elevation,5);
-  assert.deepEqual(pose.bridge.body.feet,feet);
-  assert.deepEqual(pose.frame.direction,o.direction);
-  assert.ok(distance(pose.bridge.body.eye,previous.bridge.body.eye)<.024001);
-  if(offset===.10)assert.ok(pose.bridge.body.lateralEye>.06);
+ assert.ok(pose.bridge.body.lateralEye<=.003);
+ let limited=false;
+ for(let i=0;i<16;i++){
+  const feet={...pose.bridge.body.feet,x:pose.bridge.body.feet.x+.008};
+  const next=await moveAim(o,pose,feet);
+  limited ||= next.alignmentLimited===true;
+  if(next.blocked)break;
+  assert.ok(next.bridge.body.lateralEye<=.003);
+  assert.equal(next.elevation,5);
+  assert.deepEqual(next.frame.direction,o.direction);
+  pose=next;
  }
- assert.ok(pose.bridge.body.lateralEye<.003);
+ assert.ok(limited);
+ assert.ok(pose.bridge.body.feet.x>start.x+.01);
+ const reverse={...pose.bridge.body.feet,x:pose.bridge.body.feet.x-.008};
+ const after=await moveAim(o,pose,reverse);
+ assert.ok(!after.blocked);
+ assert.deepEqual(after.bridge.body.feet,reverse);
+ const forward={...pose.bridge.body.feet,z:pose.bridge.body.feet.z+.005};
+ const walked=await moveAim(o,pose,forward);
+ assert.ok(!walked.blocked);
+ assert.deepEqual(walked.bridge.body.feet,forward);
+
+ // A Q tap can arrive while the last rejected A step is still outstanding.
+ const savedSelf=globalThis.self;
+ let response;
+ globalThis.self={postMessage:value=>response=value};
+ try {
+  await import('../src/postureWorker.js?alignment-limit');
+  const yaw=-.001;
+  await self.onmessage({data:{key:'lateral-then-yaw',adjustment:'move/yaw',aimFrom:0,options:{...o,
+   direction:direction(yaw),fixedFeet:{...pose.bridge.body.feet,x:pose.bridge.body.feet.x+.008},
+   previousBody:pose.bridge.body,previousBridgeLength:pose.bridge.length,previousType:pose.bridge.type}}});
+  assert.ok(!response.error,response.error);
+  assert.ok(!response.geometry.blocked,response.geometry.reason);
+  assert.ok(response.geometry.alignmentLimited);
+  assert.ok(Math.abs(response.yaw-yaw)<1e-8);
+  assert.ok(response.geometry.bridge.body.feet.x<pose.bridge.body.feet.x+.008);
+ } finally {globalThis.self=savedSelf;}
+});
+
+test('sideways input from an off-axis stance can move back toward the cue line',async()=>{
+ const {o}=fixture('b-closed');
+ const start={x:.32,y:-profile.table.height,z:-1.27};
+ const pose=solveShot({...o,fixedFeet:start,minimumElevationHint:5,followCueHeight:true});
+ assert.ok(pose.bridge.body.lateralEye>.003);
+ const toward={...start,x:start.x-.012};
+ const recovered=await moveAim(o,pose,toward);
+ assert.ok(!recovered.blocked);
+ assert.deepEqual(recovered.bridge.body.feet,toward);
+ assert.ok(recovered.bridge.body.lateralEye<pose.bridge.body.lateralEye);
+ const away=await moveAim(o,pose,{...start,x:start.x+.012});
+ assert.ok(away.blocked && away.alignmentLimited);
 });
 
 test('a deep short-rail stance accepts a playable forward step at the same cue angle',async()=>{
@@ -67,7 +114,7 @@ test('a corner can be crossed and retraced without jumping between cushion stanc
  let pose=solveShot({...o,fixedFeet:start,minimumElevationHint:18,followCueHeight:true});
  for(const offset of [-.01,-.02,-.03,-.04,-.05,-.04,-.03,-.02,-.01,0,.01,.02,.03,.04,.05]){
   const previous=pose,feet={...start,x:start.x+o.direction.z*offset,z:start.z-o.direction.x*offset};
-  pose=await moveAim(o,previous,feet);
+  pose=await moveAimPhysical(o,previous,feet);
   assert.ok(!pose.blocked,pose.reason);
   assert.equal(pose.elevation,18);
   assert.deepEqual(pose.bridge.body.feet,feet);
@@ -102,7 +149,7 @@ test('Q/E continues from an accepted WASD stance near a rail or obstacle',async(
   let pose=solveAutomaticElevation(o);
   for(let i=0;i<5;i++){
    const feet=pose.bridge.body.feet;
-   pose=await moveAim(o,pose,{...feet,x:feet.x+dx*.005,z:feet.z+dz*.005});
+   pose=await moveAimPhysical(o,pose,{...feet,x:feet.x+dx*.005,z:feet.z+dz*.005});
    assert.ok(!pose.blocked,pose.reason);
   }
   for(const offset of [-.001,.001]){

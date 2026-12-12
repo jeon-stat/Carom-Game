@@ -195,6 +195,8 @@ export async function mountGame({
         }
         if (JSON.stringify(old) !== JSON.stringify(current)) return;
       }
+      if (latest && data.geometry?.alignmentLimited)
+        hud.notice('좌우 이동 한계 · Space로 일어서서 자리 이동', 1800);
       posturePending = !latest;
       perf.sample("postureWorkerWall", data.elapsed || 0);
       if (data.error || !validPose(data.geometry)) {
@@ -302,6 +304,7 @@ export async function mountGame({
       tip: state.tip,
       requestedElevation: state.elevation,
       previousBaseElevation: acceptedInput?.elevation,
+      previousTip: acceptedInput?.tip,
       editingPose:Boolean(adjustment && adjustment !== "yaw"),
       tipTravel:Math.hypot(state.tip.x-(acceptedInput?.tip.x??state.tip.x),
         state.tip.y-(acceptedInput?.tip.y??state.tip.y)),

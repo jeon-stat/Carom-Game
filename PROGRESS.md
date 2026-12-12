@@ -327,3 +327,7 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 ### 2026-12-12 · Cue turns after a foot adjustment
 
 - Carry the accepted stance base and usable viewing position into the next cue turn. When the fast cue-only search cannot continue after moving, reuse the local body search within the same continuity limits and verify the stroke envelope. Store the feet from the certified pose so a superseded movement target cannot become the next stance.
+
+### 2026-12-12 · Sideways aim movement stops at eye alignment
+
+- A/D preserves the shot axis and stops at the last stance with the eye within 3 mm of that axis. A stance that already starts off-axis can take steps that improve alignment. At the boundary, the HUD briefly points to Space for a larger stance change. A queued Q/E tap is evaluated from the accepted feet even when the lateral step was capped.
