@@ -12,6 +12,17 @@ import {
   onTable,
 } from "./posture.js";
 
+function strokeAngleFactor(elevation, human) {
+  const ordinaryFactor = Math.max(human.minimumStrengthAngleFactor, Math.cos(elevation * Math.PI / 180));
+  const start = human.downwardStrokeStartElevation;
+  const full = human.downwardStrokeFullElevation;
+  if (!(full > start)) return ordinaryFactor;
+  const blend = clamp((elevation - start) / (full - start), 0, 1);
+  // In a steep downward stroke the player can accelerate along the shaft.
+  // The physical strike still resolves that speed into its own components.
+  return ordinaryFactor + (1 - ordinaryFactor) * blend * blend * (3 - 2 * blend);
+}
+
 // Radius of the union of every tapered cue position in a stroke. s is measured
 // backward from contact. The furthest-forward position puts the fattest section
 // at each s. Thus this bounds the entire sweep, not just a sampled tip ray.
@@ -335,12 +346,12 @@ export function solveShot({
     human.maximumBackswing,
     supportLength - human.minimumTipAheadOfBridge,
   );
+  const stability = Math.min(human.bridgeStability[p.bridge.type],
+    p.bridge.context?.elevated ? human.bridgeStability.raised : 1);
+  const angleFactor = strokeAngleFactor(elevation, human);
   if (probeOnly) {
     // Certify the minimum usable stroke, not its entire maximum envelope.
     // Use the same 2 mm grid, strength formula and exact sweeps as the full path.
-    const stability = Math.min(human.bridgeStability[p.bridge.type],
-      p.bridge.context?.elevated ? human.bridgeStability.raised : 1);
-    const angleFactor = Math.max(human.minimumStrengthAngleFactor,Math.cos(elevation*Math.PI/180));
     const back = Math.max(.002, Math.ceil((profile.cue.minSpeed**2 /
       (2*human.maximumAcceleration*stability*angleFactor)-1e-12)/.002)*.002);
     const clear = back <= supportedBack+1e-9 && p.bridge.skinFollowLimit >= .002 &&
@@ -372,15 +383,7 @@ export function solveShot({
     maxFollow = f;
   }
   p.bridge.strokeEnvelope = maxFollow;
-  const stability = Math.min(
-    human.bridgeStability[p.bridge.type],
-    p.bridge.context?.elevated ? human.bridgeStability.raised : 1,
-  );
   p.bridge.reason += " · 양팔 도달/스트로크 검사 통과";
-  const angleFactor = Math.max(
-    human.minimumStrengthAngleFactor,
-    Math.cos((elevation * Math.PI) / 180),
-  );
   const maxSpeed = Math.min(
     profile.cue.maxSpeed,
     Math.sqrt(2 * human.maximumAcceleration * maxBack) *

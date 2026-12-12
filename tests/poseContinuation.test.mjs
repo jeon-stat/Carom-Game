@@ -185,8 +185,10 @@ test('near-vertical massé can be reached by raising and then struck with the sp
  assert.equal(pose.elevation,89);
  assert.equal(pose.bridge.type,'masse');
  assert.ok(pose.axis.y<-.999 && pose.maxBack>0 && pose.maxFollow>0);
+ const previousCap=Math.sqrt(2*human.maximumAcceleration*pose.maxBack*pose.stability*human.minimumStrengthAngleFactor);
+ assert.ok(pose.maxSpeed>previousCap*1.5 && pose.maxSpeed<=profile.cue.maxSpeed);
  const request=buildShotRequest({shotId:'near-vertical',profileId:profile.id,balls,cueDirection:o.direction,
-  tipOffset:o.tip,power:.8,elevation:pose.elevation});
+  tipOffset:o.tip,power:pose.maxSpeed,elevation:pose.elevation});
  const shot=simulateShot({...request,dimensionality:3},profile);
  assert.ok(shot.events.some(e=>e.kind==='slate'));
  assert.ok(shot.frames.every(frame=>frame.balls.every(b=>[b.x,b.y,b.z,b.vx,b.vy,b.vz].every(Number.isFinite))));

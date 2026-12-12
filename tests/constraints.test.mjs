@@ -34,6 +34,7 @@ test("a supported normal shot has physical and comfortable speed bounds", () => 
   assert.ok(g.maxBack > 0);
   assert.ok(g.comfortableSpeed <= g.maxSpeed);
   assert.ok(g.maxSpeed <= profile.cue.maxSpeed);
+  assert.equal(g.angleFactor,Math.max(human.minimumStrengthAngleFactor,Math.cos(g.elevation*Math.PI/180)));
 });
 test("a rail blocks low contact until sufficient elevation; same layout changes by direction", () => {
   const b = ball(0, -0.67925);

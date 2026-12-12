@@ -49,6 +49,8 @@
     "masse": 0.55
   },
   "minimumStrengthAngleFactor": 0.35,
+  "downwardStrokeStartElevation": 60,
+  "downwardStrokeFullElevation": 80,
   "backswingSeconds": 0.18,
   "aimEyeDistance": 0.52,
   "eyeAboveCue": 0.115,

@@ -432,3 +432,9 @@ Local browser replay verified the wall display against the match state after the
 
 - A domestic-table test layout accepted a continuous raise from 80° to 89° with a supported massé bridge and a finite stroke envelope. The spatial simulation accepted the 89° strike, registered slate contact and produced finite ball motion.
 - Local browser controller replay raised the cue from 80° to 88.97° with fixed feet, then struck the ball at 1.12 m/s and registered slate contact. This used the real game input controller and physics worker with replayed input. All 163 Node tests and the static build passed.
+
+### Strong steep draw strokes
+
+- Local browser controller replay used a white cue ball 41.9 cm from the rear cushion and a centered lateral tip offset of −0.50R vertically. With the same fast input, the 80° strike increased from 1.20 to 2.03 m/s and reached its first 20 cm backward in 0.55 s, down from 0.93 s in the previous simulation. At 89° peak backward speed increased from 0.39 to 0.67 m/s. Both post-change fast shots reached the rear cushion. The 80° weak shot remained at 0.60 m/s with 9.49 cm backward travel. At 65° the fast shot still only drew back 0.44 cm at this offset.
+- The browser replay exercised the actual controller, worker and renderer with deterministic input events. These values are simulation results for the specified layout. Player effort and near-vertical tip and slate interactions were not calibrated against a physical shot.
+- The regressions check the ordinary shot speed factor and a full-speed near-vertical strike with finite motion and slate contact. All 163 Node tests and the static build passed.

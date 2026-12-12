@@ -343,3 +343,7 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 ### 2026-12-12 · Near-vertical massé
 
 - Raised the player and simulation cue elevation cap to 89°. The existing bridge, stroke envelope and collision checks still apply at high angles. Raised the overhead fixture 20 cm to clear the near-vertical backswing with the standard cue.
+
+### 2026-12-12 · Strong steep draw strokes
+
+- Ease out the low-angle strength penalty across 60–80° so a steep downward stroke can use the same axial acceleration budget. The bridge's stability and the verified backswing still constrain tip speed. The transition is a player-strength estimate. The strike and ball motion use the existing contact model.
