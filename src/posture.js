@@ -1,5 +1,5 @@
 import {railSurfaceHeight} from "./tableGeometry.js";
-import { fitVirtualBody, bodyView } from "./bodyPosture.js";
+import { fitVirtualBody, bodyView, compareMovingBodies } from "./bodyPosture.js";
 import { bridgeContext } from "./bridgeContext.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
 import { anatomicalHandPose } from "./anatomicalPose.js";
@@ -236,6 +236,7 @@ function fitBody(
   previousBody,
   followCueHeight,
   reuseOnly,
+  aimMovement,
 ) {
   const r = rightOf(d);
   let best = null;
@@ -266,6 +267,7 @@ function fitBody(
         previousBody,
         followCueHeight,
         reuseOnly,
+        aimMovement,
       );
       for (const [reason, count] of Object.entries(
         result.rejected || { [result.reason]: 1 },
@@ -279,9 +281,11 @@ function fitBody(
         result.body.score +
         Math.abs(shift) * 0.15 +
         Math.abs(gripDistance - 1.12) * 0.2;
-      if (!best || (result.body.viewComfort && !best.viewComfort) ||
+      if (!best || (aimMovement
+        ? compareMovingBodies(result.body, best, score - best.score) < 0
+        : (result.body.viewComfort && !best.viewComfort) ||
           (result.body.viewComfort === best.viewComfort && ((result.body.alignedAim && !best.alignedAim) ||
-          (result.body.alignedAim === best.alignedAim && score < best.score))))
+          (result.body.alignedAim === best.alignedAim && score < best.score)))))
         best = {
           ...result.body,
           gripDistance,
@@ -311,6 +315,7 @@ export function solvePosture({
   previousBody = null,
   followCueHeight = false,
   reuseBridgeLength = null,
+  aimMovement = null,
 }) {
   const tipFrame = createAimFrame(
       ball,
@@ -421,6 +426,7 @@ export function solvePosture({
         previousBody,
         followCueHeight,
         Number.isFinite(reuseBridgeLength),
+        aimMovement,
       );
       if (!body) {
         for (const [key, n] of Object.entries(candidate.bodyRejections || {}))

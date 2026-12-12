@@ -1,6 +1,59 @@
 import { solveShot, cueSweepClear } from "./shotConstraints.js";
 import { cueTipFrame, clamp } from "./shotGeometry.js";
 import { comfortableCueView, aimDirection } from "./firstPersonRig.js";
+import { compareMovingBodies, eyeAlignmentError } from "./bodyPosture.js";
+
+function* moveAimSteps(options, base, maximum) {
+  const previous = options.previousBody;
+  const feet = options.fixedFeet;
+  const travel = Math.hypot(feet.x-previous.feet.x, feet.z-previous.feet.z);
+  const current = Math.max(base, previous.elevation);
+  const solve = (elevation, seed, bridgeLength, aimMovement, probeOnly) => solveShot({
+    ...options, requestedElevation:elevation, minimumElevationHint:elevation,
+    previousBody:seed, reuseBridgeLength:bridgeLength, aimMovement,
+    computeRange:!probeOnly, probeOnly, enumerateAngles:false, followCueHeight:true,
+  });
+  const connected = elevation => {
+    const turn = Math.abs(elevation-previous.elevation) * Math.PI/180;
+    const movement = { from:previous, eyeTravel:.004 + travel + turn*.9,
+      shoulderTravel:.006 + travel + turn };
+    const warm = solve(elevation, previous, options.previousBridgeLength, movement, true);
+    let pose = warm;
+    // A centered local pose already meets the alignment goal. Outside it,
+    // look for another supported torso or grip at the same shooting angle.
+    if (warm.blocked || eyeAlignmentError(warm.bridge.body) > 0) {
+      const fresh = solve(elevation, previous, null, movement, true);
+      if (!fresh.blocked && (warm.blocked || compareMovingBodies(fresh.bridge.body, warm.bridge.body) < 0))
+        pose = fresh;
+    }
+    if (pose.blocked) return null;
+    const checked = solve(elevation, pose.bridge.body, pose.bridge.length, movement, false);
+    return checked.blocked ? null : {...checked,baseElevation:base,automaticElevation:elevation>base+.001};
+  };
+  const physicalAt = elevation => !solve(elevation, null, null, null, true).blocked;
+  const hold = connected(current);
+  if (hold) {
+    if (current <= base) return hold;
+    yield;
+    // Give an automatically raised cue a connected route back toward the
+    // player's setting, without a sudden drop when clearance returns.
+    return connected(Math.max(base, current-.25)) || hold;
+  }
+  yield;
+  // A feasible angle with no connected pose is a step boundary. Preserve it
+  // instead of raising the cue to recover alignment or a camera-friendly view.
+  if (!physicalAt(current)) {
+    const ceiling = Math.min(maximum, current+3);
+    for (let e=Math.min(current+.25,ceiling); e>current; e=Math.min(e+.25,ceiling)) {
+      yield;
+      const higher = connected(e);
+      if (higher) return higher;
+      if (physicalAt(e) || e===ceiling) break;
+    }
+  }
+  return {blocked:true,maxSpeed:0,elevation:current,baseElevation:base,
+    automaticElevation:current>base+.001,reason:"이 자세에서 이어서 이동할 수 있는 범위의 끝입니다."};
+}
 
 // Certify a usable pose while searching; calculate the complete stroke envelope
 // only for the pose that will actually be displayed or struck.
@@ -10,6 +63,9 @@ function* elevationSteps(options) {
   const count = name => { if (metrics) metrics[name]=(metrics[name] || 0)+1; };
   const base=clamp(options.requestedElevation,0,Math.min(profile.cue.maxElevation,human.maximumElevation));
   const maximum=Math.min(profile.cue.maxElevation,human.maximumElevation);
+  if (options.movingAim && options.previousBody && options.fixedFeet &&
+      Number.isFinite(options.previousBridgeLength))
+    return yield* moveAimSteps(options, base, maximum);
   const previous=options.previousBody;
   const yaw=Math.atan2(options.direction.x,options.direction.z);
   const yawChange=previous ? Math.abs(Math.atan2(Math.sin(yaw-previous.aimYaw),Math.cos(yaw-previous.aimYaw))) : 0;

@@ -308,3 +308,9 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 
 - Root cause was a second, normal-only impact scheduled at 1 ms during the original tip contact. The rigid cue reused full forward drive even though the first impulse had already transferred axial momentum to the ball.
 - Preserve the original cue/ball impulse and classify the remaining closed contact as the same hit. Limit the original forward leg by axial recoil, keep the swept collider for separated hits and report its actual offset to the renderer.
+
+
+### 2026-12-12 · Eye alignment during aim movement
+
+- Position-only aim moves keep the applied cue elevation whenever it has a usable stroke and prefer a connected stance with the eye over the physical cue shaft. Camera comfort alone does not raise the cue. At a physical limit the solver may use the nearest valid elevation, and releases an elevation adjustment in connected steps toward the player's setting.
+- Around corners, the stance rotates inward with foot travel. A disconnected pose or a stale result following a movement reversal leaves the last accepted shooting stance in place.

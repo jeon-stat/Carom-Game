@@ -2,17 +2,17 @@ import { solveAutomaticElevationAsync } from "./automaticElevation.js";
 import { walkStep } from "./fpsControls.js";
 
 export async function solveAimAdjustment(options, cancelled, input) {
+  const axes=input?.split("/")||[];
   const solve = (fixedFeet, exactElevation = false) => {
     const previous = options.previousBody?.feet;
     const distance = previous && fixedFeet
       ? Math.hypot(previous.x - fixedFeet.x, previous.z - fixedFeet.z) : 0;
     return solveAutomaticElevationAsync({ ...options, fixedFeet,
       minimumElevationHint: exactElevation ? options.requestedElevation : undefined,
-      translationDistance: distance }, cancelled);
+      movingAim:input === "move", translationDistance: distance }, cancelled);
   };
   const anchor = options.fixedFeet;
   const fixed = await solve(anchor);
-  const axes=input?.split("/")||[];
   const wantsExact = axes.includes("elevation") && fixed.automaticElevation &&
     Math.abs(options.requestedElevation-(options.previousBaseElevation??options.requestedElevation)) >= .12;
   if ((!fixed.blocked && !wantsExact) || axes.includes("move") || !anchor) return fixed;

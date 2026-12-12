@@ -1,5 +1,5 @@
 import {railBreaks,railEndWidth,railSurfaceHeight} from "./tableGeometry.js";
-import { bodyView } from "./bodyPosture.js";
+import { bodyView, compareMovingBodies } from "./bodyPosture.js";
 import { skinClearsBalls } from "./handSkinCollision.js";
 import { aimDirection, createAimFrame } from "./firstPersonRig.js";
 import { clamp, contactPoint, cueTipFrame } from "./shotGeometry.js";
@@ -147,6 +147,7 @@ export function solveShot({
   followCueHeight = false,
   reuseBridgeLength = null,
   probeOnly = false,
+  aimMovement = null,
 }) {
   direction = aimDirection(direction);
   const tipFrame = createAimFrame(
@@ -258,6 +259,7 @@ export function solveShot({
     previousBody,
     followCueHeight,
     reuseBridgeLength,
+    aimMovement,
   });
   if (!p.blocked) {
     const ready = p.candidates.filter((candidate) => {
@@ -276,9 +278,10 @@ export function solveShot({
     const rank = (candidate) =>
       candidate.score -
       Math.min(0.18, candidate.length - human.minimumTipAheadOfBridge) * 0.2;
-    ready.sort((u, v) =>
-      Number(v.body.viewComfort) - Number(u.body.viewComfort) ||
-      Number(v.body.alignedAim) - Number(u.body.alignedAim) || rank(u) - rank(v),
+    ready.sort((u, v) => aimMovement
+      ? compareMovingBodies(u.body, v.body, rank(u) - rank(v))
+      : Number(v.body.viewComfort) - Number(u.body.viewComfort) ||
+        Number(v.body.alignedAim) - Number(u.body.alignedAim) || rank(u) - rank(v),
     );
     p.bridge =
       ready.find(

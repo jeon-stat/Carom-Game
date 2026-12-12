@@ -54,7 +54,8 @@ self.onmessage=async({data})=>{
       geometry = await solveAimAdjustment(options, cancelled, data.adjustment);
       // A different supported bridge can succeed after the local continuation
       // runs out. This search holds both the requested yaw and contact point.
-      if (geometry.blocked) geometry = await solve({ ...options, continuousAim:false }, cancelled);
+      if (geometry.blocked && data.adjustment !== "move")
+        geometry = await solve({ ...options, continuousAim:false }, cancelled);
     } else geometry=await solve(options,cancelled);
     if(job.cancelled)throw new Error("superseded");
     self.postMessage({key:data.key,jobId:data.jobId,geometry,yaw,metrics,adjustment:data.adjustment,inputAt:data.inputAt,elapsed:performance.now()-start});

@@ -7,6 +7,13 @@ const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
+// Within a few millimetres of the shaft, choose the more stable posture.
+export const eyeAlignmentError = body => Math.max(0, body.lateralEye - .003);
+
+export function compareMovingBodies(a, b, scoreDifference = a.score - b.score) {
+  return eyeAlignmentError(a) - eyeAlignmentError(b) || scoreDifference;
+}
+
 // Minimum centre height of a sphere over the bed/rail roof. At an edge the
 // horizontal sphere section shrinks continuously instead of switching the
 // entire rail height on when the head centre crosses a rectangle threshold.
@@ -37,25 +44,41 @@ export function fitVirtualBody(
   previousBody = null,
   followCueHeight = false,
   reuseOnly = false,
+  aimMovement = null,
 ) {
   const cfg = human.body,
     halfX = table.length / 2 + table.railWidth,
     halfZ = table.width / 2 + table.railWidth;
-  const prior = previousBody && length(feet, previousBody.feet) < 1e-6
+  const prior = previousBody &&
+    (aimMovement || length(feet, previousBody.feet) < 1e-6)
     ? previousBody : null;
+  const origin = aimMovement?.from;
   if (reuseOnly && !prior) return { body: null, reason: "arm" };
   const outsideX = Math.abs(feet.x) - halfX,
     outsideZ = Math.abs(feet.z) - halfZ;
   if (outsideX < human.bodyRadius && outsideZ < human.bodyRadius)
     return { body: null, reason: "feet-inside-frame" };
-  const edge = outsideX > outsideZ ? "x" : "z",
-    inward = { x: 0, z: 0 };
+  const edge = outsideX > outsideZ ? "x" : "z";
+  let inward = { x: 0, z: 0 };
   inward[edge] = -Math.sign(feet[edge]);
-  const baseYaw = Math.atan2(inward.x, inward.z),
-    advance = Math.min(
-      cfg.hipTranslation,
-      Math.max(0, (edge === "x" ? outsideX : outsideZ) - cfg.pelvisClearance),
-    );
+  let advance = Math.max(0, (edge === "x" ? outsideX : outsideZ) - cfg.pelvisClearance);
+  if (origin && Number.isFinite(origin.inwardYaw)) {
+    // Turn toward the nearest part of the table as the feet round a corner.
+    // The starting stance can face either edge, so start from its actual yaw.
+    const target = Math.atan2(-Math.sign(feet.x)*Math.max(0,outsideX),
+      -Math.sign(feet.z)*Math.max(0,outsideZ));
+    const step = length(feet, origin.feet)/cfg.torsoLength;
+    const yaw = origin.inwardYaw + clamp(wrap(target-origin.inwardYaw), -step, step);
+    inward = {x:Math.sin(yaw), z:Math.cos(yaw)};
+    const travelToFace = (outside, towardFace) => {
+      if (outside <= cfg.pelvisClearance) return 0;
+      return towardFace > 0 ? (outside-cfg.pelvisClearance)/towardFace : Infinity;
+    };
+    advance = Math.max(travelToFace(outsideX, -Math.sign(feet.x)*inward.x),
+      travelToFace(outsideZ, -Math.sign(feet.z)*inward.z));
+  }
+  advance = Math.min(cfg.hipTranslation, advance);
+  const baseYaw = Math.atan2(inward.x, inward.z);
   const pelvis = {
     x: feet.x + inward.x * advance,
     y: human.hipHeight - table.height,
@@ -134,6 +157,7 @@ export function fitVirtualBody(
         y: bodyPelvis.y + cfg.torsoLength * Math.cos(bend),
         z: bodyPelvis.z + f.z * lean,
       };
+      if (origin && length(shoulders, origin.shoulders) > aimMovement.shoulderTravel) continue;
       const bridgeShoulder = {
         x: shoulders.x - (r.x * side * human.shoulderWidth) / 2,
         y: shoulders.y,
@@ -226,10 +250,12 @@ export function fitVirtualBody(
       const continuedLateral=clamp(priorLateral+
         ((prior?.headSide ?? 0)-signedOffset-priorLateral*lateralEffect)*lateralEffect/
         (lateralEffect*lateralEffect+.1),-cfg.neckLateral,cfg.neckLateral);
-      for (const lateral of new Set(reuseOnly ? [continuedLateral] : [
-        alignedLateral, 0, cfg.neckLateral, -cfg.neckLateral,
-        side * cfg.neckLateral * 0.5,
-      ])) {
+      const neckPositions = reuseOnly && !aimMovement ? [continuedLateral] : [
+        alignedLateral,
+        ...(aimMovement ? [continuedLateral, priorLateral, (alignedLateral+continuedLateral)/2] : []),
+        0, cfg.neckLateral, -cfg.neckLateral, side * cfg.neckLateral * 0.5,
+      ];
+      for (const lateral of new Set(neckPositions)) {
         // Neck displacement follows the torso, then head rotation looks at the shot.
         const head = {
           x:
@@ -295,6 +321,7 @@ export function fitVirtualBody(
           rejected.neck++;
           continue;
         }
+        if (origin && length(eye, origin.eye) > aimMovement.eyeTravel) continue;
         const v = {
             x: head.x - contact.x,
             y: head.y - contact.y,
@@ -330,10 +357,10 @@ export function fitVirtualBody(
               ? "FORWARD_EXTENSION"
               : "NORMAL";
         const temporal =
-          previousBody && length(feet, previousBody.feet) < 1e-6
-            ? length(eye, previousBody.eye) * 4 +
-              Math.abs(wrap(torsoYaw - previousBody.torsoYaw)) * 0.4 +
-              Math.abs(bend - previousBody.bend) * 0.6
+          prior
+            ? length(eye, prior.eye) * 4 +
+              Math.abs(wrap(torsoYaw - prior.torsoYaw)) * 0.4 +
+              Math.abs(bend - prior.bend) * 0.6
             : 0;
         const score =
           temporal +
@@ -365,11 +392,15 @@ export function fitVirtualBody(
           aimPitch <= (human.aimView?.maximumPitch ?? .6) + theta);
         const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03 &&
           behindEye >= .38 && aimPitch <= .45;
-        if (!best || (viewComfort && !best.viewComfort) ||
+        const preferred = !best || (aimMovement
+          ? compareMovingBodies({lateralEye, score}, best) < 0
+          : (viewComfort && !best.viewComfort) ||
             (viewComfort === best.viewComfort && ((alignedAim && !best.alignedAim) ||
-            (alignedAim === best.alignedAim && score < best.score))))
+            (alignedAim === best.alignedAim && score < best.score))));
+        if (preferred)
           best = {
             alignedAim,
+            lateralEye,
             aimYaw,
             elevation: bridge.elevation,
             neckLateralOffset:lateral-alignedLateral,
@@ -380,6 +411,7 @@ export function fitVirtualBody(
             pelvis: bodyPelvis,
             hipShift,
             pelvicYaw,
+            inwardYaw:baseYaw,
             torsoYaw,
             bend,
             shoulders,
@@ -405,7 +437,7 @@ export function fitVirtualBody(
             weights,
             score,
           };
-        if(reuseOnly && best)return {body:best,rejected};
+        if(reuseOnly && !aimMovement && best)return {body:best,rejected};
       }
     }
   }

@@ -1,5 +1,6 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{solveAutomaticElevation}from '../src/automaticElevation.js';import{prepareAim}from '../src/aimEntry.js';import{bridgePresets}from '../src/bridgePresets.js';import{presetPositions}from '../src/presets.js';import{headSupportHeight}from '../src/bodyPosture.js';import{cueSweepClear}from '../src/shotConstraints.js';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{solveAutomaticElevation}from '../src/automaticElevation.js';import{prepareAim}from '../src/aimEntry.js';import{bridgePresets}from '../src/bridgePresets.js';import{presetPositions}from '../src/presets.js';import{headSupportHeight}from '../src/bodyPosture.js';import{cueSweepClear,solveShot}from '../src/shotConstraints.js';
 import {aimYawOffset,boundedAimYaw,isAimYawOnRequest,MAX_AIM_YAW_STEP} from '../src/aimBoundary.js';
+import {solveAimAdjustment} from '../src/aimAdjustment.js';
 const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url))),human=JSON.parse(fs.readFileSync(new URL('../assets/player-profile.json',import.meta.url)));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),direction=y=>({x:Math.sin(y),z:Math.cos(y)});
 function fixture(id,handedness=1){const p=bridgePresets.find(p=>p.id===id),balls=Object.entries(presetPositions(p,profile)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));const o={ball:balls[0],balls,profile,human,handedness,direction:direction(p.yaw),tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};let g=solveAutomaticElevation(o);if(g.bridge&&g.elevation>p.elevation+1){const entry=prepareAim({...o,automaticElevation:true,fixedFeet:g.bridge.body.feet});if(!entry.blocked && entry.elevation<g.elevation)g=entry;}return{p,o,g};}
@@ -19,6 +20,43 @@ test('real worker keeps a connected body through repeated aim reversals and stop
  const turn=Math.abs(yaw-from);assert.ok(distance(g.bridge.body.eye,old.bridge.body.eye)<=.004+turn*.9+1e-8,id);assert.deepEqual(g.bridge.body.feet,old.bridge.body.feet);assert.equal(response.metrics.fullSearches||0,0);assert.ok(cueSweepClear(g.cueOrigin,g.axis,o.balls,'white',profile,g.maxBack,g.maxFollow).clear);}
  assert.ok(travelled>.05,id+' must actually move, not merely freeze all input');}}
  finally{globalThis.self=savedSelf;}
+});
+
+async function moveAim(o, pose, feet){
+ return solveAimAdjustment({...o,continuousAim:true,editingPose:true,fixedFeet:feet,
+  previousBody:pose.bridge.body,previousBridgeLength:pose.bridge.length,previousType:pose.bridge.type},()=>false,"move");
+}
+
+test('sideways steps retain a viable cue angle and recover eye alignment on return',async()=>{
+ const {o}=fixture('b-closed');
+ const start={x:.26,y:-profile.table.height,z:-1.27};
+ let pose=solveShot({...o,fixedFeet:start,minimumElevationHint:5,followCueHeight:true});
+ for(const offset of [.02,.04,.06,.08,.10,.08,.06,.04,.02,0]){
+  const previous=pose,feet={...start,x:start.x+offset};
+  pose=await moveAim(o,previous,feet);
+  assert.ok(!pose.blocked,pose.reason);
+  assert.equal(pose.elevation,5);
+  assert.deepEqual(pose.bridge.body.feet,feet);
+  assert.deepEqual(pose.frame.direction,o.direction);
+  assert.ok(distance(pose.bridge.body.eye,previous.bridge.body.eye)<.024001);
+  if(offset===.10)assert.ok(pose.bridge.body.lateralEye>.06);
+ }
+ assert.ok(pose.bridge.body.lateralEye<.003);
+});
+
+test('a corner can be crossed and retraced without jumping between cushion stances',async()=>{
+ const {o}=fixture('b-corner-frozen');
+ const start={x:-1.522,y:-profile.table.height,z:-.91};
+ let pose=solveShot({...o,fixedFeet:start,minimumElevationHint:18,followCueHeight:true});
+ for(const offset of [-.01,-.02,-.03,-.04,-.05,-.04,-.03,-.02,-.01,0,.01,.02,.03,.04,.05]){
+  const previous=pose,feet={...start,x:start.x+o.direction.z*offset,z:start.z-o.direction.x*offset};
+  pose=await moveAim(o,previous,feet);
+  assert.ok(!pose.blocked,pose.reason);
+  assert.equal(pose.elevation,18);
+  assert.deepEqual(pose.bridge.body.feet,feet);
+  assert.deepEqual(pose.frame.direction,o.direction);
+  assert.ok(distance(pose.bridge.body.eye,previous.bridge.body.eye)<.014001);
+ }
 });
 
 test('queued aim responses cannot overshoot a reversal or jump across the angle wrap',()=>{

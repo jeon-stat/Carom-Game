@@ -183,7 +183,16 @@ export async function mountGame({
           if ((old[4]-from)*(current[4]-from) <= 0) return;
           old[4]=current[4];
         }
-        if (axes.includes("move")) old[7]=current[7];
+        if (axes.includes("move")) {
+          if (adjustment === "move") {
+            const from = currentFeet(), target = current[7], solved = data.geometry?.bridge?.body.feet;
+            if (!from || !target || !solved) return;
+            const dx = target.x-from.x, dz = target.z-from.z;
+            const progress = (solved.x-from.x)*dx + (solved.z-from.z)*dz;
+            if (progress <= 0 || progress > dx*dx + dz*dz + 1e-10) return;
+          }
+          old[7]=current[7];
+        }
         if (JSON.stringify(old) !== JSON.stringify(current)) return;
       }
       posturePending = !latest;
@@ -1489,7 +1498,8 @@ export async function mountGame({
     if (busy() || !geometryCache?.bridge) return;
     // All changes in this input interval share one geometry request. A
     // modifier transition adds to pending values instead of rolling them back.
-    if (next && Math.hypot(next.x-currentFeet().x,next.z-currentFeet().z) <= .07) requestedMove=next;
+    if (next && Math.hypot(next.x-old.x,next.z-old.z) > 1e-8 &&
+        Math.hypot(next.x-currentFeet().x,next.z-currentFeet().z) <= .07) requestedMove=next;
     if (tipX || tipY) state.tip=constrainTip(state.tip.x+tipX,state.tip.y+tipY,profile.cue.maxTipOffset);
     const accepted=acceptedInput;
     if (yaw) state.yaw=boundedAimYaw(state.yaw-yaw,accepted?.yaw??state.yaw);
