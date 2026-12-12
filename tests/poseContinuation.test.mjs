@@ -76,6 +76,26 @@ test('a corner can be crossed and retraced without jumping between cushion stanc
  }
 });
 
+test('ordinary cue turns keep the eyes over the shaft in both directions',()=>{
+ const {o,g,p}=fixture('b-closed');
+ const entry=prepareAim({...o,automaticElevation:true,fixedFeet:g.bridge.body.feet});
+ assert.ok(!entry.blocked,entry.reason);
+ for(const sign of [-1,1]){
+  let pose=entry;
+  for(let i=1;i<=20;i++){
+   const directionAtStep=direction(p.yaw+sign*i*.003);
+   const next=solveAutomaticElevation({...o,direction:directionAtStep,continuousAim:true,yawContinuation:true,
+    fixedFeet:pose.bridge.body.feet,previousBody:pose.bridge.body,previousBridgeLength:pose.bridge.length,
+    previousType:pose.bridge.type});
+   assert.ok(!next.blocked,next.reason);
+   assert.ok(next.bridge.body.lateralEye<=.003);
+   assert.deepEqual(next.bridge.body.feet,entry.bridge.body.feet);
+   assert.ok(distance(next.bridge.body.eye,pose.bridge.body.eye)<=.004+.003*.9+1e-8);
+   pose=next;
+  }
+ }
+});
+
 test('queued aim responses cannot overshoot a reversal or jump across the angle wrap',()=>{
  const anchor=Math.PI-.0003,target=-Math.PI+.0007;
  const requested=boundedAimYaw(target,anchor);

@@ -402,3 +402,8 @@ Local browser replay verified the wall display against the match state after the
 
 - A short-rail deep-reach fixture previously rejected a 5.75 mm forward step even though the exact existing angle, 9.75°, had a valid stroke there. The new regression checks foot movement, unchanged heading and elevation, and bounded shoulder travel.
 - Local browser controller replay covered two headings from the practice opening and a local-match opening. Eye offsets on Space entry were 3.2 mm or less from the cue's horizontal line. All four movement keys moved the stance while holding cue heading and angle. Manual look remained fixed during movement and the right-click action restored the aiming gaze. A separate deep-reach browser placement accepted W and S at 5°. Native Pointer Lock input was outside this replay.
+
+### Eye alignment during cue turns
+
+- Before the fix, an ordinary 5° pose drifted 12.5 mm from the shaft after a 6.88° turn, although an axial stance passed the constraints at the same feet and angle. In the opposite direction the entry had used nearly all the virtual neck's lateral travel. The regression covers 3.44° of turning on either side of entry with at most 3 mm lateral error and bounded eye movement.
+- In the local browser, controller replay turned Q/E in both directions from two practice headings and one local-match heading. The virtual eye stayed on the horizontal axis of the cue to the sampled precision, with fixed feet and applied elevation. This exercised the game worker and renderer. Native keyboard and Pointer Lock were outside the replay.

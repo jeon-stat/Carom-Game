@@ -319,3 +319,7 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 
 - Space favors a comfortable eye position close to the shaft, with a cost for extra foot travel. The default view follows the accepted aiming posture. Mouse motion releases the view and right-click restores it. The camera follows the virtual eyes and the physical cue heading remains independent.
 - When a foot step has no pose inside the normal continuity budget, try the closest checked body at the same cue angle with bounded eye and shoulder travel. This recovers a valid short-rail step without choosing a steeper cue or allowing a collision.
+
+### 2026-12-12 · Eye alignment during cue turns
+
+- The aim entry score favors a centered eye with room for lateral neck movement. Small Q/E turns prefer a bounded neck movement toward the new axis. The torso can keep its prior heading if the cue rotation would move the eye farther from the shaft. The last physically feasible side view remains available when the neck reaches its limit.

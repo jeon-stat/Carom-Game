@@ -91,6 +91,9 @@ export function fitVirtualBody(
   };
   const toward = Math.atan2(mid.x - pelvis.x, mid.z - pelvis.z),
     aimYaw = Math.atan2(d.x, d.z);
+  const cueTurn = prior ? wrap(aimYaw - (prior.aimYaw ?? aimYaw)) : 0;
+  const yawTurn = Math.abs(cueTurn);
+  const recenter = reuseOnly && !aimMovement && yawTurn > 1e-8;
   const normalBend = clamp(
     cfg.normalBend - bridge.elevation * cfg.elevationBendFactor,
     cfg.minimumBend,
@@ -99,7 +102,8 @@ export function fitVirtualBody(
   let best = null;
   const rejected = { arm: 0, neck: 0, head: 0, wrist: 0 };
   // Directions are derived from endpoints, not a fixed allowable shot yaw window.
-  for (const targetYaw of new Set(reuseOnly ? [prior.torsoYaw + wrap(aimYaw-(prior.aimYaw ?? aimYaw))] : [
+  for (const targetYaw of new Set(reuseOnly ? [prior.torsoYaw + cueTurn,
+    ...(recenter ? [prior.torsoYaw] : [])] : [
     ...(prior ? [prior.torsoYaw] : []),
     aimYaw - side * cfg.stanceTwist,
     toward,
@@ -159,6 +163,7 @@ export function fitVirtualBody(
         z: bodyPelvis.z + f.z * lean,
       };
       if (origin && length(shoulders, origin.shoulders) > aimMovement.shoulderTravel) continue;
+      if (recenter && targetYaw === prior.torsoYaw && length(shoulders, prior.shoulders) > .006 + yawTurn) continue;
       const bridgeShoulder = {
         x: shoulders.x - (r.x * side * human.shoulderWidth) / 2,
         y: shoulders.y,
@@ -251,7 +256,12 @@ export function fitVirtualBody(
       const continuedLateral=clamp(priorLateral+
         ((prior?.headSide ?? 0)-signedOffset-priorLateral*lateralEffect)*lateralEffect/
         (lateralEffect*lateralEffect+.1),-cfg.neckLateral,cfg.neckLateral);
-      const neckPositions = reuseOnly && !aimMovement ? [continuedLateral] : [
+      // For a cue turn, track the new shaft instead of carrying its old
+      // eye offset forward. A bounded neck step avoids snapping near a limit.
+      const neckStep = .002 + yawTurn * .8;
+      const turningLateral = clamp(alignedLateral, priorLateral - neckStep, priorLateral + neckStep);
+      const neckPositions = reuseOnly && !aimMovement
+        ? (recenter ? [turningLateral, continuedLateral] : [continuedLateral]) : [
         alignedLateral,
         ...(aimMovement ? [continuedLateral, priorLateral, (alignedLateral+continuedLateral)/2] : []),
         0, cfg.neckLateral, -cfg.neckLateral, side * cfg.neckLateral * 0.5,
@@ -391,6 +401,8 @@ export function fitVirtualBody(
           behindEye >= (human.aimView?.minimumBehind ?? .35) &&
           lateralEye <= (human.aimView?.maximumLateral ?? .06) &&
           aimPitch <= (human.aimView?.maximumPitch ?? .6) + theta);
+        if (recenter && (targetYaw === prior.torsoYaw || lateral !== continuedLateral) &&
+            (!viewComfort || length(eye, prior.eye) > .004 + yawTurn * .9)) continue;
         const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03 &&
           behindEye >= .38 && aimPitch <= .45;
         const movementCost = aimMovement?.preferContinuity
@@ -400,7 +412,8 @@ export function fitVirtualBody(
           ? compareMovingBodies({lateralEye, score, movementCost}, best) < 0
           : (viewComfort && !best.viewComfort) ||
             (viewComfort === best.viewComfort && ((alignedAim && !best.alignedAim) ||
-            (alignedAim === best.alignedAim && score < best.score))));
+            (alignedAim === best.alignedAim && (recenter
+              ? compareMovingBodies({lateralEye, score}, best) < 0 : score < best.score)))));
         if (preferred)
           best = {
             alignedAim,
@@ -442,7 +455,8 @@ export function fitVirtualBody(
             weights,
             score,
           };
-        if(reuseOnly && !aimMovement && best)return {body:best,rejected};
+        if(reuseOnly && !aimMovement && best && (!recenter || eyeAlignmentError(best) === 0))
+          return {body:best,rejected};
       }
     }
   }
