@@ -51,7 +51,7 @@ export class GameHud {
       this.text('strokeBack',`후퇴 ${(s.maxBack*100).toFixed(1)} cm`);
       this.text('strokeFront',`전진 ${(s.maxFollow*100).toFixed(1)} cm`);
       this.text('strokeHint',s.contactBlocked?'접촉점 · 조금 더 빠르게 밀어 주세요':
-        s.maxBack<.04||s.maxFollow<.025?'공간이 좁습니다 · 놓은 뒤 WASD로 위치 조정':'노란 선: 수구 접촉 · 놓으면 스트로크 종료');
+        s.maxBack<.04||s.maxFollow<.025?'공간이 좁습니다 · 놓은 뒤 WASD로 위치 조정':'마름모는 수구 접촉 위치 · 놓으면 종료');
     }
     this.text('hudMove',observing?'이동':'위치 미세 조정');this.text('hudPosture',observing?'조준하기':'일어서기');
     const available=observing?'false':'true';for(const row of this.aimRows)this.attr(row,'data-available',available);

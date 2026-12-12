@@ -418,3 +418,7 @@ Local browser replay verified the wall display against the match state after the
 
 - In the local browser with the same replayed input as the baseline, held A stopped after 8.9–9.7 cm of movement across two practice directions and one local-match direction. Eye offset stayed within 3 mm, down from about 6–7 cm for the same hold before the change. The HUD displayed the Space hint and D and Q worked after the limit. This replay used the game controller and renderer without native Pointer Lock.
 - The regression covers the boundary with forward and reverse movement, a simultaneous cue turn and lateral step, and alignment recovery from a pose already off-axis.
+
+### Readable stroke markers
+
+- The local browser displayed the new markers with the cue withdrawn and with both markers at the contact position. The diamond remained visible above the track in both states. Releasing the replayed stroke hid the HUD. The six HUD tests and static build passed.

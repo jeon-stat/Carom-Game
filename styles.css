@@ -97,11 +97,42 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   font-variant-numeric:tabular-nums
 }
 .stroke-hud-heading,.stroke-hud-limits {display:flex;justify-content:space-between;gap:12px}
-.stroke-track {height:2px;background:#ffffff65;margin:13px 0;position:relative;box-shadow:0 1px 2px #0008}
-.stroke-track:before,.stroke-track:after {content:'';position:absolute;height:8px;width:1px;background:#fff9;top:-3px}
+.stroke-track {height:3px;background:#a6b6c1;margin:22px 0 15px;position:relative;box-shadow:0 0 0 1px #08151b}
+.stroke-track:before,.stroke-track:after {content:'';position:absolute;height:9px;width:2px;background:#cdd6dc;top:-3px}
 .stroke-track:before {left:0}.stroke-track:after {right:0}
-#strokeContact {position:absolute;top:-6px;height:14px;width:2px;background:#e9c388}
-#strokeCursor {position:absolute;top:-4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0009}
+#strokeContact {
+  --contact-marker:#5af5d2;
+  position:absolute;
+  z-index:1;
+  top:-12px;
+  width:3px;
+  height:20px;
+  transform:translateX(-50%);
+  background:var(--contact-marker);
+  box-shadow:0 0 0 1px #08151b
+}
+#strokeContact::before {
+  content:'';
+  position:absolute;
+  top:-5px;
+  left:50%;
+  width:9px;
+  height:9px;
+  transform:translateX(-50%) rotate(45deg);
+  background:var(--contact-marker);
+  box-shadow:0 0 0 1.5px #08151b
+}
+#strokeCursor {
+  position:absolute;
+  z-index:2;
+  top:50%;
+  width:13px;
+  height:13px;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 0 2px #08151b
+}
 .stroke-hud-limits {color:#e0e6e7;font-size:11px}
 #strokeHint {min-height:18px;margin:6px 0 0;text-align:center;font-size:11px}
 #controlGuide {
