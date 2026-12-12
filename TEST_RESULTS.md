@@ -333,3 +333,14 @@ body-normal의 같은 발 위치에서 수직 FOV 45/50/55/60도의 서 있는 �
 - Replaced numeric coordinate entry with an overhead canvas editor. Select/drag balls, then apply. Pointer capture preserves the grab offset; cushion boundaries clamp the ball centre and overlapping placements are rejected. No placement work runs in the gameplay render loop.
 - Background in-app browser: visually confirmed photo layout, yellow cue/HUD, dragged white and yellow, applied, closed/reopened to confirm positions, attempted overlap/outside drag, restored opening layout, and confirmed local yellow first turn. Native Pointer Lock remains unavailable in this browser; no stroke/hardware-play claim is made for this change.
 - Existing 142 tests passed; 3 additional placement checks cover the photo layout, physical boundaries/overlap, and pointer capture/offset/end behavior. Build and whitespace checks passed.
+### 2026-12-12 · Aim adjustment and live cue contact
+
+- 150 Node tests and the static build passed. Tests exercise a returning cue ball with the cue held and withdrawn, a high-speed shaft crossing, and one penalty for repeated contacts even after scoring.
+- In the local in-app browser, controller replay exercised a long rail, a corner and a deep reach. With angle, tip and 25 mm stance edits, all three retained the same horizontal aim. A long-rail replay used 8.75° for a requested 6°.
+- The rendered game and browser worker played a cushion return with the cue held (one cue contact) and the cue withdrawn (no cue contact). A clean shot scored normally. A practice shot hit both reds and a red then contacted the cue; the game recorded the cue foul, keeping the same player and score.
+- Browser replay used the game controller and worker, without native Pointer Lock. Hands-on mouse feel, visual stability across hardware and measured frame-time regressions were not verified.
+
+### 2026-12-12 · Keyboard response review
+
+- Local browser replay reproduced a 4° stored angle with a rendered 13.5° cue. Before the change the short raise did not change rendered elevation. After the change, the same short raise moved the rendered cue in roughly 23–69 ms across observed runs. Q/E, subsequent R/F taps, Shift+WASD and aim movement produced changes. Held inputs continued to travel; release settled without further movement in the final replay.
+- Alternating taps left no held keys, and the simultaneous Q+R+Shift+D trial updated the pose. This measured the game controller, worker and browser frames under replay, without native Pointer Lock or hardware key latency measurements.

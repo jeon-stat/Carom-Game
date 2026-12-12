@@ -8,7 +8,7 @@ export function mountHudReview(fps,menu){
   document.body.append(bar);
   const buttons=bar.querySelectorAll('button');buttons[0].onclick=()=>fps.cb.toggle();
   buttons[1].onclick=async()=>{
-    const names=[['KeyW'],['ShiftLeft','KeyD'],['ControlLeft','KeyW']];
+    const names=[['KeyW'],['KeyE'],['ShiftLeft','KeyW']];
     for(const keys of names){fps.keys=new Set(keys);await new Promise(r=>setTimeout(r,450));fps.keys.clear();}
   };
   buttons[2].onclick=()=>{bar.hidden=true;};

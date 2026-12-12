@@ -275,3 +275,12 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 - Replaced numeric coordinate entry with an overhead canvas editor. Select/drag balls, then apply. Pointer capture preserves the grab offset; cushion boundaries clamp the ball centre and overlapping placements are rejected. No placement work runs in the gameplay render loop.
 - Background in-app browser: visually confirmed photo layout, yellow cue/HUD, dragged white and yellow, applied, closed/reopened to confirm positions, attempted overlap/outside drag, restored opening layout, and confirmed local yellow first turn. Native Pointer Lock remains unavailable in this browser; no stroke/hardware-play claim is made for this change.
 - Existing 142 tests passed; 3 additional placement checks cover the photo layout, physical boundaries/overlap, and pointer capture/offset/end behavior. Build and whitespace checks passed.
+### 2026-12-12 · Aim adjustment and live cue contact
+
+- Manual movement, angle and tip edits request a worker pose at the current horizontal aim. Requested feet and angle are distinct from the committed pose. The solver prefers the requested stance and may try small reachable offsets for angle or tip edits. Previous bridge and body data seed the next pose.
+- The worker now advances manual shots against the cue's rendered movement and generates a separate post-impact contact event. Match scoring deducts at most once and gives that event precedence over a score. Practice shows a cue foul and retains the player and score.
+
+### 2026-12-12 · Direct cue keys and first-input response
+
+- Q/E controls cue direction, R/F controls elevation and Shift+WASD controls the tip while aiming. The in-game guides and settings labels show these bindings.
+- The first cue raise starts from the applied elevation. Keydown submits a fine step with subsequent hold travel integrated against elapsed time. Keyup submits the last input interval. Independent channels share a single worker request when used together.

@@ -25,7 +25,8 @@ export function resolveShot(match, events, rules = DEFAULT_RULES) {
     if (e.kind === "ball" && e.ids?.includes(cue))
       for (const id of e.ids) if (id !== cue) hits.add(id);
   const off = (events || []).some((e) => e.kind === "off-table");
-  const foul = hits.has(opponent),
+  const cueFoul = (events || []).some(e => e.kind === "cue-recontact");
+  const foul = hits.has(opponent) || cueFoul,
     scored = hits.has("red") && hits.has("red2");
   const outcome = foul ? "foul" : off ? "off-table" : scored ? "score" : hits.size === 0 ? "foul" : "miss",
     scores = [...match.scores];
@@ -42,6 +43,7 @@ export function resolveShot(match, events, rules = DEFAULT_RULES) {
     turn: next,
     streak: outcome === "score" ? match.streak + 1 : 0,
     winner,
-    last: { outcome, player: match.turn, hits: [...hits] },
+    last: { outcome, player: match.turn, hits: [...hits],
+      ...(cueFoul ? { cueFoul } : {}), ...(off ? { offTable: true } : {}) },
   };
 }

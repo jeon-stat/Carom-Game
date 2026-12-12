@@ -7,4 +7,10 @@ export function cleanSettings(value={}){
  }return result;
 }
 export function players(names=['흰 공','노란 공']){return names.map((name,i)=>({id:i,name:String(name).trim().slice(0,24)||['흰 공','노란 공'][i],cueBall:i?'yellow':'white',color:i?'#e7b72d':'#ffffff'}));}
-export function finishSessionShot(mode,match,events){const next=resolveShot(match,events);return mode==='practice'?{...next,turn:match.turn,winner:null,streak:next.last.outcome==='score'?match.streak+1:0}:next;}
+export function finishSessionShot(mode, match, events) {
+  const next = resolveShot(match, events);
+  if (mode !== "practice") return next;
+  return { ...next, turn: match.turn, winner: null,
+    scores: next.last.cueFoul ? match.scores : next.scores,
+    streak: next.last.outcome === "score" ? match.streak + 1 : 0 };
+}

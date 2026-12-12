@@ -19,6 +19,6 @@ test('a stalled worker times out, restarts and accepts the queued input',async()
  workers[1].onmessage({data:workers[1].sent[0]});assert.equal(got.at(-1).key,'recover');q.dispose();
 });
 test('focus loss discards queued fine input and releases a held stroke exactly once',()=>{
- const got=[],c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ControlLeft','KeyW']),pendingTip:[1,0],pendingMove:[1,1],tipTravel:1,tipClock:1,moveClock:1,hold:1,signature:'tip/0/1',returning:true,stroke:{hit:true},cb:{end:s=>got.push(s),tip:()=>assert.fail('stale tip'),move:()=>assert.fail('stale move')}});
- c.resetInput();c.resetInput();c.flushFineInput();assert.equal(got.length,1);assert.equal(c.keys.size,0);assert.equal(c.returning,false);assert.equal(c.signature,'');assert.equal(c.hold,0);
+ const got=[],c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ShiftLeft','KeyW']),axisState:{tipY:{hold:1,value:1,credited:0}},returning:true,stroke:{hit:true},cb:{end:s=>got.push(s),tip:()=>assert.fail('stale tip'),move:()=>assert.fail('stale move')}});
+ c.resetInput();c.resetInput();assert.equal(got.length,1);assert.equal(c.keys.size,0);assert.equal(c.returning,false);assert.deepEqual(c.axisState,{});
 });

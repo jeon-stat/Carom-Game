@@ -47,7 +47,7 @@ export class BilliardSound {
       this.events[this.cursor].t <= time
     ) {
       const e = this.events[this.cursor++];
-      if (e.kind !== "off-table") this.impact(e.kind, 0.6);
+      if (e.kind !== "off-table") this.impact(e.kind.startsWith("cue-") ? "cue" : e.kind, 0.6);
     }
   }
 }

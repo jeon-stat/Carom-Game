@@ -40,7 +40,7 @@ test('a subminimum approach rests at contact and can accelerate without passing 
 });
 test('aim walking covers 30 percent of standing travel; modifiers keep their original rates',()=>{
  const run=standing=>{let distance=0;const c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['KeyW']),stroke:null,signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,yaw:0,cb:{standing:()=>standing,canControl:()=>true,move:(x,z)=>distance+=z}});
-  for(let i=0;i<60;i++)c.stepInput(1/60);c.flushFineInput();return distance;};
+  for(let i=0;i<60;i++)c.stepInput(1/60);return distance;};
  assert.ok(Math.abs(run(false)/run(true)-.3)<1e-12);assert.ok(Math.abs(INPUT_TUNING.look/.0022-.7)<1e-12);
 });
 

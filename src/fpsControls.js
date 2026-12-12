@@ -6,14 +6,22 @@ export const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a));
 export function keyCode(e){
   if(e.code)return e.code;
   // Accessibility/virtual keyboards can send trusted events without a scan code.
-  if(/^[wasd]$/i.test(e.key))return `Key${e.key.toUpperCase()}`;
+  if(/^[wasdqerf]$/i.test(e.key))return `Key${e.key.toUpperCase()}`;
   return ({' ':'Space',Spacebar:'Space',Shift:'ShiftLeft',Control:'ControlLeft',Escape:'Escape'})[e.key] || '';
 }
-export function inputIntent(keys) {
-  const x=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
-  const z=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-  return {x,z,mode:keys.has('ControlLeft') || keys.has('ControlRight') ? 'tip'
-    :keys.has('ShiftLeft') || keys.has('ShiftRight') ? 'cue':'body'};
+const gameKeys = new Set(["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyR","KeyF",
+  "ShiftLeft","ShiftRight","Space","Escape"]);
+const tapSeconds = 1 / 60;
+
+export function inputIntent(keys, standing = false) {
+  const axis = (positive, negative) => Number(keys.has(positive)) - Number(keys.has(negative));
+  const x = axis("KeyD", "KeyA"), z = axis("KeyW", "KeyS");
+  const shift = keys.has("ShiftLeft") || keys.has("ShiftRight");
+  return {
+    move: shift && !standing ? [0,0] : [x,z],
+    tip: shift && !standing ? [x,z] : [0,0],
+    cue: standing ? [0,0] : [axis("KeyE","KeyQ"), axis("KeyR","KeyF")],
+  };
 }
 // Integral of the hold acceleration, so a tap and a held key are independent of FPS.
 export function holdDistance(t,dt,slow,fast,ramp=1.2) {
@@ -77,13 +85,13 @@ export class FpsControls {
   constructor(canvas,menu,callbacks) {
     this.settings={};this.canvas=canvas;this.menu=menu;this.cb=callbacks;this.keys=new Set();
     this.yaw=0;this.pitch=0;this.ready=false;this.returning=false;this.stroke=null;
-    this.hold=0;this.signature='';this.tipClock=0;this.moveClock=0;this.tipTravel=0;this.pendingTip=null;this.pendingMove=null;this.disposers=[];this.controlTime=performance.now();
+    this.axisState={};this.disposers=[];this.controlTime=performance.now();
     const on=(el,name,fn,options)=>{el.addEventListener(name,fn,options);this.disposers.push(()=>el.removeEventListener(name,fn,options));};
     const clear=()=>this.resetInput();
     on(document,'pointerlockchange',()=>{
       menu.hidden=this.locked;clear();callbacks.menu?.(!this.locked);
       if(this.locked){canvas.focus();this.ready=true;}
-      else {navigator.keyboard?.unlock();document.exitFullscreen?.().catch(()=>{});}
+      else document.exitFullscreen?.().catch(()=>{});
     });
     on(document,'pointerlockerror',()=>{menu.hidden=false;menu.querySelector('[data-error]').textContent=
       document.hasFocus() ? '마우스 잠금을 시작하지 못했습니다. 게임 시작을 다시 눌러 주세요.'
@@ -94,18 +102,19 @@ export class FpsControls {
       this.lastKey={code:e.code,key:e.key,trusted:e.isTrusted};
       const code=keyCode(e);
       if(!this.locked){if(code==='Escape'){menu.hidden=false;callbacks.menu?.(true);}return;}
-      if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Escape'].includes(code)){
-        e.preventDefault();e.stopImmediatePropagation();
-        if(code==='Escape'){document.exitPointerLock();return;}
-        this.update(clamp((e.timeStamp-this.controlTime)/1000,0,.05),e.timeStamp);
-        this.keys.add(code);
-        if(code==='Space' && !e.repeat && !this.stroke){this.flushFineInput();callbacks.toggle();}
-      }
+      if (!gameKeys.has(code) || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (code === "Escape") { document.exitPointerLock(); return; }
+      this.keyInput(code, true, e.timeStamp);
     },true);
     on(window,'keyup',e=>{
-      if(this.locked){e.preventDefault();e.stopImmediatePropagation();this.update(clamp((e.timeStamp-this.controlTime)/1000,0,.05),e.timeStamp);}
-      if(this.locked)this.flushFineInput();
-      this.keys.delete(keyCode(e));
+      const code=keyCode(e);
+      if (!this.locked || !gameKeys.has(code)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.keyInput(code,false,e.timeStamp);
     },true);
     on(window,'mousemove',e=>{
       if(!this.locked)return;
@@ -125,19 +134,9 @@ export class FpsControls {
       callbacks.resume?.();
       canvas.focus();
       try {
-        // Keyboard Lock in fullscreen also captures browser shortcuts such as Ctrl+W.
-        // Unsupported browsers keep the warning visible; never silently claim support.
-        // Pointer Lock checks activation without consuming it. Fullscreen consumes
-        // activation, so it must be requested second, before awaiting either promise.
         const pointer=canvas.requestPointerLock();
         const full=document.fullscreenElement ? Promise.resolve() : document.documentElement.requestFullscreen?.();
-        await full;
-        await pointer;
-        try {if(!navigator.keyboard?.lock)throw new Error('Keyboard Lock unavailable');await navigator.keyboard.lock(['KeyW','KeyA','KeyS','KeyD']);}
-        catch {const warning='Ctrl 키 잠금을 사용할 수 없습니다. Ctrl+W는 탭을 닫을 수 있으므로 Chrome/Edge에서 키보드 잠금을 허용해 주세요.';
-          menu.querySelector('[data-error]').textContent=warning;
-          callbacks.warning?.(warning);
-        }
+        await Promise.all([pointer,full]);
       }catch(error){menu.querySelector('[data-error]').textContent=`게임 시작 실패: ${error.message}`;}
     };
   }
@@ -145,11 +144,11 @@ export class FpsControls {
   resetInput(){
     // Focus/lock transitions cancel queued movement, rather than replaying it
     // when a later keyup arrives in a different pose or menu.
-    this.keys.clear();this.pendingTip=this.pendingMove=null;
-    this.tipTravel=this.tipClock=this.moveClock=this.hold=0;this.signature='';
+    this.keys.clear();
+    this.axisState={};
     this.returning=false;this.controlTime=performance.now();this.endStroke();
   }
-  beginStroke(time){if(!this.stroke){this.flushFineInput();const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time,this.settings?.stroke??INPUT_TUNING.stroke);}}}
+  beginStroke(time){if(!this.stroke){this.tickKeys(time);const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time,this.settings?.stroke??INPUT_TUNING.stroke);}}}
   pointerMotion(dx,dy,time){
     if(dx===0 && dy===0)return;
     if(this.stroke){
@@ -172,44 +171,67 @@ export class FpsControls {
   }
   endStroke(){if(this.stroke){const s=this.stroke;s.released=true;this.stroke=null;this.cb.end(s);}}
   setView(yaw,pitch){this.yaw=yaw;this.pitch=pitch;this.ready=true;}
-  flushFineInput(){
-    const tip=this.pendingTip,move=this.pendingMove;
-    this.pendingTip=this.pendingMove=null;this.tipTravel=this.tipClock=this.moveClock=0;
-    if(tip)this.cb.tip(...tip);
-    if(move)this.cb.move(...move);
+  keyInput(code, down, time = performance.now()) {
+    if (!gameKeys.has(code) || this.keys.has(code) === down) return;
+    this.tickKeys(time);
+    if (down) this.keys.add(code);
+    else this.keys.delete(code);
+    if (down && code === "Space" && !this.stroke) this.cb.toggle();
+    this.stepInput(0, down);
+    if (!down && !this.stroke && this.cb.canControl()) this.cb.flush?.();
   }
-  update(dt,now=performance.now()) {
-    this.controlTime=now;
-    if(!this.locked || this.stroke)return;
-    this.stepInput(dt);
+  tickKeys(now = performance.now()) {
+    const dt = clamp((now - this.controlTime) / 1000, 0, .05);
+    this.controlTime = Math.max(this.controlTime, now);
+    this.stepInput(dt, false, now);
   }
-  stepInput(dt) {
-    if(this.stroke)return;
-    if(this.returning){const a=this.cb.aimView(),k=1-Math.exp(-dt*12);
-      this.yaw+=wrapAngle(a.yaw-this.yaw)*k;this.pitch+=(a.pitch-this.pitch)*k;
-      if(Math.abs(wrapAngle(a.yaw-this.yaw))+Math.abs(a.pitch-this.pitch)<.001)this.returning=false;
+  update(_dt, now = performance.now()) {
+    if (this.locked) this.tickKeys(now);
+    else this.controlTime = now;
+  }
+  stepInput(dt, edge = false, time = this.controlTime) {
+    if (this.stroke) { this.axisState = {}; return; }
+    if (this.returning && dt > 0) {
+      const a = this.cb.aimView(), k = 1-Math.exp(-dt*12);
+      this.yaw += wrapAngle(a.yaw-this.yaw)*k;
+      this.pitch += (a.pitch-this.pitch)*k;
+      if (Math.abs(wrapAngle(a.yaw-this.yaw))+Math.abs(a.pitch-this.pitch)<.001) this.returning=false;
     }
-    if(!this.cb.canControl())return;
-    const i=inputIntent(this.keys),signature=`${i.mode}/${i.x}/${i.z}`;
-    if(signature!==this.signature){this.flushFineInput();this.hold=0;this.signature=signature;this.tipClock=this.moveClock=0;}
-    if(!i.x && !i.z)return;
-    if(i.mode==='cue')this.cb.cue(-i.x*holdDistance(this.hold,dt,.012,.20)*(this.settings?.cueYaw??.2)/.2,i.z*holdDistance(this.hold,dt,.6,12)*(this.settings?.cueAngle??12)/12);
-    else if(i.mode==='tip'){
-      this.tipClock+=dt;
-      this.tipTravel+=holdDistance(this.hold,dt,.12,.35)*(this.settings?.tip??.35)/.35;
-      this.pendingTip=[i.x*this.tipTravel,i.z*this.tipTravel];
-      if(this.tipClock>=1/30)this.flushFineInput();
-    }else{
-      const n=Math.hypot(i.x,i.z),speed=this.cb.standing()?(this.settings?.walk??INPUT_TUNING.walk):(this.settings?.aimWalk??INPUT_TUNING.aimWalk);
-      // yaw points along +Z, screen-right is (-cos(yaw),0,sin(yaw)).
-      const yaw=this.cb.standing()?this.yaw:(this.cb.cueYaw?.()??this.yaw);
-      const dx=(Math.sin(yaw)*i.z-Math.cos(yaw)*i.x)/n*speed;
-      const dz=(Math.cos(yaw)*i.z+Math.sin(yaw)*i.x)/n*speed;
-      if(this.cb.standing())this.cb.move(dx*dt,dz*dt);
-      else {this.moveClock+=dt;this.pendingMove=[dx*this.moveClock,dz*this.moveClock];if(this.moveClock>=1/30)this.flushFineInput();}
+    if (!this.cb.canControl()) { this.axisState = {}; return; }
+    const standing = this.cb.standing();
+    const intent = inputIntent(this.keys, standing), settings=this.settings ?? {};
+    this.axisState ??= {};
+    const travel = (name, value, slow, fast) => {
+      const previous = this.axisState[name];
+      if (!value) { delete this.axisState[name]; return 0; }
+      const changed = previous?.value !== value;
+      const state = changed ? {value, hold:0, credited:0} : previous;
+      this.axisState[name] = state;
+      const advance = edge && changed ? tapSeconds : dt;
+      const elapsed = Math.max(0, advance - state.credited);
+      state.credited = edge && changed ? tapSeconds : Math.max(0, state.credited - advance);
+      const distance = value * holdDistance(state.hold, elapsed, slow, fast);
+      state.hold += elapsed;
+      return distance;
+    };
+    const yaw = travel("yaw",intent.cue[0],.012,.20) * (settings.cueYaw??.2)/.2;
+    const elevation = travel("angle",intent.cue[1],.6,12) * (settings.cueAngle??12)/12;
+    const tipX = travel("tipX",intent.tip[0],.12,.35) * (settings.tip??.35)/.35;
+    const tipY = travel("tipY",intent.tip[1],.12,.35) * (settings.tip??.35)/.35;
+    const speed = standing ? (settings.walk??INPUT_TUNING.walk) : (settings.aimWalk??INPUT_TUNING.aimWalk);
+    const x = travel("moveX",intent.move[0],speed,speed), z = travel("moveZ",intent.move[1],speed,speed);
+    const facing = standing ? this.yaw : (this.cb.cueYaw?.()??this.yaw??0);
+    const n = Math.max(1,Math.hypot(...intent.move));
+    const dx = (Math.sin(facing)*z-Math.cos(facing)*x)/n;
+    const dz = (Math.cos(facing)*z+Math.sin(facing)*x)/n;
+    if (!(yaw || elevation || tipX || tipY || dx || dz)) return;
+    if (this.cb.input) this.cb.input({yaw,elevation,tipX,tipY,dx,dz,edge,time});
+    else {
+      if (yaw || elevation) this.cb.cue?.(yaw,elevation);
+      if (tipX || tipY) this.cb.tip?.(tipX,tipY);
+      if (dx || dz) this.cb.move?.(dx,dz);
     }
-    this.hold+=dt;
   }
   applyCamera(camera){if(this.ready){camera.rotation.order='YXZ';camera.rotation.set(this.pitch,this.yaw+Math.PI,0,'YXZ');}}
-  dispose(){this.endStroke();for(const off of this.disposers)off();navigator.keyboard?.unlock();}
+  dispose(){this.endStroke();for(const off of this.disposers)off();}
 }

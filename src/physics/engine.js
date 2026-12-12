@@ -1,5 +1,6 @@
 import {railEndWidth} from "../tableGeometry.js";
 import { contactReport } from "./contact.js";
+import { bounceFromCue, cueGap, cueImpact, liveCueShape } from "./liveCue.js";
 import {
   strikeSpatial,
   slateCollision,
@@ -223,6 +224,10 @@ function frame(time, balls) {
   };
 }
 export function simulateShot(request, profile) {
+  return runShot(request, profile).next().value;
+}
+
+export function* runShot(request, profile, liveGeometry = null) {
   validate(request, profile);
   const balls = request.balls.map((b) => ({
     id: b.ballId,
@@ -241,6 +246,8 @@ export function simulateShot(request, profile) {
   );
   let executionStroke = request.stroke ? { ...request.stroke } : null;
   const struck = balls.find((b) => b.id === request.cueBallId);
+  const live = liveGeometry && spatial
+    ? liveCueShape(liveGeometry.origin, liveGeometry.axis, profile.cue) : null;
   if (executionStroke) {
     const e = (request.cue.elevation * Math.PI) / 180,
       d = request.cue.direction;
@@ -268,14 +275,30 @@ export function simulateShot(request, profile) {
   let time = 0,
     index = 1,
     iterations = 0,
-    nextSample = executionStroke ? 0.00025 : sampleDt;
+    nextSample = executionStroke && !live ? 0.00025 : sampleDt;
   save(0);
-  while (
-    (balls.some((b) => b.state !== 0) ||
-      (executionStroke &&
-        time < executionStroke.endTime - executionStroke.hitTime)) &&
-    time < 60
-  ) {
+  let command, start = 0, limit = 0, offset = 0, rate = 0, eventCursor = 0;
+  let primary = Boolean(live);
+  if (live) {
+    command = yield { frames: frames.splice(0), events: [], time, offset };
+    limit = command.dt;
+    rate = command.offset / command.dt;
+    save(0);
+  }
+  const moving = () => balls.some(b => b.state !== 0);
+  while (time < 60 && (moving() || (live ? command.active :
+    executionStroke && time < executionStroke.endTime - executionStroke.hitTime))) {
+    if (live && time >= limit - 1e-10) {
+      offset = command.offset;
+      save(time);
+      const chunk = { frames: frames.splice(0), events: events.slice(eventCursor), time, offset };
+      eventCursor = events.length;
+      command = yield chunk;
+      start = time;
+      limit = time + command.dt;
+      rate = (command.offset - offset) / command.dt;
+      save(time);
+    }
     if (++iterations > 150000)
       throw new Error("타구 계산 한도를 초과했습니다. 배치를 초기화해 주세요.");
     const target = nextSample;
@@ -284,24 +307,36 @@ export function simulateShot(request, profile) {
       index++;
       nextSample =
         target +
-        (executionStroke &&
+        (executionStroke && !live &&
         time < executionStroke.endTime - executionStroke.hitTime
           ? 0.00025
           : sampleDt);
       continue;
     }
     const motions = balls.map((b) => motion(b, profile));
+    if (primary && cueGap(struck, live, offset + rate * (time - start)) > 2e-7)
+      primary = false;
     const horizon = Math.max(
       1e-10,
-      Math.min(target - time, 60 - time, ...motions.map((m) => m.transition)),
+      Math.min(target - time, 60 - time, live ? limit - time : Infinity,
+        primary ? .00025 : Infinity, ...motions.map((m) => m.transition)),
     );
-    const impact = nextImpact(
+    let impact = nextImpact(
       balls,
       motions.map((m) => m.a),
       horizon,
       profile,
       spatial,
     );
+    if (live && command.active)
+      for (const [i, ball] of balls.entries()) {
+        const initialContact = primary && ball === struck;
+        if (initialContact && time < profile.cue.contactDuration) continue;
+        const hit = cueImpact(ball, motions[i].a, impact?.time ?? horizon, live,
+          offset + rate * (time - start), rate);
+        if (hit && (!impact || hit.time < impact.time))
+          impact = { ...hit, kind: initialContact ? "cue-follow-contact" : "cue-recontact", i };
+      }
     const dt = impact ? impact.time : horizon;
     for (const ball of balls) evolve(ball, dt, profile);
     time += dt;
@@ -318,6 +353,9 @@ export function simulateShot(request, profile) {
           sphereCollision(one, two, profile);
         else ballCollision(one, two, profile);
         events.push({ t: time, kind: "ball", ids: [one.id, two.id] });
+      } else if (impact.kind === "cue-recontact" || impact.kind === "cue-follow-contact") {
+        bounceFromCue(one, impact, profile.cue.recontactRestitution);
+        events.push({ t: time, kind: impact.kind, ids: [one.id] });
       } else if (impact.kind === "slate") {
         slateCollision(one, profile);
         events.push({ t: time, kind: "slate", ids: [one.id] });
@@ -343,6 +381,11 @@ export function simulateShot(request, profile) {
   if (balls.some((b) => b.state !== 0))
     throw new Error("공이 완전히 멈추기 전에 계산 한도에 도달했습니다.");
   save(time);
+  if (live) return {
+    frames, events: events.slice(eventCursor), time,
+    offset: offset + rate * (time - start), done: true,
+    miscue: !!struck.miscue,
+  };
   const result = {
     shotId: request.shotId,
     profileId: profile.id,

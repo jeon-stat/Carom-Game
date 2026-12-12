@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import {ManualStroke,holdDistance,inputIntent,walkStep,FpsControls,keyCode} from '../src/fpsControls.js';
 import fs from 'node:fs';
 const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url)));
-test('modifier arbitration never mixes body, cue and tip channels',()=>{
- const keys=new Set(['KeyW','KeyD']);assert.deepEqual(inputIntent(keys),{mode:'body',x:1,z:1});
- keys.add('ShiftLeft');assert.equal(inputIntent(keys).mode,'cue');
- keys.add('ControlRight');assert.equal(inputIntent(keys).mode,'tip');
- keys.add('KeyA');keys.add('KeyS');assert.deepEqual(inputIntent(keys),{mode:'tip',x:0,z:0});
+test('cue keys compose with movement or shifted tip input and cancel their opposites',()=>{
+ const keys=new Set(['KeyW','KeyD','KeyR','KeyQ']);
+ assert.deepEqual(inputIntent(keys),{move:[1,1],tip:[0,0],cue:[-1,1]});
+ keys.add('ShiftLeft');
+ assert.deepEqual(inputIntent(keys),{move:[0,0],tip:[1,1],cue:[-1,1]});
+ assert.deepEqual(inputIntent(keys,true),{move:[1,1],tip:[0,0],cue:[0,0]});
+ keys.add('KeyE');keys.add('KeyF');
+ assert.deepEqual(inputIntent(keys),{move:[0,0],tip:[1,1],cue:[0,0]});
 });
 test('a held cue key integrates identically at 30, 60, 144 FPS; a tap stays fine',()=>{
  const run=fps=>Array.from({length:fps*2},(_,i)=>holdDistance(i/fps,1/fps,.012,.20)).reduce((a,b)=>a+b,0);
@@ -46,14 +49,14 @@ test('head-only mouse never calls cue, tip or body, then right-return and stroke
  c.returning=true;for(let i=0;i<60;i++)c.stepInput(1/60);
  assert.ok(Math.abs(c.yaw-1)<.001);
  c.beginStroke(1000);const yaw=c.yaw,pitch=c.pitch;
- c.pointerMotion(-100,400,1100);c.keys=new Set(['ControlLeft','KeyW']);c.stepInput(.1);
+ c.pointerMotion(-100,400,1100);c.keys=new Set(['ShiftLeft','KeyW']);c.stepInput(.1);
  c.pointerMotion(180,400,1140);assert.equal(c.yaw,yaw);assert.equal(c.pitch,pitch);
  assert.deepEqual(calls,['hit']);c.endStroke();assert.deepEqual(calls,['hit','end']);
 });
 test('very short tip taps are flushed, and tip travel stays independent of frame rate',()=>{
- const run=fps=>{let x=0;const c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ControlLeft','KeyD']),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,stroke:null,
+ const run=fps=>{let x=0;const c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ShiftLeft','KeyD']),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,stroke:null,
   cb:{canControl:()=>true,tip:a=>x+=a,standing:()=>false}});
-  for(let i=0;i<fps;i++)c.stepInput(1/fps);c.flushFineInput();return x;};
+  for(let i=0;i<fps;i++)c.stepInput(1/fps);return x;};
  assert.ok(Math.abs(run(30)-run(144))<1e-12);
 });
 
@@ -62,7 +65,16 @@ test('trusted accessibility keyboard events without scan codes retain WASD, Spac
  assert.equal(keyCode({code:'',key:'Control'}),'ControlLeft');assert.equal(keyCode({code:'KeyA',key:'q'}),'KeyA');
 });
 
-test('Shift+A/D reverse cue yaw without changing vertical adjustment',()=>{
- const run=key=>{const calls=[],c=Object.create(FpsControls.prototype);Object.assign(c,{keys:new Set(['ShiftLeft',key]),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,stroke:null,cb:{canControl:()=>true,cue:(x,z)=>calls.push([x,z])}});c.stepInput(.05);return calls[0];};
- assert.ok(run('KeyA')[0]>0);assert.ok(run('KeyD')[0]<0);assert.ok(run('KeyW')[1]>0);assert.ok(run('KeyS')[1]<0);
+test('keydown emits a fine adjustment immediately; repeat and keyup add no extra tap',()=>{
+ const calls=[], c=Object.create(FpsControls.prototype);
+ Object.assign(c,{keys:new Set(),controlTime:100,cb:{canControl:()=>true,
+  standing:()=>false,input:change=>calls.push(change)}});
+ c.keyInput('KeyR',true,100);assert.ok(calls[0].elevation>0);
+ c.keyInput('KeyR',true,101);c.keyInput('KeyR',false,102);c.tickKeys(120);
+ assert.equal(calls.length,1);
+ c.keyInput('KeyF',true,120);assert.equal(calls[1].elevation,-calls[0].elevation);
+ c.keyInput('KeyQ',true,120);assert.ok(calls[2].yaw<0);
+ c.keyInput('KeyQ',false,120);c.keyInput('KeyE',true,120);assert.ok(calls[3].yaw>0);
+ c.keyInput('ShiftLeft',true,120);c.keyInput('KeyD',true,120);
+ assert.ok(calls[4].tipX>0);assert.equal(calls[4].dx,0);
 });

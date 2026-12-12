@@ -27,7 +27,7 @@ export async function runFpsReview(fps,menu) {
   const run=async(name,seconds,keys=[],motion=null)=>{
     label.textContent=name;fps.keys=new Set(keys);const start=performance.now();
     while((performance.now()-start)/1000<seconds){const {dt,now}=await frame();fps.stepInput(dt);motion?.(dt,now);}
-    fps.flushFineInput();fps.keys.clear();results.push({name,...fps.cb.inspect(),headYaw:fps.yaw,headPitch:fps.pitch});
+    fps.keys.clear();results.push({name,...fps.cb.inspect(),headYaw:fps.yaw,headPitch:fps.pitch});
     out.textContent=JSON.stringify(results.at(-1),null,2);
   };
   const settle=async()=>{for(let i=0;i<240;i++){await frame();if(fps.cb.inspect().ready&&!fps.cb.inspect().pending)return;}};
@@ -43,12 +43,12 @@ export async function runFpsReview(fps,menu) {
   const after=fps.cb.inspect();
   const invariant=JSON.stringify([before.cueYaw,before.tip,before.feet,before.bridge,before.direction])===JSON.stringify([after.cueYaw,after.tip,after.feet,after.bridge,after.direction]);
   fps.returning=true;await run('우클릭 시선 복귀 경로',.8);
-  await run('Shift+D 큐 미세 조준',.2,['ShiftLeft','KeyD']);await settle();
-  await run('Shift+A 큐 복귀',.2,['ShiftLeft','KeyA']);await settle();
-  await run('Shift+W 큐 각도 상승',.5,['ShiftLeft','KeyW']);await settle();
-  await run('Shift+S 큐 각도 하강',.5,['ShiftLeft','KeyS']);await settle();
-  await run('Ctrl+D 당점 이동',.4,['ControlLeft','KeyD']);await settle();
-  await run('Ctrl+A 당점 복귀',.4,['ControlLeft','KeyA']);await settle();
+  await run('E 큐 미세 조준',.2,['KeyE']);await settle();
+  await run('Q 큐 복귀',.2,['KeyQ']);await settle();
+  await run('R 큐 각도 상승',.5,['KeyR']);await settle();
+  await run('F 큐 각도 하강',.5,['KeyF']);await settle();
+  await run('Shift+D 당점 이동',.4,['ShiftLeft','KeyD']);await settle();
+  await run('Shift+A 당점 복귀',.4,['ShiftLeft','KeyA']);await settle();
   await run('조준 중 몸 전진',.35,['KeyW']);await settle();
   await run('조준 중 몸 후진',.35,['KeyS']);await settle();
   fps.beginStroke(performance.now());

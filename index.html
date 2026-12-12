@@ -32,9 +32,9 @@
         <div class="guide-row" data-control="move"><kbd>W A S D</kbd><span id="hudMove">이동</span></div>
         <div class="guide-row" data-control="look"><kbd>MOUSE</kbd><span>시선 이동</span></div>
         <div class="guide-row" data-control="posture"><kbd>SPACE</kbd><span id="hudPosture">조준하기</span></div>
-        <div class="guide-row" data-control="yaw" data-aim-only><kbd>SHIFT + A / D</kbd><span>큐 좌우 조절</span></div>
-        <div class="guide-row" data-control="angle" data-aim-only><kbd>SHIFT + W / S</kbd><span>큐 각도 조절</span></div>
-        <div class="guide-row" data-control="tip" data-aim-only><kbd>CTRL + WASD</kbd><span>당점 조절</span></div>
+        <div class="guide-row" data-control="yaw" data-aim-only><kbd>Q / E</kbd><span>큐 좌우 조절</span></div>
+        <div class="guide-row" data-control="angle" data-aim-only><kbd>R / F</kbd><span>큐 각도 조절</span></div>
+        <div class="guide-row" data-control="tip" data-aim-only><kbd>SHIFT + WASD</kbd><span>당점 조절</span></div>
         <div class="guide-row" data-control="return" data-aim-only><kbd>RMB</kbd><span>큐 방향 보기</span></div>
         <div class="guide-row" data-control="stroke" data-aim-only><kbd>LMB 유지</kbd><span>← 후퇴 · → 타격</span></div>
         <div class="guide-row" data-control="menu"><kbd>ESC</kbd><span>메뉴</span></div>
@@ -48,7 +48,7 @@
             <g id="hudCueLine"><path class="angle-shaft" d="M26 116H135"/><path class="angle-tip" d="M135 116H142"/></g>
           </svg>
           <span id="hudAuto">자동 조절</span>
-          <small><kbd>SHIFT</kbd> + W / S</small>
+          <small><kbd>R</kbd> / <kbd>F</kbd></small>
         </section>
         <section class="hud-tip" aria-label="현재 수구 당점">
           <div class="hud-heading"><span>당점</span><span id="hudCueName">흰 공</span></div>
@@ -56,7 +56,7 @@
             <canvas id="tipMap" width="140" height="140" aria-hidden="true"></canvas>
             <span class="safe-area"></span><span class="ball-axis horizontal"></span><span class="ball-axis vertical"></span><span id="spinThumb"></span>
           </div>
-          <small><kbd>CTRL</kbd> + W A S D</small>
+          <small><kbd>SHIFT</kbd> + WASD</small>
         </section>
       </aside>
       <section id="strokeHud" hidden aria-label="스트로크 이동 범위">
@@ -69,8 +69,7 @@
       <aside id="help" hidden>
         <strong>PC 1인칭 조작</strong>
         <p>WASD · 이동 / Space · 조준·일어서기<br />마우스 · 고개 돌리기 / 우클릭 · 큐 방향 보기</p>
-        <p>Shift + A/D · 큐 좌우 / Shift + W/S · 큐 기울기<br />Ctrl + WASD · 당점<br />좌클릭 유지 · 왼쪽 후퇴 / 오른쪽 전진·타격<br />Esc · 메뉴와 마우스 해제 / F1 · 조작 가이드</p>
-        <p>Ctrl + W 등 브라우저 단축키와의 충돌을 막기 위해 전체 화면에서 시작합니다. Shift와 Ctrl을 함께 누르면 당점 조절이 우선합니다.</p>
+        <p>Q/E · 큐 좌우 / R/F · 큐 각도 높이기·낮추기<br />Shift + WASD · 당점<br />좌클릭 유지 · 왼쪽 후퇴 / 오른쪽 전진·타격<br />Esc · 메뉴와 마우스 해제 / F1 · 조작 가이드</p>
         <button id="closeHelp">알겠습니다</button>
       </aside>
       <aside id="practice" hidden>

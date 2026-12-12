@@ -36,7 +36,8 @@
     "maxSpeed": 5,
     "maxElevation": 80,
     "chalkFriction": 0.75,
-    "contactDuration": 0.001
+    "contactDuration": 0.001,
+    "recontactRestitution": 0.4
   },
   "camera": {
     "standingEyeHeight": 1.59,

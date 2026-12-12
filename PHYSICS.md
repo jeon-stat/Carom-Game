@@ -48,3 +48,9 @@ Passing the first three does not establish the fourth. See TEST_RESULTS.md for a
 ## PC manual stroke clarification · 2026-12-11
 
 The constant-acceleration `makeStroke` description above remains the automatic/reference envelope and estimated contact reconstruction. PC manual rendering follows the user's bounded mouse cue position directly. The primary request uses incoming contact-segment velocity, current tip/direction and final applied elevation. Rehearsals are excluded from the final forward-leg back distance/time. Afterwards manual follow-through changes only the cue/grip animation; no additional ball impulse or spin is introduced. Existing contact/push/double-hit reporting remains estimated, and does not reconstruct or solve the complete post-contact mouse trajectory. A compliant sustained-contact/shaft model is required to simulate that interaction accurately. Physics kernels and physical coefficients were not changed in this revision.
+
+## Live mouse stroke after contact
+
+The manual path now advances the worker with the cue position that will also be rendered. Sphere sweeps consider the rounded tip, tapered shaft and butt between frames. The initial impulse still uses the original shot model. Separation of the struck ball from the tip enables the recontact foul, and a second ball can collide at any time. Releasing the button retracts the cue while its collider remains active until the end of the withdrawal animation.
+
+The response is an estimated normal impulse against a prescribed rigid cue, with restitution 0.4 in the physics profile. It does not model shaft flex, contact friction or cue recoil during a recontact. The deterministic full-trajectory simulation remains available for the existing reference tests.

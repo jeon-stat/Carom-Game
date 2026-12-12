@@ -19,7 +19,7 @@ function fixture(){
 test('HUD reads actual angle, cue colour and tip without mutating gameplay; identical frames write no DOM',()=>{
   const f=fixture();try{
     const before=structuredClone(f.state);f.hud.update(f.state,100);
-    assert.deepEqual(f.state,before);assert.equal(f.node('hudAngleNumber').text,'12.4');
+    assert.deepEqual(f.state,before);assert.equal(f.node('hudAngleNumber').text,'12.40');
     assert.equal(f.node('hudAuto').text,'자동 조절');assert.equal(f.node('spinThumb').style.left,'60%');assert.equal(f.node('spinThumb').style.top,'55%');
     const writes=f.writes();for(let i=0;i<300;i++)f.hud.update(f.state,100+i);
     assert.equal(f.writes(),writes);
@@ -29,7 +29,7 @@ test('HUD reads actual angle, cue colour and tip without mutating gameplay; iden
 });
 test('guide state and key emphasis are independent of pose search pending states',()=>{
   const f=fixture();try{
-    f.state.fps.keys=new Set(['ShiftLeft','KeyD']);f.hud.update(f.state,100);
+    f.state.fps.keys=new Set(['KeyE']);f.hud.update(f.state,100);
     assert.equal(f.node('yaw').getAttribute('data-active'),'true');assert.equal(f.node('move').getAttribute('data-active'),'false');
     f.state.pending=true;f.hud.update(f.state,110);assert.equal(f.node('yaw').getAttribute('data-available'),'true');
     f.state.standing=true;f.hud.update(f.state,120);assert.equal(f.node('yaw').getAttribute('data-available'),'false');assert.equal(f.node('hudMove').text,'이동');

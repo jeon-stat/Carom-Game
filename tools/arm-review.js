@@ -12,6 +12,6 @@ export async function reviewArms(fps,menu){
  const move=document.createElement('button');move.textContent='고개 회전 후 큐 기준 이동';bar.append(move);move.onclick=async()=>{
   const before=fps.cb.inspect();fps.pointerMotion(300,0,performance.now());fps.keys=new Set(['KeyS']);let last=performance.now(),end=last+400;
   while(performance.now()<end){const now=await frame();fps.stepInput(Math.min(.05,(now-last)/1000));last=now;}
-  fps.flushFineInput();fps.keys.clear();out.textContent=JSON.stringify({before,after:fps.cb.inspect()});
+  fps.keys.clear();out.textContent=JSON.stringify({before,after:fps.cb.inspect()});
  };
 }

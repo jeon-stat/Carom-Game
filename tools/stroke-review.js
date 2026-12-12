@@ -15,7 +15,7 @@ export async function runStrokeReview(fps,menu){
  if(new URLSearchParams(location.search).has('strokeMovement')){
   for(const id of ['b-closed','b-rail-long','b-corner-frozen'])for(const key of ['KeyW','KeyS','KeyA','KeyD']){
     await preset(id);const view=fps.cb.aimView();fps.setView(view.yaw,view.pitch);
-    const before=fps.cb.inspect();fps.keys=new Set([key]);await run(.6,dt=>fps.stepInput(dt));fps.flushFineInput();fps.keys.clear();await settle();
+    const before=fps.cb.inspect();fps.keys=new Set([key]);await run(.6,dt=>fps.stepInput(dt));fps.keys.clear();await settle();
     report(id+' '+key);const s=results.at(-1);s.travel=Math.hypot(s.feet.x-before.feet.x,s.feet.z-before.feet.z);
   }
   panel.textContent=JSON.stringify({errors,results},null,2);panel.dataset.complete='true';
@@ -47,7 +47,7 @@ export async function runStrokeReview(fps,menu){
    while(hit&&performance.now()<end){await frame();const s=fps.cb.inspect();if(s.phase==='aim'&&s.standing)break;}
    report(name+' result');
  }
- await preset('b-closed');const before=fps.cb.inspect();fps.keys=new Set(['KeyD']);await run(1,dt=>fps.stepInput(dt));fps.flushFineInput();fps.keys.clear();await settle();report('aim move one second');
+ await preset('b-closed');const before=fps.cb.inspect();fps.keys=new Set(['KeyD']);await run(1,dt=>fps.stepInput(dt));fps.keys.clear();await settle();report('aim move one second');
  const after=fps.cb.inspect();results.push({name:'movement',distance:Math.hypot(after.feet.x-before.feet.x,after.feet.z-before.feet.z)});
  fps.setView(0,0);fps.pointerMotion(100,0,performance.now());report('look 100 pixels');results.at(-1).headYaw=fps.yaw;
  const sorted=frameTimes.filter(x=>x<2000).sort((a,b)=>a-b),data={errors,results,frameMs:{median:sorted[Math.floor(sorted.length*.5)],p95:sorted[Math.floor(sorted.length*.95)],p99:sorted[Math.floor(sorted.length*.99)]}};
