@@ -407,3 +407,9 @@ Local browser replay verified the wall display against the match state after the
 
 - Before the fix, an ordinary 5° pose drifted 12.5 mm from the shaft after a 6.88° turn, although an axial stance passed the constraints at the same feet and angle. In the opposite direction the entry had used nearly all the virtual neck's lateral travel. The regression covers 3.44° of turning on either side of entry with at most 3 mm lateral error and bounded eye movement.
 - In the local browser, controller replay turned Q/E in both directions from two practice headings and one local-match heading. The virtual eye stayed on the horizontal axis of the cue to the sampled precision, with fixed feet and applied elevation. This exercised the game worker and renderer. Native keyboard and Pointer Lock were outside the replay.
+
+### Cue turns after a foot adjustment
+
+- Previously, both one-milliradian cue turns could fail after moving 25 mm sideways with a ball behind the cue ball, or after stepping 25 mm back from a long rail. The regression reproduces both with real movement and verifies exact yaw, fixed feet and bounded eye movement.
+- The local browser replay exercised all four movement keys followed immediately by a Q tap and held Q/E in practice and local play. On the obstacle and long-rail presets, moving then holding Q/E turned the cue by about 0.66° each way while preserving the resulting feet. The replay uses the controller, posture worker and renderer. Native keyboard input was outside this check.
+- All 160 Node tests and the static build passed.

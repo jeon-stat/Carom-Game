@@ -96,6 +96,28 @@ test('ordinary cue turns keep the eyes over the shaft in both directions',()=>{
  }
 });
 
+test('Q/E continues from an accepted WASD stance near a rail or obstacle',async()=>{
+ for (const [id, dx, dz] of [['b-auto-obstacle',-Math.cos(-.5),Math.sin(-.5)],['b-rail-long',0,-1]]) {
+  const {o,p}=fixture(id);
+  let pose=solveAutomaticElevation(o);
+  for(let i=0;i<5;i++){
+   const feet=pose.bridge.body.feet;
+   pose=await moveAim(o,pose,{...feet,x:feet.x+dx*.005,z:feet.z+dz*.005});
+   assert.ok(!pose.blocked,pose.reason);
+  }
+  for(const offset of [-.001,.001]){
+   const yaw=p.yaw+offset;
+   const next=solveAutomaticElevation({...o,direction:direction(yaw),continuousAim:true,yawContinuation:true,
+    fixedFeet:pose.bridge.body.feet,previousBody:pose.bridge.body,previousBridgeLength:pose.bridge.length,
+    previousType:pose.bridge.type});
+   assert.ok(!next.blocked,`${id}: ${next.reason}`);
+   assert.ok(Math.abs(next.bridge.body.aimYaw-yaw)<1e-8);
+   assert.deepEqual(next.bridge.body.feet,pose.bridge.body.feet);
+   assert.ok(distance(next.bridge.body.eye,pose.bridge.body.eye)<.005);
+  }
+ }
+});
+
 test('queued aim responses cannot overshoot a reversal or jump across the angle wrap',()=>{
  const anchor=Math.PI-.0003,target=-Math.PI+.0007;
  const requested=boundedAimYaw(target,anchor);

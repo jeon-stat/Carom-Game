@@ -77,6 +77,11 @@ export function fitVirtualBody(
     };
     advance = Math.max(travelToFace(outsideX, -Math.sign(feet.x)*inward.x),
       travelToFace(outsideZ, -Math.sign(feet.z)*inward.z));
+  } else if (reuseOnly && Number.isFinite(prior.inwardAdvance)) {
+    // An aim edit leaves the feet in the accepted walking stance, including
+    // the base direction and reach that were carried around the table edge.
+    inward = {x:Math.sin(prior.inwardYaw), z:Math.cos(prior.inwardYaw)};
+    advance = prior.inwardAdvance;
   }
   advance = Math.min(cfg.hipTranslation, advance);
   const baseYaw = Math.atan2(inward.x, inward.z);
@@ -430,6 +435,7 @@ export function fitVirtualBody(
             hipShift,
             pelvicYaw,
             inwardYaw:baseYaw,
+            inwardAdvance:advance,
             torsoYaw,
             bend,
             shoulders,

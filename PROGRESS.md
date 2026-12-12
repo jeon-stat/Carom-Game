@@ -323,3 +323,7 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 ### 2026-12-12 · Eye alignment during cue turns
 
 - The aim entry score favors a centered eye with room for lateral neck movement. Small Q/E turns prefer a bounded neck movement toward the new axis. The torso can keep its prior heading if the cue rotation would move the eye farther from the shaft. The last physically feasible side view remains available when the neck reaches its limit.
+
+### 2026-12-12 · Cue turns after a foot adjustment
+
+- Carry the accepted stance base and usable viewing position into the next cue turn. When the fast cue-only search cannot continue after moving, reuse the local body search within the same continuity limits and verify the stroke envelope. Store the feet from the certified pose so a superseded movement target cannot become the next stance.

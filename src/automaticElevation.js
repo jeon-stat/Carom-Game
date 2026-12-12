@@ -77,22 +77,34 @@ function* elevationSteps(options) {
     ? [Math.max(base,previous.elevation-pitchStep),Math.min(maximum,previous.elevation+pitchStep)]
     : [base,maximum];
   let last;
-  const visible=g=>g.bridge && comfortableCueView(g.bridge.body.eye,g.contact,options.direction,g.elevation,human);
+  const comfortable = (eye,contact,direction,elevation) => comfortableCueView(eye,contact,direction,elevation,human);
+  let preserveView = false;
+  if (options.yawContinuation && previous) {
+    const direction = {x:Math.sin(previous.aimYaw), z:Math.cos(previous.aimYaw)};
+    const previousContact = cueTipFrame(options.ball,direction,options.tip,previous.elevation,profile).origin;
+    // A position adjustment may already have accepted a usable side or high
+    // view. Let the next edit continue from it within the ordinary body bounds.
+    preserveView = !comfortable(previous.eye,previousContact,direction,previous.elevation);
+  }
+  const visible=g=>g.bridge && (preserveView || comfortable(g.bridge.body.eye,g.contact,options.direction,g.elevation));
+  const continuity = elevation => {
+    const b=options.previousBody;
+    const turn=Math.hypot(yawChange,options.editingPose ? (elevation-b.elevation)*Math.PI/180 : 0);
+    const travel=(options.translationDistance || 0)+(options.tipTravel || 0)*.25;
+    return {from:b,eyeTravel:.004+turn*.9+travel,shoulderTravel:.006+turn+travel};
+  };
   const connected=g=>{
     if(!options.continuousAim || !options.previousBody)return true;
-    const b=options.previousBody,n=g.bridge.body,yaw=Math.atan2(options.direction.x,options.direction.z);
-    const turn=Math.hypot(Math.atan2(Math.sin(yaw-b.aimYaw),Math.cos(yaw-b.aimYaw)),
-      options.editingPose ? (g.elevation-b.elevation)*Math.PI/180 : 0);
-    const travel=(options.translationDistance || 0)+(options.tipTravel || 0)*.25;
-    return Math.hypot(n.eye.x-b.eye.x,n.eye.y-b.eye.y,n.eye.z-b.eye.z)<=.004+turn*.9+travel &&
-      Math.hypot(n.shoulders.x-b.shoulders.x,n.shoulders.y-b.shoulders.y,n.shoulders.z-b.shoulders.z)<=.006+turn+travel;
+    const {from:b,eyeTravel,shoulderTravel}=continuity(g.elevation),n=g.bridge.body;
+    return Math.hypot(n.eye.x-b.eye.x,n.eye.y-b.eye.y,n.eye.z-b.eye.z)<=eyeTravel &&
+      Math.hypot(n.shoulders.x-b.shoulders.x,n.shoulders.y-b.shoulders.y,n.shoulders.z-b.shoulders.z)<=shoulderTravel;
   };
-  const solve=(elevation,reuse,probeOnly)=>{
+  const solve=(elevation,reuse,probeOnly,aimMovement=null)=>{
     count(probeOnly ? "poseProbes" : "envelopeSolves");
     return solveShot({...options,requestedElevation:elevation,minimumElevationHint:elevation,
       computeRange:!probeOnly,probeOnly,enumerateAngles:false,followCueHeight:true,
       previousBody:reuse ? options.previousBody : null,previousType:reuse ? options.previousType : null,
-      reuseBridgeLength:reuse ? options.previousBridgeLength : null});
+      reuseBridgeLength:reuse ? options.previousBridgeLength : null,aimMovement});
   };
   const attempt=elevation=>{
     if(elevation<limits[0]-1e-8 || elevation>limits[1]+1e-8)return null;
@@ -112,6 +124,12 @@ function* elevationSteps(options) {
         g=null;
       }
       options.previousBridgeLength=saved;
+      if (!g && options.yawContinuation) {
+        // Reuse the accepted stance with the same connected body search used
+        // for foot movement if the narrow cue-only candidates cannot reach it.
+        const local=solve(elevation,true,true,continuity(elevation));
+        if(!local.blocked && visible(local) && connected(local))g=local;
+      }
     }
     if(!g && !options.continuousAim) { count("fullSearches");g=solve(elevation,false,true); }
     if(!g)return null;
@@ -127,9 +145,16 @@ function* elevationSteps(options) {
       // The certified support/body is rebuilt at exactly the same axis. All
       // original maximum backswing/follow-through sweeps still run here.
       const savedBody=options.previousBody,savedLength=options.previousBridgeLength;
-      options.previousBody=g.bridge.body;options.previousBridgeLength=g.bridge.length;
-      g=solve(elevation,true,false);
-      options.previousBody=savedBody;options.previousBridgeLength=savedLength;
+      const selected=g.bridge;
+      const rebuild=movement=>{
+        options.previousBody=selected.body;options.previousBridgeLength=selected.length;
+        const pose=solve(elevation,true,false,movement);
+        options.previousBody=savedBody;options.previousBridgeLength=savedLength;
+        return pose;
+      };
+      g=rebuild(null);
+      if (options.yawContinuation && savedBody && (g.blocked || !visible(g) || !connected(g)))
+        g=rebuild(continuity(elevation));
       if((g.blocked || !visible(g)) && !options.continuousAim) {
         g=solve(elevation,false,false);
         if(g.blocked || !visible(g)) return null;

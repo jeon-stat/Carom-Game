@@ -142,7 +142,7 @@ export async function mountGame({
       const input=JSON.parse(key);
       aimFeet = g.bridge.body.feet;
       const yaw = Math.atan2(g.frame.direction.x,g.frame.direction.z);
-      acceptedInput={yaw:input[2]+aimYawOffset(yaw,input[2]),tip:{...input[3]},elevation:input[4],feet:input[7]};
+      acceptedInput={yaw:input[2]+aimYawOffset(yaw,input[2]),tip:{...input[3]},elevation:input[4]};
     }
   }
   function rejectPose(){
@@ -205,7 +205,7 @@ export async function mountGame({
         return;
       }
       commitPose(data.geometry,data.key);
-      if (data.adjustment?.split("/").includes("move")) freeFeet = acceptedInput.feet;
+      if (data.adjustment?.split("/").includes("move")) freeFeet = data.geometry.bridge.body.feet;
       if (latest) {
         requestedMove=null;
         adjustment=null;
