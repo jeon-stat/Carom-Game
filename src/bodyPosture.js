@@ -11,7 +11,8 @@ const smooth = (a, b, v) => {
 export const eyeAlignmentError = body => Math.max(0, body.lateralEye - .003);
 
 export function compareMovingBodies(a, b, scoreDifference = a.score - b.score) {
-  return eyeAlignmentError(a) - eyeAlignmentError(b) || scoreDifference;
+  return (a.movementCost ?? 0) - (b.movementCost ?? 0) ||
+    eyeAlignmentError(a) - eyeAlignmentError(b) || scoreDifference;
 }
 
 // Minimum centre height of a sphere over the bed/rail roof. At an edge the
@@ -392,8 +393,11 @@ export function fitVirtualBody(
           aimPitch <= (human.aimView?.maximumPitch ?? .6) + theta);
         const alignedAim = bridge.elevation <= 15 && lateralEye <= 0.03 &&
           behindEye >= .38 && aimPitch <= .45;
+        const movementCost = aimMovement?.preferContinuity
+          ? length(eye, origin.eye) + 2 * length(shoulders, origin.shoulders)
+          : 0;
         const preferred = !best || (aimMovement
-          ? compareMovingBodies({lateralEye, score}, best) < 0
+          ? compareMovingBodies({lateralEye, score, movementCost}, best) < 0
           : (viewComfort && !best.viewComfort) ||
             (viewComfort === best.viewComfort && ((alignedAim && !best.alignedAim) ||
             (alignedAim === best.alignedAim && score < best.score))));
@@ -401,6 +405,7 @@ export function fitVirtualBody(
           best = {
             alignedAim,
             lateralEye,
+            movementCost,
             aimYaw,
             elevation: bridge.elevation,
             neckLateralOffset:lateral-alignedLateral,

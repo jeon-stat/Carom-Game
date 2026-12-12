@@ -42,7 +42,7 @@ export async function runFpsReview(fps,menu) {
   await run('조준 중 고개만 회전',.8,[],(dt,now)=>fps.pointerMotion(dt*100,dt*-20,now));
   const after=fps.cb.inspect();
   const invariant=JSON.stringify([before.cueYaw,before.tip,before.feet,before.bridge,before.direction])===JSON.stringify([after.cueYaw,after.tip,after.feet,after.bridge,after.direction]);
-  fps.returning=true;await run('우클릭 시선 복귀 경로',.8);
+  fps.alignView();await run('우클릭 시선 복귀 경로',.8);
   await run('E 큐 미세 조준',.2,['KeyE']);await settle();
   await run('Q 큐 복귀',.2,['KeyQ']);await settle();
   await run('R 큐 각도 상승',.5,['KeyR']);await settle();

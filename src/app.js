@@ -813,7 +813,8 @@ export async function mountGame({
       headBlend = 0;
     }
     state.standing = !state.standing;
-    if(!state.standing && fps)fps.returning=true;
+    if(state.standing) fps?.releaseAimView();
+    else fps?.alignView();
     cacheKey = geometryKey();
     if (!state.standing) state.retreat = 0;
     state.viewYaw = 0;

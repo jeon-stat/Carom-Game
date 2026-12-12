@@ -83,7 +83,7 @@ export class ManualStroke {
 export class FpsControls {
   constructor(canvas,menu,callbacks) {
     this.settings={};this.canvas=canvas;this.menu=menu;this.cb=callbacks;this.keys=new Set();
-    this.yaw=0;this.pitch=0;this.ready=false;this.returning=false;this.stroke=null;
+    this.yaw=0;this.pitch=0;this.ready=false;this.followingAim=false;this.stroke=null;
     this.axisState={};this.disposers=[];this.controlTime=performance.now();
     const on=(el,name,fn,options)=>{el.addEventListener(name,fn,options);this.disposers.push(()=>el.removeEventListener(name,fn,options));};
     const clear=()=>this.resetInput();
@@ -126,7 +126,7 @@ export class FpsControls {
     on(window,'mousedown',e=>{
       if(!this.locked)return;
       e.preventDefault();e.stopImmediatePropagation();
-      if(e.button===2 && !this.stroke && !callbacks.standing())this.returning=true;
+      if(e.button===2 && !this.stroke && !callbacks.standing())this.alignView();
       if(e.button===0)this.beginStroke(e.timeStamp);
     },true);
     on(window,'mouseup',e=>{if(this.locked){e.preventDefault();e.stopImmediatePropagation();if(e.button===0)this.endStroke();}},true);
@@ -149,9 +149,9 @@ export class FpsControls {
     // when a later keyup arrives in a different pose or menu.
     this.keys.clear();
     this.axisState={};
-    this.returning=false;this.controlTime=performance.now();this.endStroke();
+    this.controlTime=performance.now();this.endStroke();
   }
-  beginStroke(time){if(!this.stroke){this.tickKeys(time);const g=this.cb.begin();if(g){this.returning=false;this.stroke=new ManualStroke(g,time,this.settings?.stroke??INPUT_TUNING.stroke);}}}
+  beginStroke(time){if(!this.stroke){this.tickKeys(time);const g=this.cb.begin();if(g){this.stroke=new ManualStroke(g,time,this.settings?.stroke??INPUT_TUNING.stroke);}}}
   pointerMotion(dx,dy,time){
     if(dx===0 && dy===0)return;
     if(this.stroke){
@@ -165,7 +165,7 @@ export class FpsControls {
         this.stroke.offset=0;this.stroke.follow=0;this.stroke.contactBlocked=true;
       }
     }else{
-      this.returning=false;this.yaw-=dx*(this.settings?.look??INPUT_TUNING.look);this.pitch=clamp(this.pitch-dy*(this.settings?.look??INPUT_TUNING.look),-1.35,1.35);
+      this.releaseAimView();this.yaw-=dx*(this.settings?.look??INPUT_TUNING.look);this.pitch=clamp(this.pitch-dy*(this.settings?.look??INPUT_TUNING.look),-1.35,1.35);
       if(!this.cb.standing()){
         const a=this.cb.aimView();this.yaw=a.yaw+clamp(wrapAngle(this.yaw-a.yaw),-1.4,1.4);
         this.pitch=clamp(this.pitch,a.pitch-.8,a.pitch+.8);
@@ -173,6 +173,8 @@ export class FpsControls {
     }
   }
   endStroke(){if(this.stroke){const s=this.stroke;s.released=true;this.stroke=null;this.cb.end(s);}}
+  alignView(){this.followingAim=true;}
+  releaseAimView(){this.followingAim=false;}
   setView(yaw,pitch){this.yaw=yaw;this.pitch=pitch;this.ready=true;}
   keyInput(code, down, time = performance.now()) {
     if (!gameKeys.has(code) || this.keys.has(code) === down) return;
@@ -198,14 +200,13 @@ export class FpsControls {
   }
   stepInput(dt, edge = false, time = this.controlTime) {
     if (this.stroke) { this.axisState = {}; return; }
-    if (this.returning && dt > 0) {
+    if (!this.cb.canControl()) { this.axisState = {}; return; }
+    const standing = this.cb.standing();
+    if (this.followingAim && !standing && dt > 0) {
       const a = this.cb.aimView(), k = 1-Math.exp(-dt*12);
       this.yaw += wrapAngle(a.yaw-this.yaw)*k;
       this.pitch += (a.pitch-this.pitch)*k;
-      if (Math.abs(wrapAngle(a.yaw-this.yaw))+Math.abs(a.pitch-this.pitch)<.001) this.returning=false;
     }
-    if (!this.cb.canControl()) { this.axisState = {}; return; }
-    const standing = this.cb.standing();
     const intent = inputIntent(this.keys, standing), settings=this.settings ?? {};
     this.axisState ??= {};
     const travel = (name, value, slow, fast) => {

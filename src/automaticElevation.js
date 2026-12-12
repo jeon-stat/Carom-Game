@@ -13,15 +13,15 @@ function* moveAimSteps(options, base, maximum) {
     previousBody:seed, reuseBridgeLength:bridgeLength, aimMovement,
     computeRange:!probeOnly, probeOnly, enumerateAngles:false, followCueHeight:true,
   });
-  const connected = elevation => {
+  const connected = (elevation, recover = false) => {
     const turn = Math.abs(elevation-previous.elevation) * Math.PI/180;
-    const movement = { from:previous, eyeTravel:.004 + travel + turn*.9,
-      shoulderTravel:.006 + travel + turn };
+    const movement = { from:previous, eyeTravel:(recover ? .055 : .004) + travel + turn*.9,
+      shoulderTravel:(recover ? .035 : .006) + travel + turn, preferContinuity:recover };
     const warm = solve(elevation, previous, options.previousBridgeLength, movement, true);
     let pose = warm;
     // A centered local pose already meets the alignment goal. Outside it,
     // look for another supported torso or grip at the same shooting angle.
-    if (warm.blocked || eyeAlignmentError(warm.bridge.body) > 0) {
+    if (recover || warm.blocked || eyeAlignmentError(warm.bridge.body) > 0) {
       const fresh = solve(elevation, previous, null, movement, true);
       if (!fresh.blocked && (warm.blocked || compareMovingBodies(fresh.bridge.body, warm.bridge.body) < 0))
         pose = fresh;
@@ -40,8 +40,11 @@ function* moveAimSteps(options, base, maximum) {
     return connected(Math.max(base, current-.25)) || hold;
   }
   yield;
-  // A feasible angle with no connected pose is a step boundary. Preserve it
-  // instead of raising the cue to recover alignment or a camera-friendly view.
+  // A small foot step can cross between supported neck/torso candidates.
+  // Recover the closest playable body at this angle before trying to raise it.
+  const recovered = connected(current, true);
+  if (recovered) return recovered;
+  yield;
   if (!physicalAt(current)) {
     const ceiling = Math.min(maximum, current+3);
     for (let e=Math.min(current+.25,ceiling); e>current; e=Math.min(e+.25,ceiling)) {

@@ -314,3 +314,8 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 
 - Position-only aim moves keep the applied cue elevation whenever it has a usable stroke and prefer a connected stance with the eye over the physical cue shaft. Camera comfort alone does not raise the cue. At a physical limit the solver may use the nearest valid elevation, and releases an elevation adjustment in connected steps toward the player's setting.
 - Around corners, the stance rotates inward with foot travel. A disconnected pose or a stale result following a movement reversal leaves the last accepted shooting stance in place.
+
+### 2026-12-12 · Aim entry and foot movement recovery
+
+- Space favors a comfortable eye position close to the shaft, with a cost for extra foot travel. The default view follows the accepted aiming posture. Mouse motion releases the view and right-click restores it. The camera follows the virtual eyes and the physical cue heading remains independent.
+- When a foot step has no pose inside the normal continuity budget, try the closest checked body at the same cue angle with bounded eye and shoulder travel. This recovers a valid short-rail step without choosing a steeper cue or allowing a collision.

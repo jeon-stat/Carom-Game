@@ -57,7 +57,7 @@ export class GameHud {
     const available=observing?'false':'true';for(const row of this.aimRows)this.attr(row,'data-available',available);
     const active={move:intent.move.some(Boolean)&&!stroke,look:now-this.lastLook<120&&!stroke,
       posture:has('Space'),yaw:!!intent.cue[0]&&!stroke,angle:!!intent.cue[1]&&!stroke,
-      tip:intent.tip.some(Boolean)&&!stroke,return:this.right||!!fps?.returning,stroke,menu:has('Escape')};
+      tip:intent.tip.some(Boolean)&&!stroke,return:this.right,stroke,menu:has('Escape')};
     for(const row of this.rows){const name=row.dataset.control;this.attr(row,'data-active',!!active[name]||(this.pulses.get(name)||0)>now);}
     const angle=Number.isFinite(g?.elevation)?g.elevation:baseElevation;
     const number=angle.toFixed(2);if(this.values.get('angle')!==number){

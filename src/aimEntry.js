@@ -1,6 +1,7 @@
 import { solveShot } from './shotConstraints.js';
 import {solveAutomaticElevation} from './automaticElevation.js';
 import {roomWalkable} from './roomLayout.js';
+import {eyeAlignmentError} from './bodyPosture.js';
 
 // Entry only: search a small step around the standing feet. Every candidate
 // still passes the ordinary body, cue, bridge and collision constraints.
@@ -21,10 +22,10 @@ export function prepareAim(options) {
     const behind = (c.x - b.eye.x) * f.x + (c.z - b.eye.z) * f.z;
     const pitch = Math.atan2(b.eye.y - c.y, Math.max(.01, behind));
     const low = g.elevation <= 45;
-    const cost = (b.viewComfort ? 0 : 20) + b.score + Math.hypot(back, side) * .3 +
+    const cost = (b.viewComfort ? 0 : 20) + b.score + Math.hypot(back, side) * .9 +
       (options.automaticElevation ? Math.max(0,g.elevation-options.requestedElevation)*.12 : 0) + (low ?
       Math.max(0, .5 - behind) * 8 + Math.max(0, pitch - .4) * 6 +
-      (b.alignedAim ? 0 : 3) : 0);
+      (b.alignedAim ? 0 : 3) + eyeAlignmentError(b) * 16 : 0);
     if (cost < bestCost) { best = g; bestCost = cost; }
   }
   if (best && best.elevation <= (options.human.aimView?.maximumElevation ?? 45) && !best.bridge.body.viewComfort)

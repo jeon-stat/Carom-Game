@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{solveAutomaticElevation}from '../src/automaticElevation.js';import{prepareAim}from '../src/aimEntry.js';import{bridgePresets}from '../src/bridgePresets.js';import{presetPositions}from '../src/presets.js';import{headSupportHeight}from '../src/bodyPosture.js';import{cueSweepClear,solveShot}from '../src/shotConstraints.js';
 import {aimYawOffset,boundedAimYaw,isAimYawOnRequest,MAX_AIM_YAW_STEP} from '../src/aimBoundary.js';
 import {solveAimAdjustment} from '../src/aimAdjustment.js';
+import {bodyPresets} from '../src/bodyPresets.js';
 const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url))),human=JSON.parse(fs.readFileSync(new URL('../assets/player-profile.json',import.meta.url)));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),direction=y=>({x:Math.sin(y),z:Math.cos(y)});
 function fixture(id,handedness=1){const p=bridgePresets.find(p=>p.id===id),balls=Object.entries(presetPositions(p,profile)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));const o={ball:balls[0],balls,profile,human,handedness,direction:direction(p.yaw),tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};let g=solveAutomaticElevation(o);if(g.bridge&&g.elevation>p.elevation+1){const entry=prepareAim({...o,automaticElevation:true,fixedFeet:g.bridge.body.feet});if(!entry.blocked && entry.elevation<g.elevation)g=entry;}return{p,o,g};}
@@ -42,6 +43,22 @@ test('sideways steps retain a viable cue angle and recover eye alignment on retu
   if(offset===.10)assert.ok(pose.bridge.body.lateralEye>.06);
  }
  assert.ok(pose.bridge.body.lateralEye<.003);
+});
+
+test('a deep short-rail stance accepts a playable forward step at the same cue angle',async()=>{
+ const p=bodyPresets.find(p=>p.id==='body-short-deep');
+ const balls=Object.entries(presetPositions(p,profile)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));
+ const start={x:p.feet[0],y:-profile.table.height,z:p.feet[1]};
+ const o={ball:balls[0],balls,profile,human,handedness:1,direction:direction(p.yaw),tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};
+ const pose=solveAutomaticElevation({...o,fixedFeet:start});
+ assert.ok(!pose.blocked,pose.reason);
+ const feet={...start,x:start.x+.00575};
+ const next=await moveAim(o,pose,feet);
+ assert.ok(!next.blocked,next.reason);
+ assert.deepEqual(next.bridge.body.feet,feet);
+ assert.deepEqual(next.frame.direction,pose.frame.direction);
+ assert.equal(next.elevation,pose.elevation);
+ assert.ok(distance(next.bridge.body.shoulders,pose.bridge.body.shoulders)<.04);
 });
 
 test('a corner can be crossed and retraced without jumping between cushion stances',async()=>{

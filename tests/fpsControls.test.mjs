@@ -54,13 +54,22 @@ test('controller routing freezes all other channels during a held stroke',()=>{
 
 test('head-only mouse never calls cue, tip or body, then right-return and stroke remain independent',()=>{
  const calls=[],c=Object.create(FpsControls.prototype);
- Object.assign(c,{yaw:1,pitch:0,returning:false,stroke:null,keys:new Set(),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,
-  cb:{minSpeed:.25,standing:()=>false,aimView:()=>({yaw:1,pitch:0}),canControl:()=>true,
+ let aimYaw=1;
+ Object.assign(c,{yaw:1,pitch:0,followingAim:false,stroke:null,keys:new Set(),signature:'',hold:0,tipClock:0,moveClock:0,tipTravel:0,
+  cb:{minSpeed:.25,standing:()=>false,aimView:()=>({yaw:aimYaw,pitch:0}),canControl:()=>true,
    cue:()=>calls.push('cue'),tip:()=>calls.push('tip'),move:()=>calls.push('move'),
    begin:()=>({maxBack:.3,maxFollow:.2}),hit:()=>calls.push('hit'),end:()=>calls.push('end')}});
  c.pointerMotion(100,-30,10);assert.ok(Math.abs(c.yaw-.846)<1e-12);assert.ok(Math.abs(c.pitch-.0462)<1e-12);assert.deepEqual(calls,[]);
- c.returning=true;for(let i=0;i<60;i++)c.stepInput(1/60);
+ c.alignView();for(let i=0;i<60;i++)c.stepInput(1/60);
  assert.ok(Math.abs(c.yaw-1)<.001);
+ aimYaw=1.1;
+ for(let i=0;i<60;i++)c.stepInput(1/60);
+ assert.ok(Math.abs(c.yaw-aimYaw)<.001);
+ c.pointerMotion(50,0,980);
+ const freeYaw=c.yaw;
+ aimYaw=.95;
+ for(let i=0;i<60;i++)c.stepInput(1/60);
+ assert.equal(c.yaw,freeYaw);
  c.beginStroke(1000);const yaw=c.yaw,pitch=c.pitch;
  c.pointerMotion(-100,400,1100);c.keys=new Set(['ShiftLeft','KeyW']);c.stepInput(.1);
  c.pointerMotion(180,400,1140);assert.equal(c.yaw,yaw);assert.equal(c.pitch,pitch);
