@@ -15,6 +15,7 @@ self.onmessage=async({data})=>{
     const options={...data.options},metrics=data.profile?{}:null;
     const turning=data.aimFrom!==null && data.aimFrom!==undefined;
     options.continuousAim=turning || Boolean(data.adjustment);
+    options.yawContinuation=turning && data.adjustment==="yaw";
     options.metrics=metrics;
     const cancelled=()=>job.cancelled;
     const poses=new Map();

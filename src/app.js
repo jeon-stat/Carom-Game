@@ -3,6 +3,7 @@ import {GameShell} from './gameShell.js';
 import {finishSessionShot} from './session.js';
 import { GameHud } from "./gameHud.js";
 import { FpsControls, walkStep } from "./fpsControls.js";
+import { aimYawOffset, boundedAimYaw, isAimYawOnRequest } from "./aimBoundary.js";
 import { matchPresets } from "./matchPresets.js";
 import { newMatch } from "./matchRules.js";
 import { lookFocus } from "./lookFocus.js";
@@ -140,7 +141,8 @@ export async function mountGame({
     if(validPose(g)){
       const input=JSON.parse(key);
       aimFeet = g.bridge.body.feet;
-      acceptedInput={yaw:Math.atan2(g.frame.direction.x,g.frame.direction.z),tip:{...input[3]},elevation:input[4],feet:input[7]};
+      const yaw = Math.atan2(g.frame.direction.x,g.frame.direction.z);
+      acceptedInput={yaw:input[2]+aimYawOffset(yaw,input[2]),tip:{...input[3]},elevation:input[4],feet:input[7]};
     }
   }
   function rejectPose(){
@@ -159,6 +161,11 @@ export async function mountGame({
       if(data.cancelled){perf.count("supersededJobs");perf.sample("cancelledWorkerWall",data.elapsed || 0);return;}
       if (busy() || !cacheKey || state.standing) {if(state.standing)posturePending=false;return;}
       const latest = data.key === cacheKey;
+      if (data.yaw !== undefined && acceptedInput &&
+        !isAimYawOnRequest(data.yaw,acceptedInput.yaw,state.yaw)) {
+        if (latest) rejectPose();
+        return;
+      }
       if (!latest) {
         // Only publish older poses for the same active controls. A direction
         // reversal or a different control combination supersedes that pose.
@@ -167,7 +174,7 @@ export async function mountGame({
         const axes = adjustment.split("/");
         if (axes.includes("yaw")) {
           const from = acceptedInput?.yaw ?? current[2];
-          if ((old[2]-from)*(current[2]-from) <= 0) return;
+          if (!isAimYawOnRequest(data.yaw??old[2],from,current[2])) return;
           old[2]=current[2];
         }
         if (axes.includes("tip")) old[3]=current[3];
@@ -202,7 +209,7 @@ export async function mountGame({
         postureJobs.pending.options.previousType = data.geometry.bridge.type;
         postureJobs.pending.options.previousBridgeLength = data.geometry.bridge.length;
         if(postureJobs.pending.aimFrom!==null && postureJobs.pending.aimFrom!==undefined)
-          postureJobs.pending.aimFrom=Math.atan2(data.geometry.frame.direction.x,data.geometry.frame.direction.z);
+          postureJobs.pending.aimFrom=acceptedInput.yaw;
       }
       placementPending = false;
       if (latest && data.yaw !== undefined) {
@@ -1480,7 +1487,7 @@ export async function mountGame({
     if (next && Math.hypot(next.x-currentFeet().x,next.z-currentFeet().z) <= .07) requestedMove=next;
     if (tipX || tipY) state.tip=constrainTip(state.tip.x+tipX,state.tip.y+tipY,profile.cue.maxTipOffset);
     const accepted=acceptedInput;
-    state.yaw=clamp(state.yaw-yaw,(accepted?.yaw??state.yaw)-.13,(accepted?.yaw??state.yaw)+.13);
+    if (yaw) state.yaw=boundedAimYaw(state.yaw-yaw,accepted?.yaw??state.yaw);
     if (elevation) {
       // Raising the cue acts on the elevation the player sees. The saved
       // base can be far below this pose after automatic clearance adjustment.
@@ -1494,9 +1501,16 @@ export async function mountGame({
     if (requestedMove) axes.push("move");
     if (state.tip.x!==accepted?.tip.x || state.tip.y!==accepted?.tip.y) axes.push("tip");
     if (state.elevation!==accepted?.elevation) axes.push("elevation");
-    if (Math.abs(state.yaw-(accepted?.yaw??state.yaw))>1e-9) axes.push("yaw");
+    if (Math.abs(aimYawOffset(state.yaw,accepted?.yaw??state.yaw))>1e-9) axes.push("yaw");
     adjustment=axes.join("/")||null;
     nextAimFrom=axes.includes("yaw") ? accepted?.yaw??null : null;
+    if(!adjustment && accepted && !placementPending){
+      // Opposite taps that cancel before the worker replies leave the already
+      // certified pose in place. A fresh entry search would reselect its height.
+      postureJobs.cancel();
+      posturePending=false;
+      cacheKey=geometryKey();
+    }
     $("elevation").value=state.elevation;
     lastAimInputAt=time;
     sync();

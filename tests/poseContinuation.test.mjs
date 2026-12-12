@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{solveAutomaticElevation}from '../src/automaticElevation.js';import{prepareAim}from '../src/aimEntry.js';import{bridgePresets}from '../src/bridgePresets.js';import{presetPositions}from '../src/presets.js';import{headSupportHeight}from '../src/bodyPosture.js';import{cueSweepClear}from '../src/shotConstraints.js';
+import {aimYawOffset,boundedAimYaw,isAimYawOnRequest,MAX_AIM_YAW_STEP} from '../src/aimBoundary.js';
 const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url))),human=JSON.parse(fs.readFileSync(new URL('../assets/player-profile.json',import.meta.url)));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),direction=y=>({x:Math.sin(y),z:Math.cos(y)});
 function fixture(id,handedness=1){const p=bridgePresets.find(p=>p.id===id),balls=Object.entries(presetPositions(p,profile)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));const o={ball:balls[0],balls,profile,human,handedness,direction:direction(p.yaw),tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};let g=solveAutomaticElevation(o);if(g.bridge&&g.elevation>p.elevation+1){const entry=prepareAim({...o,automaticElevation:true,fixedFeet:g.bridge.body.feet});if(!entry.blocked && entry.elevation<g.elevation)g=entry;}return{p,o,g};}
@@ -18,4 +19,26 @@ test('real worker keeps a connected body through repeated aim reversals and stop
  const turn=Math.abs(yaw-from);assert.ok(distance(g.bridge.body.eye,old.bridge.body.eye)<=.004+turn*.9+1e-8,id);assert.deepEqual(g.bridge.body.feet,old.bridge.body.feet);assert.equal(response.metrics.fullSearches||0,0);assert.ok(cueSweepClear(g.cueOrigin,g.axis,o.balls,'white',profile,g.maxBack,g.maxFollow).clear);}
  assert.ok(travelled>.05,id+' must actually move, not merely freeze all input');}}
  finally{globalThis.self=savedSelf;}
+});
+
+test('queued aim responses cannot overshoot a reversal or jump across the angle wrap',()=>{
+ const anchor=Math.PI-.0003,target=-Math.PI+.0007;
+ const requested=boundedAimYaw(target,anchor);
+ assert.ok(Math.abs(aimYawOffset(requested,anchor)-.001)<1e-12);
+ assert.ok(isAimYawOnRequest(-Math.PI+.0002,anchor,requested));
+ assert.ok(!isAimYawOnRequest(-Math.PI+.0017,anchor,requested));
+ assert.ok(!isAimYawOnRequest(Math.PI-.002,anchor,requested));
+ assert.ok(Math.abs(boundedAimYaw(anchor+.13,anchor)-anchor-MAX_AIM_YAW_STEP)<1e-12);
+});
+
+test('a small horizontal edit can lower auto elevation without jumping a full degree',()=>{
+ const {g,o,p}=fixture('b-over-45');
+ assert.ok(g.elevation>o.requestedElevation);
+ const target=p.yaw+.002;
+ const next=solveAutomaticElevation({...o,direction:direction(target),continuousAim:true,
+  yawContinuation:true,fixedFeet:g.bridge.body.feet,previousBody:g.bridge.body,
+  previousBridgeLength:g.bridge.length,previousType:g.bridge.type});
+ assert.ok(!next.blocked);
+ assert.ok(Math.abs(next.elevation-g.elevation)<.18);
+ assert.ok(Math.abs(next.frame.direction.x-Math.sin(target))<1e-10);
 });

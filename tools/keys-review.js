@@ -13,6 +13,50 @@ export async function reviewKeys(fps, shell) {
     return check();
   }
   const params = new URLSearchParams(location.search);
+  if (params.has("yawSweep")) {
+    const angle = g=>Math.atan2(g.direction.x,g.direction.z)*180/Math.PI;
+    const delta = (a,b)=>Math.atan2(Math.sin((a-b)*Math.PI/180),Math.cos((a-b)*Math.PI/180))*180/Math.PI;
+    for(const preset of ["b-over-45","b-corner-frozen","b-closed"]){
+      shell.launch("practice");
+      fps.cb.reviewTurn(0);
+      document.getElementById("preset").value=preset;
+      document.getElementById("applyPreset").click();
+      if(!await wait(()=>{const g=read();return !g.standing && g.ready && !g.pending && g.direction && g.bridge;},8000)){
+        results.push({preset,ready:false});
+        continue;
+      }
+      const view=fps.cb.aimView();
+      fps.setView(view.yaw,view.pitch);
+      let before=read(),maxYaw=0,maxPitch=0,maxSupport=0,totalYaw=0;
+      const sample=()=>{
+        const after=read();
+        if(!after.direction || !after.bridge) return;
+        const yaw=Math.abs(delta(angle(after),angle(before)));
+        maxYaw=Math.max(maxYaw,yaw);totalYaw+=yaw;
+        maxPitch=Math.max(maxPitch,Math.abs(after.actual-before.actual));
+        maxSupport=Math.max(maxSupport,Math.hypot(...["x","y","z"].map(axis=>after.bridge[axis]-before.bridge[axis])));
+        before=after;
+      };
+      for(const [key,ms] of [["KeyQ",0],["KeyE",0],["KeyQ",360],["KeyE",360],["KeyQ",90],["KeyE",90]]){
+        const start=performance.now();
+        fps.controlTime=start;
+        fps.keyInput(key,true,start);
+        let last=start;
+        while(last-start<ms){
+          await frame();const now=performance.now();
+          fps.controlTime=last;fps.tickKeys(now);
+          sample();last=now;
+        }
+        fps.keyInput(key,false,last);
+        await frame();sample();
+        await wait(()=>{sample();return !read().pending;});
+      }
+      results.push({preset,maxYaw,maxPitch,maxSupport,totalYaw,held:fps.keys.size});
+      output.textContent=JSON.stringify(results,null,2);
+    }
+    output.dataset.complete="true";
+    return;
+  }
   shell.launch("practice");
   fps.cb.reviewTurn(0);
   document.getElementById("preset").value = "body-near-entry";

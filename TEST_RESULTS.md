@@ -366,3 +366,10 @@ The fixed entry scene ran in the same local in-app browser, at 1280 × 720 CSS p
 ### Wall scoreboard
 
 Local browser replay verified the wall display against the match state after the yellow opening, a real scoring shot, an opponent-ball foul and turn change, undo, practice reset and a practice scoring shot. The board also displayed the configured target and player names. 150 automated tests and the static build passed.
+
+
+### Continuous Q/E aiming
+
+- The same solver replay produced 11 elevation or bridge-support jumps before the change and zero after it, using thresholds of 0.24° of elevation or 5 mm of support motion per 0.115° yaw edit. The largest reproduced elevation jump was 1° with an obstacle ball immediately behind the cue ball.
+- In the local browser, input replay exercised taps, held presses and Q/E reversals in normal, obstacle and frozen-corner layouts. The largest sampled change was 0.128° of yaw, 0.138° of elevation and 4.0 mm of bridge-support travel. All three runs finished with both keys released. This exercised the real controller, worker and rendered scene without measuring native keyboard latency.
+- 152 Node tests passed. The static build and whitespace check passed.

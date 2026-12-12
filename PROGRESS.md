@@ -290,3 +290,9 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 - Rebuilt the room around a single-table circulation loop. Rounded upholstery, wood mouldings, matte enamel, frosted entrance and windows, a suspended table light, soft seating, a cue rack and a drink counter use an original shared color palette. The wall-mounted score display reads the match's actual score and turn.
 - The rounded boxes use 44 triangles each. Static geometry is merged by shared finish and the graphics share a sign atlas. Floor shading is baked into the tile texture to preserve wall, furniture and table contact on low quality. Existing quality controls still govern shadow maps and render scale.
 - Large furniture uses common floor-plan data for geometry, floor shading and walking collision. Standing-to-aim candidate steps avoid furniture. No external 3D assets or textures were added.
+
+
+### 2026-12-12 · Continuous Q/E aiming
+
+- Q/E starts each adjustment from the last valid cue direction. Delayed worker replies cannot overshoot the current input after a reversal, and opposite taps that cancel preserve the current pose.
+- Small horizontal changes reuse the existing stance and search a connected range around the last applied elevation. Each pose still passes the usual cue clearance and support checks.

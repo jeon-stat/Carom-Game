@@ -10,6 +10,13 @@ function* elevationSteps(options) {
   const count = name => { if (metrics) metrics[name]=(metrics[name] || 0)+1; };
   const base=clamp(options.requestedElevation,0,Math.min(profile.cue.maxElevation,human.maximumElevation));
   const maximum=Math.min(profile.cue.maxElevation,human.maximumElevation);
+  const previous=options.previousBody;
+  const yaw=Math.atan2(options.direction.x,options.direction.z);
+  const yawChange=previous ? Math.abs(Math.atan2(Math.sin(yaw-previous.aimYaw),Math.cos(yaw-previous.aimYaw))) : 0;
+  const pitchStep=.10+(.6*yawChange*180)/Math.PI;
+  const limits=options.yawContinuation && previous
+    ? [Math.max(base,previous.elevation-pitchStep),Math.min(maximum,previous.elevation+pitchStep)]
+    : [base,maximum];
   let last;
   const visible=g=>g.bridge && comfortableCueView(g.bridge.body.eye,g.contact,options.direction,g.elevation,human);
   const connected=g=>{
@@ -29,6 +36,7 @@ function* elevationSteps(options) {
       reuseBridgeLength:reuse ? options.previousBridgeLength : null});
   };
   const attempt=elevation=>{
+    if(elevation<limits[0]-1e-8 || elevation>limits[1]+1e-8)return null;
     count("anglesTested");
     const cap=cueTipFrame(options.ball,options.direction,options.tip,elevation,profile);
     if(!cap.allowed || !cueSweepClear(cap.origin,cap.axis,options.balls,options.ball.id,profile,.002,.002).clear) return null;
@@ -79,14 +87,14 @@ function* elevationSteps(options) {
     }else{
       const yaw=Math.atan2(options.direction.x,options.direction.z),prior=options.previousBody.aimYaw ?? yaw;
       const turn=Math.abs(Math.atan2(Math.sin(yaw-prior),Math.cos(yaw-prior)))*180/Math.PI;
-      const start=Math.max(base,old),limit=Math.min(maximum,start+(options.editingPose ? 3 : .5+turn*3));
+      const start=Math.max(base,old),limit=Math.min(limits[1],start+(options.editingPose ? 3 : .5+turn*3));
       let g=attempt(start);
       if(g){
         // Walk down the connected angle interval; never jump across an invalid
         // gap to an unrelated low-angle body just because it scores better.
         let best=g;
-        for(let e=Math.max(base,Math.ceil(start*4-1)/4);e<start && e>=base;e=Math.max(base,e-.25)){
-          const next=attempt(e);if(!next)break;best=next;yield;if(e===base)break;
+        for(let e=Math.max(limits[0],Math.ceil(start*4-1)/4);e<start;e=Math.max(limits[0],e-.25)){
+          const next=attempt(e);if(!next)break;best=next;yield;if(e===limits[0])break;
         }
         const certified=certify(best);
         if(certified)return certified;
@@ -94,7 +102,10 @@ function* elevationSteps(options) {
         if(previous)return previous;
       }
       yield;
-      for(let e=Math.floor(start*4+1)/4;e<=limit;e+=.25){g=certify(attempt(e));if(g)return g;yield;}
+      const first=Math.min(limit,Math.floor(start*4+1)/4);
+      for(let e=first;e>start && e<=limit;e=Math.min(limit,e+.25)){
+        g=certify(attempt(e));if(g)return g;yield;if(e===limit)break;
+      }
     }
     return {blocked:true,maxSpeed:0,baseElevation:base,elevation:old,automaticElevation:old>base+.001,
       reason:"이 자세에서 이어서 조준할 수 있는 범위의 끝입니다. 일어서서 자리를 바꿔 주세요."};
