@@ -1,5 +1,6 @@
 import { solveShot } from './shotConstraints.js';
 import {solveAutomaticElevation} from './automaticElevation.js';
+import {roomWalkable} from './roomLayout.js';
 
 // Entry only: search a small step around the standing feet. Every candidate
 // still passes the ordinary body, cue, bridge and collision constraints.
@@ -13,6 +14,7 @@ export function prepareAim(options) {
   for (const back of [0, .18, .36, .54, .72, -.18]) for (const side of [0, -.18, .18]) {
     const fixedFeet = { x: feet.x - f.x * back + r.x * side, y: feet.y,
       z: feet.z - f.z * back + r.z * side };
+    if (!roomWalkable(fixedFeet.x,fixedFeet.z,options.human.bodyRadius)) continue;
     const g = solve({ ...options, fixedFeet, enumerateAngles: false });
     if (g.blocked || !g.bridge) continue;
     const b = g.bridge.body, c = g.contact;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ManualStroke,holdDistance,inputIntent,walkStep,FpsControls,keyCode} from '../src/fpsControls.js';
+import {roomBounds,roomFurniture,roomWalkable} from '../src/roomLayout.js';
 import fs from 'node:fs';
 const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url)));
 test('cue keys compose with movement or shifted tip input and cancel their opposites',()=>{
@@ -20,8 +21,20 @@ test('a held cue key integrates identically at 30, 60, 144 FPS; a tap stays fine
 test('free movement cannot tunnel through table, room walls or wall furniture',()=>{
  const table=profile.table,p={x:-2,y:-table.height,z:0};
  const a=walkStep(p,5,0,table);assert.ok(a.x<-table.length/2-table.railWidth-.16);
- const b=walkStep(p,0,10,table);assert.ok(b.z<=2.25);
- const c=walkStep({x:0,y:0,z:1.4},0,1,table);assert.ok(c.z<=1.71);
+ const b=walkStep(p,0,10,table);assert.ok(b.z<=roomBounds.z-.18);
+ const sofa=roomFurniture.sofa;
+ const c=walkStep({x:sofa.x,y:0,z:-1.3},0,-2,table);
+ assert.ok(c.z>=sofa.z+sofa.d/2+.18-1e-8);
+ assert.ok(roomWalkable(c.x,c.z,.18));
+ const d=walkStep({x:1.80,y:0,z:roomFurniture.counter.z},2,0,table);
+ assert.ok(d.x<=roomFurniture.counter.x-roomFurniture.counter.w/2-.18+1e-8);
+ const e=walkStep(d,0,1,table);
+ assert.ok(e.z>d.z+.95,"the player can slide away from a furniture face");
+ let player={x:-2.08,y:0,z:1.54};
+ for(const [x,z] of [[-2.08,-1.42],[1.98,-1.42],[1.98,1.54],[-2.08,1.54]]){
+  player=walkStep(player,x-player.x,z-player.z,table);
+  assert.ok(Math.hypot(player.x-x,player.z-z)<1e-8,"all four table sides stay connected");
+ }
 });
 test('manual cue follows mouse displacement and measures speed in event time',()=>{
  const g={maxBack:.25,maxFollow:.20};const a=new ManualStroke(g,0);

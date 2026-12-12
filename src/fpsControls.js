@@ -1,3 +1,4 @@
+import { roomWalkable } from "./roomLayout.js";
 // Input only. This module never derives a shot direction from the camera.
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 // Independent units: head radians/pixel, cue metres/pixel, body metres/second.
@@ -31,9 +32,7 @@ export function holdDistance(t,dt,slow,fast,ramp=1.2) {
 export function walkStep(p,dx,dz,table,radius=.18) {
   const ex=table.length/2+(table.railEndWidth??table.railWidth)+radius;
   const ez=table.width/2+table.railWidth+radius;
-  const valid=(x,z)=>Math.abs(x)<=2.8 && z>=-2.25 && z<=2.25 &&
-    !(Math.abs(x)<ex && Math.abs(z)<ez) &&
-    ![-2.15,0,2.15].some(cx=>z>1.70 && x>cx-.75 && x<cx+.50);
+  const valid=(x,z)=>roomWalkable(x,z,radius) && !(Math.abs(x)<ex && Math.abs(z)<ez);
   let x=p.x,z=p.z;
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.02));
   for(let i=0;i<n;i++) {

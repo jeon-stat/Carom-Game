@@ -344,3 +344,25 @@ body-normal의 같은 발 위치에서 수직 FOV 45/50/55/60도의 서 있는 �
 
 - Local browser replay reproduced a 4° stored angle with a rendered 13.5° cue. Before the change the short raise did not change rendered elevation. After the change, the same short raise moved the rendered cue in roughly 23–69 ms across observed runs. Q/E, subsequent R/F taps, Shift+WASD and aim movement produced changes. Held inputs continued to travel; release settled without further movement in the final replay.
 - Alternating taps left no held keys, and the simultaneous Q+R+Shift+D trial updated the pose. This measured the game controller, worker and browser frames under replay, without native Pointer Lock or hardware key latency measurements.
+
+### 2026-12-12 · Billiards room visual and performance review
+
+The fixed entry scene ran in the same local in-app browser, at 1280 × 720 CSS pixels and DPR 1.5 in high quality. Each sample includes 150 frames after a 1.2 s warmup. CPU time is measured through the render submission on the main thread, without a GPU timer.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Mean FPS | 59.6 | 59.9 |
+| Mean frame time | 16.78 ms | 16.69 ms |
+| p95 frame time | 17.20 ms | 18.80 ms |
+| Mean CPU time through submission | 2.12 ms | 1.58 ms |
+| Draw calls | 166 | 67 |
+| Triangles | 17,800 | 27,446 |
+
+- Low quality with DPR 1 and shadow maps disabled measured 60 FPS, 16.68 ms mean frame time, 21.00 ms p95 and 1.25 ms CPU through submission. Baked floor contacts remained visible. The pass is a viewport-level comparison under a roughly 60 Hz browser frame cap, not a device-wide performance guarantee.
+- Browser screenshots cover entry, menu, furniture close-up, table, walking, aim and live stroke. The walking replay reached all five waypoints around the single table. Aim and stroke were rendered via the real game controller in the browser; native pointer-lock feel was not measured.
+- The final meshes were simplified after the first screenshot to reduce entry triangles from 35,142 to 27,446. The ceiling and window accents were lightened after the first visual review.
+- Node tests: 150 passed, including full circulation and collision against room walls, the counter and sofa. Static build and whitespace check passed.
+
+### Wall scoreboard
+
+Local browser replay verified the wall display against the match state after the yellow opening, a real scoring shot, an opponent-ball foul and turn change, undo, practice reset and a practice scoring shot. The board also displayed the configured target and player names. 150 automated tests and the static build passed.

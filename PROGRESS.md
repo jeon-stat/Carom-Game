@@ -284,3 +284,9 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 
 - Q/E controls cue direction, R/F controls elevation and Shift+WASD controls the tip while aiming. The in-game guides and settings labels show these bindings.
 - The first cue raise starts from the applied elevation. Keydown submits a fine step with subsequent hold travel integrated against elapsed time. Keyup submits the last input interval. Independent channels share a single worker request when used together.
+
+### 2026-12-12 · Soft low-poly neighborhood billiards room
+
+- Rebuilt the room around a single-table circulation loop. Rounded upholstery, wood mouldings, matte enamel, frosted entrance and windows, a suspended table light, soft seating, a cue rack and a drink counter use an original shared color palette. The wall-mounted score display reads the match's actual score and turn.
+- The rounded boxes use 44 triangles each. Static geometry is merged by shared finish and the graphics share a sign atlas. Floor shading is baked into the tile texture to preserve wall, furniture and table contact on low quality. Existing quality controls still govern shadow maps and render scale.
+- Large furniture uses common floor-plan data for geometry, floor shading and walking collision. Standing-to-aim candidate steps avoid furniture. No external 3D assets or textures were added.

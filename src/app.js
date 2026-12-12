@@ -37,6 +37,7 @@ export async function mountGame({
   balls,
   ballLookup,
   cue,
+  room,
 }) {
   const human = await fetch(
     new URL("../assets/player-profile.json", import.meta.url),
@@ -1514,6 +1515,7 @@ export async function mountGame({
       renderedFrames:renderer.info.render.frame,match:structuredClone(match),cueBall:cueBall.id,
       range:geometryCache?{back:geometryCache.maxBack,follow:geometryCache.maxFollow,maxSpeed:geometryCache.maxSpeed,skinFollow:geometryCache.bridge?.skinFollowLimit}:null,
       cueOffset:state.shot?.live?.offset,cueEvents:lastTrajectory?.events.filter(e=>e.kind==="cue-recontact"),
+      roomScore:room?.readScore(),
       shot:state.shot?.request?.cue,strokeRequest:state.shot?.request?.stroke,arm:riggedAvatar.diagnostics,body:geometryCache?.bridge?.body,sessionMode:shell.mode,player:shell.roster[match.turn],avatarColor:riggedAvatar.bodyColor,balls:balls.map(b=>[b.id,...b.position.toArray()])}),
     minSpeed:profile.cue.minSpeed,
     cueYaw:()=>geometryCache?.frame?Math.atan2(geometryCache.frame.direction.x,geometryCache.frame.direction.z):state.yaw,
@@ -1545,7 +1547,8 @@ export async function mountGame({
     },
   });
   applySettings(shell.settings);
-  shell.bypass=location.hostname==='127.0.0.1' && /Review|Replay|bench=/.test(location.search);
+  const roomReviewView=new URLSearchParams(location.search).get("roomReview");
+  shell.bypass=location.hostname==='127.0.0.1' && roomReviewView!=="menu" && /Review|Replay|bench=/.test(location.search);
   if(shell.bypass){shell.active=true;menu.hidden=true;document.body.classList.remove('shell-main','shell-open');}
   document.addEventListener('pointerlockchange',()=>{$("app").classList.toggle('fps-locked',fps.locked);});
   const fpsReadout=new URLSearchParams(location.search).has('fpsDebug') ? document.createElement('pre') : null;
@@ -1568,6 +1571,9 @@ export async function mountGame({
     import('../tools/fps-review.js').then(m=>m.runFpsReview(fps,menu));
   let fpsReadoutTime=0;
   let shadowKey = "";
+  let displayedMatch, displayedTurn, displayedMode, displayedRoster;
+  const roomReview = location.hostname==="127.0.0.1" && roomReviewView
+    ? (await import("../tools/room-review.js")).reviewRoom({camera,renderer,fps,shell}) : null;
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = shell.paused?0:Math.max(0, (now - lastTime) / 1000);
@@ -1670,8 +1676,18 @@ export async function mountGame({
     }
     riggedAvatar.setColor(shell.roster[match.turn].color);
     for(const b of balls){if(b.contactShadow){const h=Math.max(0,b.position.y-b.radius);b.contactShadow.position.set(b.position.x-b.position.y*b.shadowSlope.x,.0006,b.position.z-b.position.y*b.shadowSlope.z);b.contactShadow.material.opacity=1/(1+h*12);b.contactShadow.scale.setScalar(1+h*2);}}
-    if(!shell.active&&!shell.bypass){camera.position.set(-2.25,1.45,1.65);camera.lookAt(.15,.1,0);cue.visible=false;riggedAvatar.group.visible=false;idleCue.visible=false;}
+    if (room && (displayedMatch!==match || displayedTurn!==match.turn ||
+      displayedMode!==shell.mode || displayedRoster!==shell.roster)) {
+      displayedMatch=match;
+      displayedTurn=match.turn;
+      displayedMode=shell.mode;
+      displayedRoster=shell.roster;
+      room.setMatch(match,shell.mode,shell.roster);
+    }
+    if(!shell.active&&!shell.bypass){camera.position.set(2.34,1.08,1.86);camera.lookAt(-.53,.33,-1.31);cue.visible=false;riggedAvatar.group.visible=false;idleCue.visible=false;}
+    roomReview?.before(now);
     perf.measure("render", () => renderer.render(scene, camera));
+    roomReview?.after(now,performance.now()-now);
     if(renderInputAt){perf.sample("inputToFrame",performance.now()-renderInputAt);renderInputAt=0;}
     perf.endFrame();
   });
