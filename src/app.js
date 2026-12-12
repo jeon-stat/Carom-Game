@@ -1266,6 +1266,8 @@ export async function mountGame({
       white:[0,-.35], red:[.07042503281263635,-.06246313408017157],
       red2:[-.0020824060775339603,-.10671568344347179], yellow:[1,.5],
       yaw:0, elevation:24.25, tip:[0,-.22560048506129532] });
+  if (location.hostname === "127.0.0.1" && new URLSearchParams(location.search).has("impactReview"))
+    editorPresets.push({id:"review-impact-straight",name:"타격 물리 검증",white:[0,-.35],red:[0,-.14],yaw:0,elevation:3});
   for (const p of editorPresets) {
     const option = document.createElement("option");
     option.value = p.id;
@@ -1525,6 +1527,7 @@ export async function mountGame({
       match.turn=turn;
       cueBall=ballLookup.get(turn ? "yellow" : "white");
     },
+    reviewTrajectory:()=>shell.bypass?lastTrajectory:null,
     inspect:()=>({standing:state.standing,phase:state.phase,pending:posturePending,ready:headBlend>=1,
       cueYaw:state.yaw,tip:{...state.tip},appliedTip:acceptedInput?.tip,feet:{...currentFeet()},base:state.elevation,
       actual:geometryCache?.elevation,bridge:geometryCache?.bridge?.support,

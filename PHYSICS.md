@@ -54,3 +54,12 @@ The constant-acceleration `makeStroke` description above remains the automatic/r
 The manual path now advances the worker with the cue position that will also be rendered. Sphere sweeps consider the rounded tip, tapered shaft and butt between frames. The initial impulse still uses the original shot model. Separation of the struck ball from the tip enables the recontact foul, and a second ball can collide at any time. Releasing the button retracts the cue while its collider remains active until the end of the withdrawal animation.
 
 The response is an estimated normal impulse against a prescribed rigid cue, with restitution 0.4 in the physics profile. It does not model shaft flex, contact friction or cue recoil during a recontact. The deterministic full-trajectory simulation remains available for the existing reference tests.
+
+
+### Single primary impulse in live strokes
+
+A normal 3D strike uses the normalized horizontal cue direction, applied elevation and signed tip offsets. The rendered point comes from the ball center plus its radius times the cue-space contact direction. Its inward radial direction is the contact normal. The regular strike uses cue-axis speed and the effective shaft-end mass squirt formula. The existing angular impulse calculation uses the offset lever arm and cue-axis stroke model. The chalk-slip estimate and a genuine separated cue recontact use the contact normal in their respective responses. Cloth slip and slate response generate the subsequent path.
+
+The live scheduler treats the original cue and cue-ball contact as one connected episode. Forward cue motion in the original follow-through uses the measured incoming speed minus the axial momentum transferred to the ball divided by cue mass. The renderer consumes the actual resulting cue offset. Pulling back ends this follow-through, and the swept cue can hit a ball again after separation. This is a lumped axial recoil model. Its follow-through timing and high-angle trajectories need equipment-level measurements.
+
+Cross documents the frictional grip of a chalked tip, the effects of shaft and tip compliance, and larger deflection during slip. Dr. Dave separates initial squirt from the subsequent cloth-dependent swerve. [Cross, 2008](https://www.physics.usyd.edu.au/~cross/PUBLICATIONS/39.%20squirt.pdf#page=6) · [Dr. Dave](https://drdavepoolinfo.com/faq/sidespin/aim/effects/)

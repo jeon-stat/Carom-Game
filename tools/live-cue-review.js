@@ -43,7 +43,59 @@ export async function reviewLiveCue(fps, shell) {
     fps.pointerMotion(distance/stroke.sensitivity,0,now+45+1000*distance/speed);
   }
   try {
-    const combinedOnly = new URLSearchParams(location.search).has("combined");
+    const params=new URLSearchParams(location.search);
+    if(params.has("impactReview")){
+      const cases=[
+        ["center","review-impact-straight",0,0,1.45],
+        ["follow","review-impact-straight",0,.42,1.45],
+        ["draw","review-impact-straight",0,-.42,1.45],
+        ["right","b-closed",.20,0,1.6],
+        ["left","b-closed",-.20,0,1.6],
+        ["cut","match-score",0,0,1.10],
+        ["cushion","b-closed",0,0,1.70],
+        ["masse","masse",0,0,1.50],
+      ];
+      for (const [name,id,x,y,speed] of cases){
+        if(!await preset(id,"practice")){log({name,ready:false});continue;}
+        const initial=fps.cb.inspect(),view=fps.cb.aimView();
+        fps.setView(view.yaw,view.pitch);
+        if(x||y){
+          fps.cb.tip(x,y);
+          await frame();
+          await wait(i=>!i.pending && Math.abs(i.appliedTip.x-x)<1e-8 && Math.abs(i.appliedTip.y-y)<1e-8);
+        }
+        const pose=fps.cb.inspect();
+        hitAt(Math.min(speed,pose.range.maxSpeed));
+        if(!fps.stroke?.hit){log({name,hit:false,pose});fps.endStroke();continue;}
+        await move(1800,75);
+        const shot=fps.cb.inspect().shot;
+        fps.endStroke();
+        const finished=await wait(i=>i.standing && i.phase==="aim",15000);
+        const t=fps.cb.reviewTrajectory();
+        const start=t?.frames[0]?.balls.find(b=>b.id==="white");
+        const first=t?.events.find(e=>e.kind==="ball");
+        const beforeCushion=t?.events.find(e=>e.kind==="cushion"||e.kind==="rail3d");
+        const sample=t?.frames.find(f=>first&&f.t>first.t+.08)?.balls;
+        const afterContact=sample?.find(b=>b.id==="white");
+        const object=sample?.find(b=>b.id===first.ids.find(id=>id!=="white"));
+        const d=pose.direction, head=b=>Math.atan2(b.vz*d.x-b.vx*d.z,b.vx*d.x+b.vz*d.z)*180/Math.PI;
+        const noRail=t?.frames.filter(f=>f.t<(beforeCushion?.t??Infinity))??[];
+        const sideDeviation=Math.max(0,...noRail.map(f=>{
+          const b=f.balls.find(b=>b.id==="white");
+          return Math.abs((b.z-start.z)*d.x-(b.x-start.x)*d.z);
+        }));
+        log({name,finished,sameAim:Math.hypot(pose.direction.x-initial.direction.x,pose.direction.z-initial.direction.z)<1e-9,
+          shotDirection:shot?.direction, elevation:pose.actual,tip:pose.appliedTip,speed:shot?.speed,
+          launchDeg:start?head(start):null,spin:start&&[start.wx,start.wy,start.wz],
+          cueForwardAfterObject:afterContact&&(afterContact.vx*d.x+afterContact.vz*d.z),
+          objectVelocity:object&&[object.vx,object.vz], objectHit:!!first,cushion:!!beforeCushion,
+          sideDeviation,launchLift:Math.max(0,...noRail.map(f=>f.balls.find(b=>b.id==="white").y-start.y)),
+          recontacts:t?.events.filter(e=>e.kind==="cue-recontact").length});
+      }
+      out.dataset.complete="true";
+      return;
+    }
+    const combinedOnly = params.has("combined");
     for (const id of combinedOnly ? [] : ["b-rail-long", "b-corner", "body-long-deep"]) {
       if (!await preset(id)) { log({ id, ready:false }); continue; }
       const before = fps.cb.inspect();

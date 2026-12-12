@@ -302,3 +302,9 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 
 - Z restores the previous shot through the existing practice history, with a brief shortcut hint after the balls stop. Local matches and active strokes ignore the shortcut.
 - Escape opens a centered pause dialog over the current room view. Settings and controls use the same dialog in a session, and the repeat action is disabled when no shot is available.
+
+
+### 2026-12-12 · Single cue impact during follow-through
+
+- Root cause was a second, normal-only impact scheduled at 1 ms during the original tip contact. The rigid cue reused full forward drive even though the first impulse had already transferred axial momentum to the ball.
+- Preserve the original cue/ball impulse and classify the remaining closed contact as the same hit. Limit the original forward leg by axial recoil, keep the swept collider for separated hits and report its actual offset to the renderer.

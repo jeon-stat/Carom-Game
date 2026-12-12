@@ -248,6 +248,8 @@ export function* runShot(request, profile, liveGeometry = null) {
   const struck = balls.find((b) => b.id === request.cueBallId);
   const live = liveGeometry && spatial
     ? liveCueShape(liveGeometry.origin, liveGeometry.axis, profile.cue) : null;
+  const liveFollowSpeed = live ? Math.max(0,
+    request.cue.speed - struck.m * dot(struck.v, live.axis) / profile.cue.mass) : 0;
   if (executionStroke) {
     const e = (request.cue.elevation * Math.PI) / 180,
       d = request.cue.direction;
@@ -255,10 +257,8 @@ export function* runShot(request, profile, liveGeometry = null) {
       struck.v[0] * d.z * Math.cos(e) +
       struck.v[1] * d.x * Math.cos(e) -
       struck.v[2] * Math.sin(e);
-    executionStroke.postSpeed = Math.max(
-      0.02,
-      request.cue.speed - (struck.m * projection) / profile.cue.mass,
-    );
+    executionStroke.postSpeed = Math.max(0.02,
+      request.cue.speed - (struck.m * projection) / profile.cue.mass);
     executionStroke.endTime =
       executionStroke.hitTime +
       (2 * executionStroke.follow) / executionStroke.postSpeed;
@@ -278,25 +278,33 @@ export function* runShot(request, profile, liveGeometry = null) {
     nextSample = executionStroke && !live ? 0.00025 : sampleDt;
   save(0);
   let command, start = 0, limit = 0, offset = 0, rate = 0, eventCursor = 0;
-  let primary = Boolean(live);
+  let primary = Boolean(live), followingImpact = Boolean(live);
+  const liveRate = () => {
+    const requested = (command.offset - offset) / command.dt;
+    if (requested > 0) followingImpact = false;
+    // The first continuous forward leg starts after the cue has lost axial
+    // momentum to the ball. A withdrawal ends that leg; a subsequent stroke
+    // can catch the ball again through the ordinary swept-contact path.
+    return followingImpact ? Math.max(-liveFollowSpeed, requested) : requested;
+  };
   if (live) {
     command = yield { frames: frames.splice(0), events: [], time, offset };
     limit = command.dt;
-    rate = command.offset / command.dt;
+    rate = liveRate();
     save(0);
   }
   const moving = () => balls.some(b => b.state !== 0);
   while (time < 60 && (moving() || (live ? command.active :
     executionStroke && time < executionStroke.endTime - executionStroke.hitTime))) {
     if (live && time >= limit - 1e-10) {
-      offset = command.offset;
+      offset += rate * (limit - start);
       save(time);
       const chunk = { frames: frames.splice(0), events: events.slice(eventCursor), time, offset };
       eventCursor = events.length;
       command = yield chunk;
       start = time;
       limit = time + command.dt;
-      rate = (command.offset - offset) / command.dt;
+      rate = liveRate();
       save(time);
     }
     if (++iterations > 150000)
@@ -330,12 +338,12 @@ export function* runShot(request, profile, liveGeometry = null) {
     );
     if (live && command.active)
       for (const [i, ball] of balls.entries()) {
-        const initialContact = primary && ball === struck;
-        if (initialContact && time < profile.cue.contactDuration) continue;
+        // The strike impulse already represents this connected contact.
+        if (primary && ball === struck) continue;
         const hit = cueImpact(ball, motions[i].a, impact?.time ?? horizon, live,
           offset + rate * (time - start), rate);
         if (hit && (!impact || hit.time < impact.time))
-          impact = { ...hit, kind: initialContact ? "cue-follow-contact" : "cue-recontact", i };
+          impact = { ...hit, kind: "cue-recontact", i };
       }
     const dt = impact ? impact.time : horizon;
     for (const ball of balls) evolve(ball, dt, profile);
@@ -353,7 +361,7 @@ export function* runShot(request, profile, liveGeometry = null) {
           sphereCollision(one, two, profile);
         else ballCollision(one, two, profile);
         events.push({ t: time, kind: "ball", ids: [one.id, two.id] });
-      } else if (impact.kind === "cue-recontact" || impact.kind === "cue-follow-contact") {
+      } else if (impact.kind === "cue-recontact") {
         bounceFromCue(one, impact, profile.cue.recontactRestitution);
         events.push({ t: time, kind: impact.kind, ids: [one.id] });
       } else if (impact.kind === "slate") {

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runShot } from "../src/physics/engine.js";
+import { cueTipFrame } from "../src/shotGeometry.js";
+import { buildShotRequest } from "../src/shotRequestBuilder.js";
 import { cueImpact, liveCueShape } from "../src/physics/liveCue.js";
 import { newMatch, resolveShot } from "../src/matchRules.js";
 import { finishSessionShot } from "../src/session.js";
@@ -38,6 +40,30 @@ test("the initial hit is exempt, a held tip bounces a returning ball, and withdr
   const released = oneCushion(true);
   assert.ok(released.events.some(e => e.kind === "cushion"));
   assert.ok(!released.events.some(e => e.kind === "cue-recontact"));
+});
+
+test("continuous follow-through cannot apply the primary impulse again", () => {
+  const ball = { id:"white", position:{x:-.63,z:0}, radius:r, mass };
+  const direction = {x:1,z:0}, toSolver = v => [v.z,v.x,v.y];
+  for (const elevation of [3, 20, 65]) {
+    for (const x of [-.4, 0, .4]) {
+      const tip = {x,y:.1};
+      const g = cueTipFrame(ball,direction,tip,elevation,profile);
+      const request = {...buildShotRequest({shotId:"live-follow",balls:[ball],
+        cueDirection:direction,elevation,tipOffset:tip,power:1.6}),dimensionality:3};
+      function firstPacket(offset,active) {
+        const shot = runShot(request,profile,{origin:toSolver(g.origin),axis:toSolver(g.axis)});
+        const launch = shot.next().value.frames[0].balls[0];
+        const packet = shot.next({dt:.016,offset,active}).value;
+        return {launch,packet};
+      }
+      const held = firstPacket(-.048,true), clear = firstPacket(0,false);
+      assert.deepEqual(held.launch,clear.launch);
+      assert.ok(held.packet.offset < 0 && held.packet.offset > -.048);
+      assert.ok(!held.packet.events.some(e=>e.kind.startsWith("cue-")));
+      assert.deepEqual(held.packet.frames.at(-1).balls,clear.packet.frames.at(-1).balls);
+    }
+  }
 });
 
 test("an accelerating sphere cannot tunnel across the shaft between samples", () => {
