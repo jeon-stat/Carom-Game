@@ -31,7 +31,12 @@ export class GameHud {
   text(id,value){value=String(value);if(this.values.get(id)!==value){this.values.set(id,value);this.node(id).textContent=value;}}
   attr(node,key,value){value=String(value);if(node.getAttribute(key)!==value)node.setAttribute(key,value);}
   notice(text){this.text('hudNotice',text);this.noticeUntil=performance.now()+4500;}
-  update({standing,phase,geometry:g,baseElevation,tip,match,fps,ready,pending,playerNames=defaultNames,mode='local'},now=performance.now()){
+  clearResult(last) {
+    this.lastResult=last;
+    this.resultUntil=0;
+    this.text('hudResult','');
+  }
+  update({standing,phase,geometry:g,baseElevation,tip,match,fps,ready,pending,playerNames=defaultNames,mode='local',canRepeat=false},now=performance.now()){
     const observing=standing||phase==='playing',busy=['calculating','backswing','stroke','playing'].includes(phase);
     const keys=fps?.keys||this.held,has=k=>keys.has(k),stroke=!!fps?.stroke;
     const intent=inputIntent(keys,observing);
@@ -80,6 +85,9 @@ export class GameHud {
         : labels[match.last?.outcome]||'');
     }
     if(now>this.resultUntil)this.text('hudResult','');
+    const repeat=this.node('hudRepeat');
+    const showRepeat=mode==='practice' && canRepeat && Boolean(match.last) && now<=this.resultUntil;
+    if(repeat.hidden===showRepeat) repeat.hidden=!showRepeat;
     if(now>this.noticeUntil){
       this.text('hudNotice',!observing&&!busy&&ready&&!pending&&g?.blocked?'현재 자세로 타격 불가 · Space로 자리를 옮기세요':'');
     }

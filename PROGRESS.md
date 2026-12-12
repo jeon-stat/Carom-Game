@@ -296,3 +296,9 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 
 - Q/E starts each adjustment from the last valid cue direction. Delayed worker replies cannot overshoot the current input after a reversal, and opposite taps that cancel preserve the current pose.
 - Small horizontal changes reuse the existing stance and search a connected range around the last applied elevation. Each pose still passes the usual cue clearance and support checks.
+
+
+### 2026-12-12 · Practice repeat and pause window
+
+- Z restores the previous shot through the existing practice history, with a brief shortcut hint after the balls stop. Local matches and active strokes ignore the shortcut.
+- Escape opens a centered pause dialog over the current room view. Settings and controls use the same dialog in a session, and the repeat action is disabled when no shot is available.

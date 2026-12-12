@@ -75,7 +75,29 @@ test('very short tip taps are flushed, and tip travel stays independent of frame
 
 test('trusted accessibility keyboard events without scan codes retain WASD, Space and modifier bindings',()=>{
  assert.equal(keyCode({code:'',key:' '}),'Space');assert.equal(keyCode({code:'',key:'W'}),'KeyW');
+ assert.equal(keyCode({code:'',key:'z'}),'KeyZ');
  assert.equal(keyCode({code:'',key:'Control'}),'ControlLeft');assert.equal(keyCode({code:'KeyA',key:'q'}),'KeyA');
+});
+
+test('Z fires once per press and is ignored during a stroke or while controls are unavailable',()=>{
+ let repeats=0,canControl=true;
+ const c=Object.assign(Object.create(FpsControls.prototype),{
+  keys:new Set(),controlTime:100,
+  cb:{canControl:()=>canControl,standing:()=>true,repeat:()=>repeats++}
+ });
+ c.keyInput('KeyZ',true,100);
+ c.keyInput('KeyZ',true,101);
+ c.tickKeys(160);
+ c.keyInput('KeyZ',false,170);
+ assert.equal(repeats,1);
+ c.stroke={};
+ c.keyInput('KeyZ',true,180);
+ c.keyInput('KeyZ',false,190);
+ c.stroke=null;
+ canControl=false;
+ c.keyInput('KeyZ',true,200);
+ c.keyInput('KeyZ',false,210);
+ assert.equal(repeats,1);
 });
 
 test('keydown emits a fine adjustment immediately; repeat and keyup add no extra tap',()=>{

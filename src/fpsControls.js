@@ -7,11 +7,11 @@ export const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a));
 export function keyCode(e){
   if(e.code)return e.code;
   // Accessibility/virtual keyboards can send trusted events without a scan code.
-  if(/^[wasdqerf]$/i.test(e.key))return `Key${e.key.toUpperCase()}`;
+  if(/^[wasdqerfz]$/i.test(e.key))return `Key${e.key.toUpperCase()}`;
   return ({' ':'Space',Spacebar:'Space',Shift:'ShiftLeft',Control:'ControlLeft',Escape:'Escape'})[e.key] || '';
 }
 const gameKeys = new Set(["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyR","KeyF",
-  "ShiftLeft","ShiftRight","Space","Escape"]);
+  "ShiftLeft","ShiftRight","Space","Escape","KeyZ"]);
 const tapSeconds = 1 / 60;
 
 export function inputIntent(keys, standing = false) {
@@ -87,14 +87,18 @@ export class FpsControls {
     this.axisState={};this.disposers=[];this.controlTime=performance.now();
     const on=(el,name,fn,options)=>{el.addEventListener(name,fn,options);this.disposers.push(()=>el.removeEventListener(name,fn,options));};
     const clear=()=>this.resetInput();
+    const resumeButton=menu.querySelector('[data-start]');
     on(document,'pointerlockchange',()=>{
       menu.hidden=this.locked;clear();callbacks.menu?.(!this.locked);
       if(this.locked){canvas.focus();this.ready=true;}
-      else document.exitFullscreen?.().catch(()=>{});
     });
-    on(document,'pointerlockerror',()=>{menu.hidden=false;menu.querySelector('[data-error]').textContent=
-      document.hasFocus() ? '마우스 잠금을 시작하지 못했습니다. 게임 시작을 다시 눌러 주세요.'
-        : '게임 창에 키보드 포커스가 없습니다. 이 창을 활성화하고 게임 시작을 눌러 주세요.';});
+    on(document,'pointerlockerror',()=>{
+      menu.hidden=false;
+      menu.querySelector('[data-error]').textContent=document.hasFocus()
+        ? '마우스 잠금을 시작하지 못했습니다. 계속하기를 다시 눌러 주세요.'
+        : '게임 창을 활성화한 뒤 계속하기를 눌러 주세요.';
+      resumeButton.focus();
+    });
     on(window,'blur',clear);
     on(document,'visibilitychange',()=>{if(document.hidden)clear();});
     on(window,'keydown',e=>{
@@ -129,7 +133,7 @@ export class FpsControls {
     on(canvas,'contextmenu',e=>e.preventDefault());
     // No legacy pointer-drag listeners remain. Do not cancel pointerdown here:
     // cancelling it suppresses the compatibility mousedown needed by stroking.
-    menu.querySelector('[data-start]').onclick=async()=>{
+    resumeButton.onclick=async()=>{
       callbacks.resume?.();
       canvas.focus();
       try {
@@ -175,6 +179,10 @@ export class FpsControls {
     this.tickKeys(time);
     if (down) this.keys.add(code);
     else this.keys.delete(code);
+    if (code === "KeyZ") {
+      if (down && !this.stroke && this.cb.canControl()) this.cb.repeat?.();
+      return;
+    }
     if (down && code === "Space" && !this.stroke) this.cb.toggle();
     this.stepInput(0, down);
     if (!down && !this.stroke && this.cb.canControl()) this.cb.flush?.();

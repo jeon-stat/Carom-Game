@@ -46,6 +46,22 @@ test('score and foul feedback consume final match results; names can be supplied
     f.hud.update(f.state,6000);assert.equal(f.node('hudResult').text,'');
   }finally{f.clear();}
 });
+test('the repeat shortcut appears with a practice result and clears on restore',()=>{
+ const f=fixture();try{
+  f.state.match=resolveShot(f.state.match,[{kind:'ball',ids:['white','red']}]);
+  f.hud.update({...f.state,mode:'practice',canRepeat:false},100);
+  assert.equal(f.node('hudRepeat').hidden,true);
+  f.hud.update({...f.state,mode:'practice',canRepeat:true},110);
+  assert.equal(f.node('hudRepeat').hidden,false);
+  f.hud.update({...f.state,canRepeat:true},120);
+  assert.equal(f.node('hudRepeat').hidden,true);
+  f.hud.clearResult(f.state.match.last);
+  f.hud.update({...f.state,mode:'practice',canRepeat:true},130);
+  assert.equal(f.node('hudResult').text,'');
+  assert.equal(f.node('hudRepeat').hidden,true);
+ }finally{f.clear();}
+});
+
 test('F1 toggles only the guide and ignores key repeat',()=>{
   const f=fixture();try{
     const event=repeat=>{const e=new Event('keydown',{cancelable:true});Object.assign(e,{code:'F1',repeat});return e;};

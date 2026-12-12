@@ -373,3 +373,10 @@ Local browser replay verified the wall display against the match state after the
 - The same solver replay produced 11 elevation or bridge-support jumps before the change and zero after it, using thresholds of 0.24° of elevation or 5 mm of support motion per 0.115° yaw edit. The largest reproduced elevation jump was 1° with an obstacle ball immediately behind the cue ball.
 - In the local browser, input replay exercised taps, held presses and Q/E reversals in normal, obstacle and frozen-corner layouts. The largest sampled change was 0.128° of yaw, 0.138° of elevation and 4.0 mm of bridge-support travel. All three runs finished with both keys released. This exercised the real controller, worker and rendered scene without measuring native keyboard latency.
 - 152 Node tests passed. The static build and whitespace check passed.
+
+
+### Practice repeat and pause window
+
+- Local browser controller replay took a real shot in practice and local play. Z restored the exact pre-shot ball positions and match snapshot only in practice, cleared the repeat hint and did not interrupt the held stroke.
+- At 1280 × 720 the pause dialog was centered with all actions visible. Settings, controls, Escape back from settings and returning from the ball editor were exercised. Native Pointer Lock was unavailable in the embedded browser, so the shot replay runs through the input controller.
+- 154 Node tests passed. The static build and whitespace check passed.

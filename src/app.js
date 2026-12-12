@@ -728,22 +728,25 @@ export async function mountGame({
     }
     reset();
   };
-  $("undoButton").onclick = () => {
-    if (!busy() && history.length) {
-      pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;fps?.resetInput();
-      const previous = history.pop();
-      autoReturn = null;
-      restore(previous.balls);
-      match = previous.match;
-      cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
-      resultMessage = "";
-      cacheKey = "";
-      lastTrajectory = null;
-      $("shotResult").textContent = "";
-      state.standing = false;
-      sync();
-    }
-  };
+  function restorePreviousShot() {
+    if (busy() || !history.length) return;
+    pendingFinish=false;postureJobs.cancel();posturePending=false;acceptedInput=null;fps?.resetInput();
+    const previous = history.pop();
+    autoReturn = null;
+    restore(previous.balls);
+    match = previous.match;
+    cueBall = ballLookup.get(match.turn === 0 ? "white" : "yellow");
+    hud.clearResult(match.last);
+    resultMessage = "";
+    cacheKey = "";
+    lastTrajectory = null;
+    $("shotResult").textContent = "";
+    state.standing = false;
+    sync();
+  }
+  $("undoButton").onclick = restorePreviousShot;
+  const canRepeatPracticeShot = () => shell.active && shell.mode === "practice" &&
+    !shell.paused && !busy() && !fps?.stroke && history.length > 0;
   $("centerTip").onclick = () => {
     state.tip = { x: 0, y: 0 };
     syncTip();
@@ -1465,9 +1468,9 @@ export async function mountGame({
   shell=new GameShell(menu,{
     settings:applySettings,
     launch:(mode,target)=>{$("targetScore").value=target;reset();document.body.classList.toggle('session-practice',mode==='practice');},
-    restart:()=>reset(),repeat:()=>{
+    restart:()=>reset(),canRepeat:()=>history.length > 0 || Boolean(busy() && state.shot),repeat:()=>{
       if(busy()&&state.shot){const previous=state.shot.before;state.token++;controller?.abort();controller=null;playback.stop();state.phase='aim';state.shot=null;pendingFinish=false;fps?.resetInput();if(previous&&history.at(-1)!==previous)history.push(previous);}
-      $("undoButton").onclick();
+      restorePreviousShot();
     },editor:()=>practice(true),home:()=>{reset();practice(false);},
   });
   const pause=document.createElement('button');pause.id='fpsResume';pause.textContent='메뉴로 돌아가기';pause.hidden=true;
@@ -1539,7 +1542,12 @@ export async function mountGame({
       return {yaw:Math.atan2(focus.x-eye.x,focus.z-eye.z),pitch:Math.atan2(focus.y-eye.y,Math.hypot(focus.x-eye.x,focus.z-eye.z))};},
     canControl:()=>!shell.paused && (!busy() || state.phase==='playing') && $("reviewView").value==='eye',
     toggle:()=>{if(!busy())$("viewButton").onclick();},
-    menu:open=>{shell.lock(open);pause.hidden=true;sync();},
+    repeat:()=>{if(canRepeatPracticeShot())restorePreviousShot();},
+    menu:open=>{
+      if (open && shell.editorOpen) pause.onclick();
+      else shell.lock(open);
+      pause.hidden=true;sync();
+    },
     resume:()=>{shell.editorOpen=false;$("reviewView").value='eye';practice(false);help(false);state.lookMode=false;},
     input: applyControlInput,
     flush: () => {
@@ -1606,7 +1614,8 @@ export async function mountGame({
     const review = $("reviewView").value,
       g = geometry();
     perf.measure('hud',()=>hud.update({standing:state.standing||state.space,phase:state.phase,geometry:g,
-      baseElevation:acceptedInput?.elevation??state.elevation,tip:acceptedInput?.tip??state.tip,match,fps,mode:shell.mode,playerNames:shell.roster.map(p=>p.name),ready:headBlend>=1,pending:posturePending},now));
+      baseElevation:acceptedInput?.elevation??state.elevation,tip:acceptedInput?.tip??state.tip,match,fps,mode:shell.mode,playerNames:shell.roster.map(p=>p.name),
+      ready:headBlend>=1,pending:posturePending,canRepeat:canRepeatPracticeShot()},now));
     if (review !== "eye" && g.bridge && !busy()) {
       const p = g.bridge.support,
         d = g.frame.direction,

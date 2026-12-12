@@ -384,6 +384,20 @@ kbd {
   line-height:20px;
   color:#e5d2a7
 }
+#hudRepeat {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:#f4f0e7;
+  font-size:12px;
+  text-shadow:0 1px 3px #000;
+}
+#hudRepeat kbd {
+  padding:1px 6px;
+  border:1px solid #f4d294a6;
+  border-radius:3px;
+  color:#f4d294;
+}
 #hudNotice {
   position:fixed;
   left:50%;
@@ -679,6 +693,90 @@ body.shell-main #hudNotice {visibility:hidden}
 #practice .match-settings>label,#practice #practiceButton,#practice #helpButton {display:none}
 #editorAdvanced {margin-top:22px;border-top:1px solid #ffffff25;padding-top:12px}
 #editorAdvanced summary {color:#9aadb6;font-size:12px;cursor:pointer}
+
+/* The pause window sits over the current game view. */
+#fpsMenu.game-shell[data-in-game] {
+  justify-content:center;
+  padding:18px;
+  background:#0710189e;
+}
+#fpsMenu.game-shell[data-in-game] > .shell-layout {
+  width:min(100%,440px);
+  max-height:calc(100dvh - 36px);
+  padding:clamp(18px,4vh,32px);
+  border:1px solid #a3b8c651;
+  border-radius:9px;
+  background:#14232df7;
+  box-shadow:0 22px 70px #0008;
+  overscroll-behavior:contain;
+}
+#fpsMenu.game-shell[data-in-game]:not([data-screen="pause"]) > .shell-layout {
+  width:min(100%,520px);
+}
+#fpsMenu[data-in-game] header > span,
+#fpsMenu[data-in-game] h1,
+#fpsMenu[data-in-game] #shellSubtitle,
+#fpsMenu[data-in-game] footer,
+#fpsMenu[data-in-game]:not([data-screen="pause"]) .pause-mode {
+  display:none;
+}
+#pauseTitle {
+  margin:0;
+  color:#f4eee1;
+  font-size:clamp(24px,4vh,32px);
+  line-height:1.2;
+}
+.pause-mode {
+  margin:6px 0 0;
+  color:#bdc9cc;
+  font-size:13px;
+}
+#fpsMenu[data-in-game] header {margin-bottom:18px}
+#fpsMenu[data-in-game] #shellContent {gap:4px}
+#fpsMenu.game-shell[data-in-game] button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:38px;
+  margin:0;
+  padding:8px 12px;
+  border-radius:4px;
+  font-size:15px;
+  letter-spacing:normal;
+}
+#fpsMenu.game-shell[data-in-game] button:not(:disabled):is(:hover,:focus-visible) {
+  background:#ffffff13;
+  transform:none;
+}
+#fpsMenu.game-shell[data-in-game] [data-start],
+#fpsMenu.game-shell[data-in-game] [data-start]:is(:hover,:focus-visible) {
+  margin:0 0 9px;
+  border:0;
+  color:#18232b;
+  background:#e9c388;
+  font-weight:700;
+}
+#fpsMenu[data-in-game] button kbd {
+  flex:none;
+  min-width:24px;
+  padding:1px 5px;
+  border:1px solid #a3b8c651;
+  border-radius:3px;
+  color:#eccb94;
+  text-align:center;
+  font-size:12px;
+}
+#fpsMenu[data-in-game] .shell-settings {
+  max-height:none;
+  padding:0 0 12px;
+  overflow:visible;
+}
+#fpsMenu[data-in-game] dl {grid-template-columns:minmax(0,auto) minmax(0,1fr)}
+#fpsMenu[data-in-game] [data-error] {margin:10px 0 0}
+#fpsMenu[data-in-game] [data-error]:empty {display:none}
+body:has(#fpsMenu[data-in-game]:not([hidden])) :is(.game-hud,#matchScore,#strokeHud,#hudNotice) {
+  visibility:hidden;
+}
 
 /* Overhead placement uses the same table dimensions and ball radius as play. */
 #practice {width:min(820px,calc(100vw - 60px));left:50%;right:auto;transform:translateX(-50%);top:65px;max-height:calc(100vh - 95px)}
