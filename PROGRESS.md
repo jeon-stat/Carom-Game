@@ -335,3 +335,7 @@ CPU 프로파일과 원래 RAF의 브라우저 전후 측정을 수행했다. �
 ### 2026-12-12 · Readable stroke markers
 
 - The stroke HUD marks cue-ball contact with a mint diamond above the track and the moving cue position with a larger outlined white circle on the track. The contact diamond stays visible when the cue reaches it.
+
+### 2026-12-12 · Lowest angle on a fresh aim
+
+- Entering aim with Space resets the requested angle to 0°. Nearby playable stances are ranked by view comfort, then by the smallest applied cue angle. The model searches upward only as needed for a usable shot. R/F can raise or lower the angle within the usual stance and collision constraints.

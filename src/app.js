@@ -795,9 +795,9 @@ export async function mountGame({
     // head movement is independent, including when returning from a menu.
     if(state.standing && fps?.ready)state.yaw=fps.yaw;
     const entry = state.standing ? prepareAim({ ball: cueBall, balls,
-      direction: forward(), tip: state.tip, requestedElevation: state.elevation,
+      direction: forward(), tip: state.tip, requestedElevation: 0,
       profile, human, handedness: state.handedness, style: state.style,
-      fixedFeet: currentFeet(),automaticElevation:true }) : null;
+      fixedFeet: currentFeet(),automaticElevation:true,preferLowestElevation:true }) : null;
     if (entry?.blocked) {
       message(
         "현재 자리에서는 조준할 수 없습니다. 일어선 채 자리를 옮겨 주세요.",
@@ -805,6 +805,8 @@ export async function mountGame({
       return;
     }
     if (entry?.bridge) {
+      state.elevation = entry.baseElevation;
+      $("elevation").value = state.elevation;
       entryFeet = currentFeet() ? { ...currentFeet() } : null;
       aimFeet = { ...entry.bridge.body.feet };
       freeFeet = { ...aimFeet };

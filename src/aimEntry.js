@@ -28,7 +28,15 @@ export function prepareAim(options) {
       (options.automaticElevation ? Math.max(0,g.elevation-options.requestedElevation)*.12 : 0) + (low ?
       Math.max(0, .5 - behind) * 8 + Math.max(0, pitch - .4) * 6 +
       (b.alignedAim ? 0 : 3) + eyeAlignmentError(b) * 16 + neckUse ** 4 : 0);
-    if (cost < bestCost) { best = g; bestCost = cost; }
+    // For a fresh shooting stance, use comfort to rule out poor views,
+    // then choose the lowest playable cue angle among the remaining poses.
+    const preference = options.preferLowestElevation && best
+      ? Number(best.bridge.body.viewComfort) - Number(b.viewComfort) || g.elevation - best.elevation
+      : 0;
+    if (preference < 0 || (preference === 0 && cost < bestCost)) {
+      best = g;
+      bestCost = cost;
+    }
   }
   if (best && best.elevation <= (options.human.aimView?.maximumElevation ?? 45) && !best.bridge.body.viewComfort)
     return { ...best, blocked: true, maxSpeed: 0,

@@ -422,3 +422,8 @@ Local browser replay verified the wall display against the match state after the
 ### Readable stroke markers
 
 - The local browser displayed the new markers with the cue withdrawn and with both markers at the contact position. The diamond remained visible above the track in both states. Releasing the replayed stroke hid the HUD. The six HUD tests and static build passed.
+
+### Lowest angle on a fresh aim
+
+- Browser controller replay stood up from a 24° preset and returned to aim at 3.75° with a 0° base. The frozen long-rail layout started at the lowest usable 24.5° with the same 0° base. R/F worked after both transitions. The configured player and simulation caps are 80°.
+- The frozen-rail regression compares the lowest comfortable entry to the prior score-based selection. All 162 Node tests and the static build passed.

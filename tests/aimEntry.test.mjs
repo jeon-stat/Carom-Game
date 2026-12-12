@@ -12,6 +12,20 @@ test('near cue entry takes a small real step back and keeps the resulting stance
 });
 import {bridgePresets} from '../src/bridgePresets.js';
 import {presetPositions} from '../src/presets.js';
+const gameProfile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url)));
+test('fresh aim prefers the lowest playable stance at a frozen rail',()=>{
+ const p=bridgePresets.find(p=>p.id==='b-frozen-long');
+ const balls=Object.entries(presetPositions(p,gameProfile)).map(([id,[x,z]])=>({id,radius:gameProfile.ball.radius,mass:gameProfile.ball.mass,position:{x,y:gameProfile.ball.radius,z}}));
+ const options={ball:balls[0],balls,profile:gameProfile,human,direction:{x:0,z:1},tip:{x:0,y:0},requestedElevation:0,
+  fixedFeet:{x:p.white[0],y:-gameProfile.table.height,z:-.91},automaticElevation:true};
+ const previous=prepareAim(options);
+ const entry=prepareAim({...options,preferLowestElevation:true});
+ assert.ok(!entry.blocked,entry.reason);
+ assert.equal(entry.baseElevation,0);
+ assert.ok(entry.elevation>0 && entry.elevation<previous.elevation);
+ assert.ok(entry.bridge.body.viewComfort);
+ assert.deepEqual(entry.frame.direction,options.direction);
+});
 test('rail and corner entries preserve eye clearance and an axial view',()=>{
  for(const p of bridgePresets.filter(p=>['b-rail-long','b-rail-short','b-frozen-long','b-frozen-short','b-corner','b-corner-frozen'].includes(p.id))){
   const balls=Object.entries(presetPositions(p)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));
