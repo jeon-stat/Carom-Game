@@ -134,15 +134,17 @@ export function buildBilliardRoom(scene, floorY, table) {
     box(ceiling,x,.43,z,.14,.86,.14,color.jade,.009);
   }
   // A suspended rectangular light with a recessed reflector and separate tubes.
-  const fixture=group(0,0,0);
+  // Leave clearance for the cue butt during a near-vertical backswing.
+  const fixtureLift=.20;
+  const fixture=group(0,fixtureLift,0);
   box(fixture,0,2.31,0,3.01,.089,1.29,color.deep,.030,"enamel");
   box(fixture,0,2.252,0,2.96,.053,1.25,color.oak,.018,"wood");
   box(fixture,0,2.222,0,2.85,.025,1.135,color.ivory,.015,"enamel");
   for(const z of [-.39,0,.39])
     box(fixture,0,2.203,z,2.69,.028,.17,0xfff2d6,.013,"light");
   for(const x of [-1.19,1.19]) for(const z of [-.45,.45]){
-    rod(fixture,[x,2.35,z],[x,2.87,z],.009,.009,color.slate);
-    box(fixture,x,2.859,z,.085,.025,.085,color.putty,.008,"enamel");
+    rod(fixture,[x,2.35,z],[x,2.87-fixtureLift,z],.009,.009,color.slate);
+    box(fixture,x,2.859-fixtureLift,z,.085,.025,.085,color.putty,.008,"enamel");
   }
   // Ceiling cassette with recessed slots and louvres.
   box(ceiling,-1.92,2.866,.54,.64,.072,.64,color.ivory,.025,"enamel");

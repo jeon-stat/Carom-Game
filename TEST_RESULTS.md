@@ -427,3 +427,8 @@ Local browser replay verified the wall display against the match state after the
 
 - Browser controller replay stood up from a 24° preset and returned to aim at 3.75° with a 0° base. The frozen long-rail layout started at the lowest usable 24.5° with the same 0° base. R/F worked after both transitions. The configured player and simulation caps are 80°.
 - The frozen-rail regression compares the lowest comfortable entry to the prior score-based selection. All 162 Node tests and the static build passed.
+
+### Near-vertical massé
+
+- A domestic-table test layout accepted a continuous raise from 80° to 89° with a supported massé bridge and a finite stroke envelope. The spatial simulation accepted the 89° strike, registered slate contact and produced finite ball motion.
+- Local browser controller replay raised the cue from 80° to 88.97° with fixed feet, then struck the ball at 1.12 m/s and registered slate contact. This used the real game input controller and physics worker with replayed input. All 163 Node tests and the static build passed.

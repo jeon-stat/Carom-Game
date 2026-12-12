@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {aimYawOffset,boundedAimYaw,isAimYawOnRequest,MAX_AIM_YAW_STEP} from '../src/aimBoundary.js';
 import {solveAimAdjustment} from '../src/aimAdjustment.js';
 import {bodyPresets} from '../src/bodyPresets.js';
+import {buildShotRequest} from '../src/shotRequestBuilder.js';
+import {simulateShot} from '../src/physics/engine.js';
 const profile=JSON.parse(fs.readFileSync(new URL('../assets/physics-profile.json',import.meta.url))),human=JSON.parse(fs.readFileSync(new URL('../assets/player-profile.json',import.meta.url)));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),direction=y=>({x:Math.sin(y),z:Math.cos(y)});
 function fixture(id,handedness=1){const p=bridgePresets.find(p=>p.id===id),balls=Object.entries(presetPositions(p,profile)).map(([id,[x,z]])=>({id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));const o={ball:balls[0],balls,profile,human,handedness,direction:direction(p.yaw),tip:{x:0,y:0},requestedElevation:p.elevation,enumerateAngles:false};let g=solveAutomaticElevation(o);if(g.bridge&&g.elevation>p.elevation+1){const entry=prepareAim({...o,automaticElevation:true,fixedFeet:g.bridge.body.feet});if(!entry.blocked && entry.elevation<g.elevation)g=entry;}return{p,o,g};}
@@ -163,6 +165,32 @@ test('Q/E continues from an accepted WASD stance near a rail or obstacle',async(
    assert.ok(distance(next.bridge.body.eye,pose.bridge.body.eye)<.005);
   }
  }
+});
+
+test('near-vertical massé can be reached by raising and then struck with the spatial solver',async()=>{
+ const balls=Object.entries(presetPositions({white:[0,-.44]},profile)).map(([id,[x,z]])=>({
+  id,radius:profile.ball.radius,mass:profile.ball.mass,position:{x,y:profile.ball.radius,z}}));
+ const o={ball:balls[0],balls,profile,human,direction:{x:0,z:1},tip:{x:-.36,y:-.36},enumerateAngles:false};
+ let pose=solveAutomaticElevation({...o,requestedElevation:80});
+ assert.ok(!pose.blocked,pose.reason);
+ for(let i=1;i<=45;i++){
+  const angle=80+i*.2;
+  const next=await solveAimAdjustment({...o,requestedElevation:angle,previousBaseElevation:pose.baseElevation,
+   continuousAim:true,editingPose:true,fixedFeet:pose.bridge.body.feet,previousBody:pose.bridge.body,
+   previousBridgeLength:pose.bridge.length,previousType:pose.bridge.type},()=>false,'elevation');
+  assert.ok(!next.blocked,next.reason);
+  assert.ok(Math.abs(next.elevation-angle)<1e-8);
+  pose=next;
+ }
+ assert.equal(pose.elevation,89);
+ assert.equal(pose.bridge.type,'masse');
+ assert.ok(pose.axis.y<-.999 && pose.maxBack>0 && pose.maxFollow>0);
+ const request=buildShotRequest({shotId:'near-vertical',profileId:profile.id,balls,cueDirection:o.direction,
+  tipOffset:o.tip,power:.8,elevation:pose.elevation});
+ const shot=simulateShot({...request,dimensionality:3},profile);
+ assert.ok(shot.events.some(e=>e.kind==='slate'));
+ assert.ok(shot.frames.every(frame=>frame.balls.every(b=>[b.x,b.y,b.z,b.vx,b.vy,b.vz].every(Number.isFinite))));
+ assert.ok(Math.abs(shot.finalBalls[0].x)>profile.ball.radius);
 });
 
 test('queued aim responses cannot overshoot a reversal or jump across the angle wrap',()=>{

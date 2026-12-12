@@ -34,7 +34,7 @@
     "maxTipOffset": 0.7,
     "minSpeed": 0.25,
     "maxSpeed": 5,
-    "maxElevation": 80,
+    "maxElevation": 89,
     "chalkFriction": 0.75,
     "contactDuration": 0.001,
     "recontactRestitution": 0.4
